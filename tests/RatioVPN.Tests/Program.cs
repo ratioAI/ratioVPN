@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using RatioVPN.Core;
+using RatioVPN.Core.Countries;
 using RatioVPN.Core.Crypto;
 using RatioVPN.Core.Net;
 using RatioVPN.Core.Routing;
@@ -778,11 +779,11 @@ Console.WriteLine("Öffentliche IPs prüfen und Doppel-IP-Schutz:");
     ap.EventRaised += events.Add;
 
     var calls = new ConcurrentDictionary<string, int>();
-    var ips = new Dictionary<string, string> { [t4[0].Id] = "5.5.5.5", [t4[1].Id] = "5.5.5.5", [t4[2].Id] = "6.6.6.6" };
-    Task<string> FakeCheck(string id, CancellationToken _)
+    var ips = new Dictionary<string, PublicIpInfo> { [t4[0].Id] = new("5.5.5.5", "IN"), [t4[1].Id] = new("5.5.5.5", "IN"), [t4[2].Id] = new("6.6.6.6", "") };
+    Task<PublicIpInfo> FakeCheck(string id, CancellationToken _)
     {
         calls.AddOrUpdate(id, 1, (_, n) => n + 1);
-        return ips.TryGetValue(id, out var ip) ? Task.FromResult(ip) : Task.FromException<string>(new InvalidOperationException("keine Antwort"));
+        return ips.TryGetValue(id, out var ip) ? Task.FromResult(ip) : Task.FromException<PublicIpInfo>(new InvalidOperationException("keine Antwort"));
     }
     var sched = new IpCheckScheduler(c, ap, FakeCheck, maxParallel: 2);
     for (int i = 0; i < 4; i++) sched.Tick();
@@ -792,6 +793,12 @@ Console.WriteLine("Öffentliche IPs prüfen und Doppel-IP-Schutz:");
     Check("Fehlgeschlagene Prüfung wird nicht als IP gespeichert", c.Settings.Tunnels.First(t => t.Id == t4[3].Id).LastPublicIp == "");
     Check("Gleiche IP zweier Verbindungen wird einmal gemeldet",
         events.Count(e => e.Kind == AutoPilotEventKind.DuplicateIp) == 1 && events.First(e => e.Kind == AutoPilotEventKind.DuplicateIp).Important);
+
+    Check("Prüfung speichert erkanntes Land und bestätigt es",
+        c.Settings.Tunnels.First(t => t.Id == t4[0].Id).DetectedCountry == "IN" && ap.Countries.IsConfirmed(t4[0].Id) && ap.Countries.IsUsable(t4[0].Id, "IN"));
+    Check("Land unbekannt (XX) → kein Land", c.Settings.Tunnels.First(t => t.Id == t4[2].Id).DetectedCountry == "" && !ap.Countries.IsUsable(t4[2].Id, ""));
+    ap.ReportPublicIp(t4[0].Id, "5.5.5.5", "DE");
+    Check("Landwechsel wird gemeldet", events.Any(e => e.Important && e.Message.Contains("Land hat sich geändert")));
 
     t4[3].ForceStateForTest(TunnelState.Error); // D aus dem Spiel nehmen: nur A, B, C bleiben
     using var s1 = StartSleeper();
@@ -803,11 +810,11 @@ Console.WriteLine("Öffentliche IPs prüfen und Doppel-IP-Schutz:");
     // Höchstens 2 gleichzeitig
     var gates = new ConcurrentDictionary<string, TaskCompletionSource<string>>();
     int active = 0, maxActive = 0;
-    async Task<string> SlowCheck(string id, CancellationToken _)
+    async Task<PublicIpInfo> SlowCheck(string id, CancellationToken _)
     {
         int now = Interlocked.Increment(ref active);
         lock (gates) maxActive = Math.Max(maxActive, now);
-        try { return await gates.GetOrAdd(id, _ => new TaskCompletionSource<string>()).Task; }
+        try { return new PublicIpInfo(await gates.GetOrAdd(id, _ => new TaskCompletionSource<string>()).Task, ""); }
         finally { Interlocked.Decrement(ref active); }
     }
     foreach (var t in t4) t.ForceStateForTest(TunnelState.Connected);
@@ -823,6 +830,276 @@ Console.WriteLine("Öffentliche IPs prüfen und Doppel-IP-Schutz:");
     foreach (var t in t4) t.Stop();
     try { s1.Kill(); } catch { }
     try { Directory.Delete(dir, true); } catch { }
+}
+
+// ---------------------------------------------------------------- Länderwahl für Programme
+Console.WriteLine("Länderwahl für Programme:");
+{
+    var dir = Path.Combine(Path.GetTempPath(), "ratiovpn-test-" + Guid.NewGuid().ToString("N"));
+    var c = new VpnController(new SettingsStore(Path.Combine(dir, "settings.json")), new PlainProtector(), new FakeLookup(), null);
+    c.Start();
+    var in1 = c.ImportConfig("IN-1.conf", TestConf());
+    var in2 = c.ImportConfig("IN-2.conf", TestConf());
+    var de1 = c.ImportConfig("DE-1.conf", TestConf());
+    void Ready(WgTunnel t) => t.ForceStateForTest(TunnelState.Connected);
+    void Fail(WgTunnel t) => t.ForceStateForTest(TunnelState.Error);
+    foreach (var t in new[] { in1, in2, de1 }) { t.Start(); Ready(t); }
+    var ap = new AutoPilot(c);
+    var assigner = new CountryAssigner(c, ap);
+    const string chrome = @"C:\Chrome\chrome.exe", firefox = @"C:\Firefox\firefox.exe";
+    var none = new SystemSnapshot(Array.Empty<WindowInfo>(), Array.Empty<ProcessInfo>());
+
+    c.Settings.Tunnels.First(t => t.Id == in1.Id).DetectedCountry = "IN"; // gemerkt, aber in dieser Sitzung unbestätigt
+    c.AssignProgramCountry(chrome, "Chrome", "IN");
+    assigner.Step();
+    Check("Blockiert bis zur Bestätigung in dieser Sitzung", c.TunnelFor(chrome) == RoutingEngine.BlockRule && assigner.StatusFor(chrome)!.Contains("geprüft"), assigner.StatusFor(chrome));
+    ap.ReportPublicIp(in1.Id, "1.1.1.1", "IN"); ap.ReportPublicIp(in2.Id, "2.2.2.2", "IN"); ap.ReportPublicIp(de1.Id, "3.3.3.3", "DE");
+    assigner.Step();
+    Check("Programm bekommt Server des Landes", c.TunnelFor(chrome) == in1.Id, c.TunnelFor(chrome));
+    Check("Status nennt den Server", assigner.StatusFor(chrome)!.Contains("IN-1"), assigner.StatusFor(chrome));
+    c.AssignProgramCountry(firefox, "Firefox", "IN"); assigner.Step();
+    Check("Zwei Programme gleichen Landes teilen sich einen Server", c.TunnelFor(firefox) == in1.Id);
+
+    ap.ReportPublicIp(in1.Id, "1.1.1.1", "DE"); assigner.Step();
+    Check("Server wechselt das Land → Regel wird abgezogen", c.TunnelFor(chrome) == in2.Id && c.TunnelFor(firefox) == in2.Id, c.TunnelFor(chrome));
+    ap.ReportPublicIp(in1.Id, "1.1.1.1", "IN");
+
+    Fail(in2); assigner.Step();
+    Check("Ausfall → Wechsel innerhalb des Landes", c.TunnelFor(chrome) == in1.Id && c.TunnelFor(firefox) == in1.Id, c.TunnelFor(chrome));
+    Check("Wechsel wird gemeldet", ap.History.Any(e => e.Kind == AutoPilotEventKind.Switched && e.Important && e.Message.Contains("Chrome")));
+    Fail(in1); assigner.Step();
+    Check("Kein Ausweichen auf ein anderes Land", c.TunnelFor(chrome) != de1.Id && c.TunnelFor(chrome) != "" && c.TunnelFor(chrome) != null);
+
+    Ready(in1); Ready(in2);
+    using var sl = StartSleeper();
+    int me = Environment.ProcessId, other = sl.Id;
+    c.AssignWindow(me, @"C:\Java\javaw.exe", "Minecraft", in1.Id, auto: true);
+    c.AssignWindow(other, @"C:\Java\javaw.exe", "Minecraft", in2.Id, auto: true);
+    assigner.Step();
+    Check("Nimmt nie einen von Fenstern belegten Server → blockiert mit Hinweis",
+        c.TunnelFor(chrome) == RoutingEngine.BlockRule && assigner.StatusFor(chrome)!.Contains("belegt"), assigner.StatusFor(chrome));
+    Check("Fensterregeln unverändert", c.WindowRuleFor(me) == in1.Id && c.WindowRuleFor(other) == in2.Id);
+    Check("Blockade wird gemeldet", ap.History.Any(e => e.Kind == AutoPilotEventKind.Blocked && e.Message.Contains("Indien")));
+    c.AssignWindow(me, "", "", null); c.AssignWindow(other, "", "", null);
+
+    assigner.Step();
+    var held = c.TunnelFor(chrome);
+    foreach (var t in new[] { in1, in2, de1 }) Fail(t);
+    ap.Step(none);
+    assigner.Step();
+    Check("Keine Wechsel bei Internet weg", ap.InternetDown && c.TunnelFor(chrome) == held, held);
+    foreach (var t in new[] { in1, in2, de1 }) Ready(t);
+    ap.Step(none);
+    assigner.Step();
+
+    var cur = c.TunnelFor(chrome)!;
+    c.RemoveTunnel(cur); assigner.Step();
+    Check("Gelöschte Verbindung → Regel bleibt, zeigt nie auf gelöschte ID",
+        c.Settings.Rules.Any(r => r.ExePath == chrome && r.Country == "IN") && c.TunnelFor(chrome) != cur && c.GetTunnel(c.TunnelFor(chrome)!) != null);
+
+    // Review: deaktivierter Server + Kill-Switch aus darf nicht behalten werden (sonst echte IP)
+    c.KillSwitch = false;
+    var curOn = c.TunnelFor(chrome)!;
+    foreach (var t in c.Tunnels.Where(t => t.Id != curOn)) Fail(t);
+    c.SetTunnelEnabled(curOn, false); assigner.Step();
+    Check("Deaktivierter Server wird nicht behalten → blockiert", c.TunnelFor(chrome) == RoutingEngine.BlockRule, c.TunnelFor(chrome));
+    c.SetTunnelEnabled(curOn, true); c.KillSwitch = true;
+    foreach (var t in c.Tunnels) { if (!t.IsRunning) t.Start(); Ready(t); }
+    assigner.Step();
+
+    // Review: beim Neustart dürfen gespeicherte Länderregeln nicht über den alten Server laufen
+    var before = c.TunnelFor(chrome);
+    var c2 = new VpnController(new SettingsStore(Path.Combine(dir, "settings.json")), new PlainProtector(), new FakeLookup(), null);
+    c2.Start();
+    Check("Neustart: Länderregel ist bis zur Bestätigung blockiert", before != RoutingEngine.BlockRule && c2.TunnelFor(chrome) == RoutingEngine.BlockRule && c2.CountryFor(chrome) == "IN", before);
+    foreach (var t in c2.Tunnels) t.Stop();
+
+    c.AssignProgram(chrome, "Chrome", de1.Id); assigner.Step();
+    Check("Zurück auf feste Verbindung → Land geleert, Zuteiler fasst nichts an",
+        c.Settings.Rules.First(r => r.ExePath == chrome).Country == "" && c.TunnelFor(chrome) == de1.Id);
+
+    c.Settings.AutoPilot.Enabled = false;
+    c.AssignProgramCountry(chrome, "Chrome", "IN"); assigner.Step();
+    Check("Funktioniert bei ausgeschalteter Automatik", c.TunnelFor(chrome) is string id && c.GetTunnel(id) != null && ap.Countries.IsUsable(id, "IN"));
+
+    c.SetCountryOverride(de1.Id, "in");
+    Check("Land von Hand setzen: wirkt sofort, gespeichert in Großbuchstaben", ap.Countries.IsUsable(de1.Id, "IN") && c.Settings.Tunnels.First(t => t.Id == de1.Id).CountryOverride == "IN");
+    c.SetCountryOverride(de1.Id, "");
+    Check("Land wieder automatisch", ap.Countries.EffectiveCountry(de1.Id) == "DE" && c.Settings.Tunnels.First(t => t.Id == de1.Id).CountryOverride == "");
+    c.SetCountryOverride(de1.Id, "XX");
+    Check("Ungültiger Code wird ignoriert", c.Settings.Tunnels.First(t => t.Id == de1.Id).CountryOverride == "");
+
+    foreach (var t in c.Tunnels) t.Stop();
+    try { sl.Kill(); } catch { }
+    try { Directory.Delete(dir, true); } catch { }
+}
+
+// ---------------------------------------------------------------- Automatik mit Land
+Console.WriteLine("Automatik mit Land:");
+{
+    var dir = Path.Combine(Path.GetTempPath(), "ratiovpn-test-" + Guid.NewGuid().ToString("N"));
+    var c = new VpnController(new SettingsStore(Path.Combine(dir, "settings.json")), new PlainProtector(), new FakeLookup(), null);
+    c.Start();
+    var in1 = c.ImportConfig("IN-1.conf", TestConf());
+    var in2 = c.ImportConfig("IN-2.conf", TestConf());
+    var de1 = c.ImportConfig("DE-1.conf", TestConf());
+    foreach (var t in new[] { in1, in2, de1 }) { t.Start(); t.ForceStateForTest(TunnelState.Connected); }
+    var ap = new AutoPilot(c);
+    ap.ReportPublicIp(in1.Id, "1.1.1.1", "IN"); ap.ReportPublicIp(in2.Id, "2.2.2.2", "IN"); ap.ReportPublicIp(de1.Id, "3.3.3.3", "DE");
+    var rule = c.Settings.AutoRules![0];
+    rule.Enabled = true;
+    rule.Country = "IN";
+    using var s1 = StartSleeper();
+    using var s2 = StartSleeper();
+    var windows = new[] { Environment.ProcessId, s1.Id, s2.Id }.Select(pid => new WindowInfo(pid, @"C:\Java\javaw.exe", "Minecraft* 26.2")).ToArray();
+    ap.Step(windows);
+    var got = windows.Select(w => c.WindowRuleFor(w.Pid)).ToList();
+    Check("Regel mit Land vergibt nur Server dieses Landes",
+        got.Count(id => id == in1.Id) == 1 && got.Count(id => id == in2.Id) == 1, string.Join(",", got));
+    Check("Dritte Kopie, Land voll → blockiert statt anderes Land",
+        got.Count(id => id == RoutingEngine.BlockRule) == 1 && !got.Contains(de1.Id));
+    Check("Blockade nennt das Land", ap.History.Any(e => e.Kind == AutoPilotEventKind.Blocked && e.Message.Contains("Indien")));
+
+    rule.Country = "DE";
+    ap.Step(windows);
+    got = windows.Select(w => c.WindowRuleFor(w.Pid)).ToList();
+    Check("Land der Regel geändert → neu zugeteilt", got.Count(id => id == de1.Id) == 1 && got.Count(id => id == RoutingEngine.BlockRule) == 2, string.Join(",", got));
+
+    rule.Country = "";
+    ap.Step(windows);
+    got = windows.Select(w => c.WindowRuleFor(w.Pid)).ToList();
+    Check("Regel ohne Land: alle Länder wie bisher", got.Distinct().Count() == 3 && !got.Contains(RoutingEngine.BlockRule), string.Join(",", got));
+
+    rule.Country = "IN";
+    c.SaveSettings();
+    var c2 = new VpnController(new SettingsStore(Path.Combine(dir, "settings.json")), new PlainProtector(), new FakeLookup(), null);
+    c2.Start();
+    Check("Neustart: Automatik-Fenster einer Länderregel sind bis zur Bestätigung blockiert",
+        got.Any(id => id != RoutingEngine.BlockRule) && c2.WindowRuleFor(Environment.ProcessId) == RoutingEngine.BlockRule, c2.WindowRuleFor(Environment.ProcessId));
+    foreach (var t in c2.Tunnels) t.Stop();
+    var fresh = new AutoPilot(c); // neue Sitzung: gemerkte Länder sind unbestätigt
+    fresh.Step(windows);
+    got = windows.Select(w => c.WindowRuleFor(w.Pid)).ToList();
+    Check("Unbestätigtes Land zählt nicht", got.All(id => id == RoutingEngine.BlockRule), string.Join(",", got));
+    Check("Unbestätigt: keine Blockade-Meldung, solange Server des Landes geprüft werden", !fresh.History.Any(e => e.Kind == AutoPilotEventKind.Blocked));
+
+    foreach (var t in c.Tunnels) t.Stop();
+    try { s1.Kill(); s2.Kill(); } catch { }
+    try { Directory.Delete(dir, true); } catch { }
+}
+
+// ---------------------------------------------------------------- Länder erkennen
+Console.WriteLine("Länder erkennen (Prüfreihenfolge, einmalige Erkennung):");
+{
+    var dir = Path.Combine(Path.GetTempPath(), "ratiovpn-test-" + Guid.NewGuid().ToString("N"));
+    var c = new VpnController(new SettingsStore(Path.Combine(dir, "settings.json")), new PlainProtector(), new FakeLookup(), null);
+    c.Start();
+    c.Settings.AutoPilot.Enabled = false;
+    var x = c.ImportConfig("X.conf", TestConf());
+    var y = c.ImportConfig("Y.conf", TestConf());
+    c.Settings.Tunnels.First(t => t.Id == x.Id).DetectedCountry = "DE";
+    c.Settings.Tunnels.First(t => t.Id == y.Id).DetectedCountry = "IN";
+    c.Settings.Rules.Add(new RuleEntry { ExePath = @"C:\Chrome\chrome.exe", DisplayName = "Chrome", TunnelId = "!", Country = "IN" });
+    foreach (var t in new[] { x, y }) { t.Start(); t.ForceStateForTest(TunnelState.Connected); }
+    var ap = new AutoPilot(c);
+    var order = new List<string>();
+    var detect = new Dictionary<string, string>();
+    Task<PublicIpInfo> Check1(string id, CancellationToken _)
+    {
+        lock (order) order.Add(id);
+        return Task.FromResult(new PublicIpInfo("1.1.1." + order.Count, detect.GetValueOrDefault(id, "")));
+    }
+    var sched = new IpCheckScheduler(c, ap, Check1, maxParallel: 1);
+    sched.Tick();
+    Check("Gewünschte Länder werden zuerst geprüft", order.FirstOrDefault() == y.Id, string.Join(",", order));
+    sched.Tick();
+
+    // Unbekannte Verbindungen: nicht laufend, aktiviert, ohne Land
+    var u1 = c.ImportConfig("U1.conf", TestConf());
+    var u2 = c.ImportConfig("U2.conf", TestConf());
+    var used = c.ImportConfig("V.conf", TestConf());
+    detect[u1.Id] = "NL"; detect[u2.Id] = "SE"; detect[used.Id] = "FR";
+    c.Settings.Rules.Add(new RuleEntry { ExePath = @"C:\Tools\v.exe", DisplayName = "V", TunnelId = used.Id });
+    sched.Tick();
+    SpinWait.SpinUntil(() => new[] { u1, u2, used }.Any(t => t.IsRunning), 3000); // Start läuft im Hintergrund
+    Thread.Sleep(100);
+    var running = new[] { u1, u2, used }.Where(t => t.IsRunning).ToList();
+    Check("Immer nur eine Erkennung gleichzeitig", running.Count == 1, running.Count.ToString());
+    int maxConcurrent = 1, guard = 0;
+    while (new[] { u1, u2, used }.Any(t => c.Settings.Tunnels.First(e => e.Id == t.Id).DetectedCountry == "") && guard++ < 20)
+    {
+        SpinWait.SpinUntil(() => new[] { u1, u2, used }.Any(t => t.IsRunning && t.State != TunnelState.Connected
+            && c.Settings.Tunnels.First(e => e.Id == t.Id).DetectedCountry == ""), 1000);
+        foreach (var t in new[] { u1, u2, used }.Where(t => t.IsRunning && t.State != TunnelState.Connected)) t.ForceStateForTest(TunnelState.Connected);
+        sched.Tick();
+        maxConcurrent = Math.Max(maxConcurrent, new[] { u1, u2 }.Count(t => t.IsRunning) + (used.IsRunning && c.Settings.Tunnels.First(e => e.Id == used.Id).DetectedCountry == "" ? 1 : 0));
+    }
+    sched.Tick();
+    Check("Unbekannte, nicht laufende Verbindung wird einmal kurz verbunden und danach getrennt",
+        c.Settings.Tunnels.First(e => e.Id == u1.Id).DetectedCountry == "NL" && c.Settings.Tunnels.First(e => e.Id == u2.Id).DetectedCountry == "SE"
+        && !u1.IsRunning && !u2.IsRunning);
+    Check("Erkennungen laufen nacheinander", maxConcurrent == 1);
+    Check("Benutzte Verbindung bleibt nach der Erkennung verbunden", c.Settings.Tunnels.First(e => e.Id == used.Id).DetectedCountry == "FR" && used.IsRunning);
+
+    foreach (var t in c.Tunnels) t.Stop();
+    try { Directory.Delete(dir, true); } catch { }
+}
+
+// ---------------------------------------------------------------- Länder
+Console.WriteLine("Länder:");
+{
+    var t1 = CloudflareTrace.Parse("fl=1\nh=www.cloudflare.com\nip=103.1.2.3\nts=1\nloc=IN\ntls=TLSv1.3\n");
+    Check("Trace: IP und Land", t1 is { Ip: "103.1.2.3", Country: "IN" });
+    Check("Trace: loc=XX/T1 → Land unbekannt", CloudflareTrace.Parse("ip=1.2.3.4\nloc=XX")!.Country == "" && CloudflareTrace.Parse("ip=1.2.3.4\nloc=T1")!.Country == "");
+    Check("Trace: ohne loc → Land unbekannt", CloudflareTrace.Parse("ip=1.2.3.4")!.Country == "");
+    Check("Trace: ohne IP / HTML / leer → null", CloudflareTrace.Parse("loc=DE") == null && CloudflareTrace.Parse("<html>error</html>") == null && CloudflareTrace.Parse("") == null);
+    Check("Trace: \\r\\n und Kleinbuchstaben", CloudflareTrace.Parse("ip=1.2.3.4\r\nloc=de\r\n")?.Country == "DE");
+    Check("Trace: ungültige IP → null", CloudflareTrace.Parse("ip=keine-ip\nloc=DE") == null);
+    Check("Ländernamen und Flaggen", CountryNames.Name("IN") == "Indien" && CountryNames.Name("DE") == "Deutschland"
+        && CountryNames.Flag("DE") == "🇩🇪" && CountryNames.Flag("??") == "" && !CountryNames.IsValid("XX") && CountryNames.IsValid("in"));
+
+    var dirC = Path.Combine(Path.GetTempPath(), "ratiovpn-test-" + Guid.NewGuid().ToString("N"));
+    var storeC = new SettingsStore(Path.Combine(dirC, "settings.json"));
+    var sc = new AppSettings { AutoRules = new() };
+    var ta = new TunnelEntry { Name = "IN-1", DetectedCountry = "IN" };
+    var tb = new TunnelEntry { Name = "B", DetectedCountry = "DE", CountryOverride = "IN" };
+    sc.Tunnels.Add(ta); sc.Tunnels.Add(tb);
+    sc.Rules.Add(new RuleEntry { ExePath = @"C:\Chrome\chrome.exe", DisplayName = "Chrome", TunnelId = ta.Id, Country = "IN" });
+    var book = new CountryBook(() => sc);
+    var nowC = new DateTime(2026, 12, 6, 12, 0, 0);
+    Check("Wirksames Land: Override vor Erkennung", book.EffectiveCountry(tb.Id) == "IN" && book.HasConflict(tb.Id) && !book.HasConflict(ta.Id));
+    Check("Gemerktes Land ist ohne Bestätigung nicht nutzbar", !book.IsUsable(ta.Id, "IN") && book.IsUsable(tb.Id, "IN"));
+    book.Confirm(ta.Id, "IN", nowC);
+    Check("Nach Bestätigung nutzbar", book.IsUsable(ta.Id, "IN") && ta.DetectedCountryAt == nowC);
+    Check("Landwechsel wird erkannt", book.Confirm(ta.Id, "DE", nowC) && !book.IsUsable(ta.Id, "IN") && book.IsUsable(ta.Id, "DE"));
+    Check("Unbekannt (\"\") nimmt nie teil", !book.Confirm(ta.Id, "", nowC) && !book.IsUsable(ta.Id, "") && book.EffectiveCountry(ta.Id) == "");
+    book.Confirm(ta.Id, "DE", nowC);
+    Check("Override bleibt bei widersprechender Erkennung", !book.Confirm(tb.Id, "DE", nowC) && book.IsUsable(tb.Id, "IN") && !book.IsUsable(tb.Id, "DE"));
+    Check("Neues CountryBook (neue Sitzung): gemerktes Land unbestätigt", !new CountryBook(() => sc).IsUsable(ta.Id, "DE"));
+
+    storeC.Save(sc);
+    // Zwischenstart von 1.0: kennt AutoRules und die Länderfelder nicht und speichert ohne sie
+    var node = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(storeC.FilePath))!.AsObject();
+    node.Remove("AutoRules");
+    foreach (var t in node["Tunnels"]!.AsArray()) { var o = t!.AsObject(); o.Remove("DetectedCountry"); o.Remove("DetectedCountryAt"); o.Remove("CountryOverride"); }
+    foreach (var r in node["Rules"]!.AsArray()) r!.AsObject().Remove("Country");
+    File.WriteAllText(storeC.FilePath, node.ToJsonString());
+    var loadedC = storeC.Load();
+    Check("Länderfelder überleben 1.0-Zwischenstart",
+        loadedC.Rules[0].Country == "IN" && loadedC.Tunnels.First(t => t.Id == tb.Id).CountryOverride == "IN"
+        && loadedC.Tunnels.First(t => t.Id == ta.Id).DetectedCountry == "DE" && loadedC.Tunnels.First(t => t.Id == ta.Id).DetectedCountryAt == nowC);
+    Check("Automatik-Regel hat ein Land-Feld (leer = alle)", new AutoRuleEntry().Country == "");
+
+    var tips = CountryTips.All;
+    Check("Tipps laden", tips.Count >= 12, tips.Count.ToString());
+    var badTip = tips.FirstOrDefault(t => !(t.Sources.Count > 0 && t.Sources.All(x => x.StartsWith("https://")) && t.Countries.Count > 0
+        && t.Countries.All(CountryNames.IsValid) && CountryTips.Categories.Contains(t.Category) && t.Checked.Year >= 2025
+        && t.Title.Length > 0 && t.Why.Length > 0));
+    Check("Jeder Tipp hat Quelle, Datum, gültige Länder, bekannte Kategorie", badTip == null, badTip?.Id);
+    Check("Ids eindeutig", tips.Select(t => t.Id).Distinct().Count() == tips.Count);
+    Check("Beide Bereiche abgedeckt", tips.Any(t => t.Category == "Freiheit & Zensur") && tips.Any(t => t.Category == "Reisen"));
+    Check("Ländercodes in Großbuchstaben", tips.All(t => t.Countries.All(x => x == x.ToUpperInvariant())));
+    try { Directory.Delete(dirC, true); } catch { }
 }
 
 // ---------------------------------------------------------------- Autostart-Aufgabe
@@ -947,7 +1224,7 @@ Console.WriteLine("Review-Nachbesserungen:");
         !c0.CanCheckPublicIp && ipErr is InvalidOperationException && c1.CanCheckPublicIp);
     var ap0 = new AutoPilot(c0);
     int calls0 = 0;
-    var gated = new IpCheckScheduler(c0, ap0, (_, _) => { calls0++; return Task.FromResult("1.2.3.4"); }, canCheck: () => false);
+    var gated = new IpCheckScheduler(c0, ap0, (_, _) => { calls0++; return Task.FromResult(new PublicIpInfo("1.2.3.4", "")); }, canCheck: () => false);
     t0.ForceStateForTest(TunnelState.Connected);
     gated.Tick();
     Check("Planer prüft nicht, solange die Umleitung nicht läuft", calls0 == 0);
@@ -959,19 +1236,19 @@ Console.WriteLine("Review-Nachbesserungen:");
     var apDup = new AutoPilot(cDup);
     var dupEvents = new List<AutoPilotEvent>();
     apDup.EventRaised += dupEvents.Add;
-    foreach (var t in dupTunnels) apDup.ReportPublicIp(t.Id, "9.9.9.9");
+    foreach (var t in dupTunnels) apDup.ReportPublicIp(t.Id, "9.9.9.9", "");
     Check("Fünf Verbindungen mit gleicher IP → eine Meldung statt einer Flut",
         dupEvents.Count(e => e.Kind == AutoPilotEventKind.DuplicateIp) == 1, $"{dupEvents.Count}");
 
     // ---- I3: manuelle Prüfung läuft über den Planer und doppelt nicht
-    var gateA = new TaskCompletionSource<string>();
+    var gateA = new TaskCompletionSource<PublicIpInfo>();
     int callsA = 0;
     var ap1 = new AutoPilot(c1);
     t1.ForceStateForTest(TunnelState.Connected);
     var sched1 = new IpCheckScheduler(c1, ap1, (_, _) => { callsA++; return gateA.Task; });
     sched1.Tick();
     var manual = sched1.CheckOneAsync(t1.Id).GetAwaiter().GetResult();
-    gateA.SetResult("5.5.5.5");
+    gateA.SetResult(new PublicIpInfo("5.5.5.5", ""));
     Check("Manuelle Prüfung während laufender Prüfung startet keine zweite", callsA == 1 && manual != null);
 
     // ---- I6: Regel auf unbekannte Verbindung + Kill-Switch → blockiert statt direkt

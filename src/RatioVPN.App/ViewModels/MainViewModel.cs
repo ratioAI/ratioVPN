@@ -12,12 +12,13 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using RatioVPN.Core;
+using RatioVPN.Core.Countries;
 using RatioVPN.Core.WireGuard;
 
 namespace RatioVPN.App;
 
 /// <summary>Seiten der Oberfläche.</summary>
-public enum Page { Cockpit, Programs, Automatik, Tunnels, Stats, Settings }
+public enum Page { Cockpit, Programs, Automatik, Tunnels, Stats, Tips, Settings }
 
 /// <summary>
 /// Einstellbare Abhängigkeiten der Oberfläche. Standard = echtes System; das Vorschau-Werkzeug
@@ -46,6 +47,7 @@ public sealed class MainViewModel : ObservableObject
             Raise(nameof(PageTitle));
             Raise(nameof(PageSubtitle));
             if (value == Page.Stats) Stats?.Refresh();
+            if (value == Page.Tips) Tips?.Refresh();
         }
     }
     public VpnController Controller { get; }
@@ -95,6 +97,8 @@ public sealed class MainViewModel : ObservableObject
     // ---------------- Automatik ----------------
 
     public AutoPilot AutoPilot { get; }
+    /// <summary>Löst die Länderwahl der Programme in konkrete Server auf.</summary>
+    public CountryAssigner Countries { get; }
     public CockpitViewModel Cockpit { get; }
     public RulesViewModel Rules { get; }
 
@@ -130,6 +134,7 @@ public sealed class MainViewModel : ObservableObject
         catch { }
     }
     public StatsViewModel Stats { get; }
+    public TipsViewModel Tips { get; }
     private readonly DispatcherTimer _trafficTimer;
     private readonly Dictionary<string, (long Rx, long Tx)> _lastTraffic = new();
     private readonly System.Diagnostics.Stopwatch _sinceStatsRefresh = System.Diagnostics.Stopwatch.StartNew();
@@ -224,6 +229,7 @@ public sealed class MainViewModel : ObservableObject
             Controller.PruneWindowRules();
             Controller.RetryCapture();
             _lastSnapshot = _options.Scan(AutoPilot.ProcessExeNames);
+            Countries.Step(); // Länderwahl der Programme zuerst – die Automatik weicht deren Servern aus
             AutoPilot.Step(_lastSnapshot);
             IpChecks?.Tick();
             Rules.Refresh(_lastSnapshot);
@@ -274,9 +280,11 @@ public sealed class MainViewModel : ObservableObject
         _options = options ?? ShellOptions.Default;
         Controller = controller;
         AutoPilot = new AutoPilot(controller);
+        Countries = new CountryAssigner(controller, AutoPilot);
         Cockpit = new CockpitViewModel(this);
         Rules = new RulesViewModel(this);
         Stats = new StatsViewModel(_options.Stats);
+        Tips = new TipsViewModel(this);
         NavigateCommand = new RelayCommand(p =>
         {
             if (p is Page page) CurrentPage = page;
@@ -330,6 +338,7 @@ public sealed class MainViewModel : ObservableObject
         try
         {
             var wanted = new List<(string? Id, string Name)> { ("", "Ohne VPN (direkt)") };
+            wanted.AddRange(CountryOptionList());
             wanted.AddRange(Controller.Tunnels.Select(t => ((string?)t.Id, t.Name)));
 
             for (int i = Options.Count - 1; i >= 0; i--)
@@ -358,7 +367,7 @@ public sealed class MainViewModel : ObservableObject
 
             foreach (var p in Programs)
             {
-                p.SetTunnelSilently(Controller.TunnelFor(p.ExePath));
+                p.SetTunnelSilently(ProgramValue(p.ExePath));
                 foreach (var w in p.Windows) w.SetValueSilently(Controller.WindowRuleFor(w.Pid));
             }
         }
@@ -414,8 +423,8 @@ public sealed class MainViewModel : ObservableObject
             }
             else
             {
-                var ip = await Controller.CheckPublicIpAsync(t.Id);
-                AutoPilot.ReportPublicIp(t.Id, ip); // speichern + Doppel-IP prüfen
+                var info = await Controller.CheckPublicIpAsync(t.Id);
+                AutoPilot.ReportPublicIp(t.Id, info.Ip, info.Country); // speichern + Land bestätigen + Doppel-IP prüfen
             }
         }
         catch (Exception ex)
@@ -458,9 +467,69 @@ public sealed class MainViewModel : ObservableObject
 
     internal void Assign(ProgramItem p)
     {
-        Controller.AssignProgram(p.ExePath, p.Name, p.TunnelId);
+        if (p.TunnelId is { } v && v.StartsWith(CountryPrefix, StringComparison.Ordinal))
+        {
+            Controller.AssignProgramCountry(p.ExePath, p.Name, v[CountryPrefix.Length..]);
+            try { Countries.Step(); } catch (Exception ex) { App.Log("Länderwahl: " + ex); }
+        }
+        else Controller.AssignProgram(p.ExePath, p.Name, p.TunnelId);
         foreach (var t in Tunnels) t.Refresh();
     }
+
+    /// <summary>Auswahlwert für ein Land in der Programmliste (nur in der Oberfläche).</summary>
+    internal const string CountryPrefix = "@";
+
+    /// <summary>Wert der Auswahl eines Programms: "@IN" bei Länderwahl, sonst die Tunnel-ID.</summary>
+    internal string? ProgramValue(string exePath)
+    {
+        var country = Controller.CountryFor(exePath);
+        return country.Length > 0 ? CountryPrefix + country : Controller.TunnelFor(exePath);
+    }
+
+    /// <summary>
+    /// Länder für die Programmliste: jedes Land, für das es eine Verbindung mit bekanntem Land gibt, und jedes Land,
+    /// das ein Programm gerade gewählt hat (sonst wäre die Auswahl leer).
+    /// </summary>
+    private List<(string? Id, string Name)> CountryOptionList()
+    {
+        var book = AutoPilot.Countries;
+        var byCountry = Controller.Tunnels.GroupBy(t => book.EffectiveCountry(t.Id)).Where(g => g.Key.Length > 0)
+            .ToDictionary(g => g.Key, g => g.ToList());
+        foreach (var r in Controller.Settings.Rules.Where(r => r.Country.Length > 0))
+            if (!byCountry.ContainsKey(r.Country)) byCountry[r.Country] = new();
+        return byCountry
+            .OrderBy(kv => CountryNames.Name(kv.Key), StringComparer.CurrentCulture)
+            .Select(kv =>
+            {
+                int ready = kv.Value.Count(t => book.IsUsable(t.Id, kv.Key) && AutoPilot.IsReady(t.Id));
+                var count = kv.Value.Count == 0 ? "kein Server" : ready == 1 ? "1 bereit" : $"{ready} bereit";
+                return ((string?)(CountryPrefix + kv.Key), $"{CountryNames.Label(kv.Key)} · {count}");
+            })
+            .ToList();
+    }
+
+    /// <summary>Anzahl bereiter Server je Land aktuell halten; neues/entferntes Land → Liste neu aufbauen.</summary>
+    private void RefreshCountryOptions()
+    {
+        var list = CountryOptionList();
+        var current = Options.Where(o => o.Id?.StartsWith(CountryPrefix, StringComparison.Ordinal) == true).ToList();
+        if (!list.Select(x => x.Id).SequenceEqual(current.Select(o => o.Id)))
+        {
+            RefreshOptions();
+            return;
+        }
+        for (int i = 0; i < list.Count; i++) current[i].Name = list[i].Name;
+    }
+
+    /// <summary>Auswahl „Land“ einer Verbindung: automatisch oder ein bestimmtes Land.</summary>
+    public IReadOnlyList<TunnelOption> CountryChoices { get; } =
+        new[] { new TunnelOption("", "Automatisch erkennen") }
+            .Concat(CountryNames.All.Select(c => new TunnelOption(c, CountryNames.Label(c)))).ToList();
+
+    /// <summary>Auswahl „Land“ einer Automatik-Regel.</summary>
+    public IReadOnlyList<TunnelOption> RuleCountryChoices { get; } =
+        new[] { new TunnelOption("", "Alle Länder") }
+            .Concat(CountryNames.All.Select(c => new TunnelOption(c, CountryNames.Label(c)))).ToList();
 
     public void AddProgramManually(string exePath)
     {
@@ -518,7 +587,7 @@ public sealed class MainViewModel : ObservableObject
                 bool open = byExe.TryGetValue(path, out var title);
                 item.WindowTitle = title ?? "";
                 item.IsOpen = open;
-                item.SetTunnelSilently(Controller.TunnelFor(path));
+                item.SetTunnelSilently(ProgramValue(path));
                 SyncWindows(item, windows);
             }
             SortPrograms();
@@ -577,6 +646,7 @@ public sealed class MainViewModel : ObservableObject
     {
         if (Tunnels.Count != Controller.Tunnels.Count) RebuildTunnels();
         foreach (var t in Tunnels) t.Refresh();
+        RefreshCountryOptions();
         foreach (var p in Programs) p.RefreshStatus();
 
         int connected = Tunnels.Count(t => t.Enabled && t.Tunnel.State == TunnelState.Connected);
@@ -620,6 +690,7 @@ public sealed class MainViewModel : ObservableObject
         Page.Automatik => "Automatik",
         Page.Tunnels => "Verbindungen",
         Page.Stats => "Statistik",
+        Page.Tips => "Länder-Tipps",
         _ => "Einstellungen",
     };
 
@@ -630,6 +701,7 @@ public sealed class MainViewModel : ObservableObject
         Page.Automatik => "Programme bekommen automatisch eine eigene Verbindung",
         Page.Tunnels => $"{Tunnels.Count} WireGuard-Verbindungen · {ConnectedCount} verbunden",
         Page.Stats => "Ausfälle, Wechsel und Datenmenge",
+        Page.Tips => "Welches Land wofür nützlich ist",
         _ => "Verhalten von Ratio VPN",
     };
 

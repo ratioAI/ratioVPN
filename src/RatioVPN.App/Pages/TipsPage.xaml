@@ -1,0 +1,84 @@
+<UserControl x:Class="RatioVPN.App.Pages.TipsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:RatioVPN.App">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
+        <StackPanel Margin="0,0,0,18">
+            <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,14"
+                       Text="Wofür welches Land nützlich sein kann. Klick auf ein Land, um ein Programm darüber zu schicken – Ratio VPN nimmt dann einen freien Server dieses Landes und wechselt bei Ausfall nur innerhalb des Landes."/>
+
+            <ItemsControl ItemsSource="{Binding Tips.Sections}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type local:TipSection}">
+                        <StackPanel Margin="0,0,0,8">
+                            <TextBlock Text="{Binding Category}" Style="{StaticResource SectionTitle}" Margin="0,6,0,10"/>
+                            <ItemsControl ItemsSource="{Binding Tips}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type local:TipItem}">
+                                        <Border Style="{StaticResource Card}">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Title}" FontSize="14.5" FontWeight="SemiBold"/>
+
+                                                <!-- Länder -->
+                                                <ItemsControl ItemsSource="{Binding Countries}" Margin="0,8,0,0">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate DataType="{x:Type local:TipCountry}">
+                                                            <Button Click="OnCountryClick" Margin="0,0,8,6" Padding="10,4" FontSize="12.5"
+                                                                    Content="{Binding Label}" ToolTip="{Binding ToolTip}" ToolTipService.ShowOnDisabled="True">
+                                                                <Button.Style>
+                                                                    <Style TargetType="Button" BasedOn="{StaticResource GhostButton}">
+                                                                        <Setter Property="Background" Value="{StaticResource AccentSoft}"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding Available}" Value="False">
+                                                                                <Setter Property="Background" Value="{StaticResource Surface2}"/>
+                                                                                <Setter Property="Foreground" Value="{StaticResource Faint}"/>
+                                                                                <Setter Property="Cursor" Value="Arrow"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </Button.Style>
+                                                            </Button>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+
+                                                <TextBlock Text="{Binding Why}" TextWrapping="Wrap" FontSize="12.5" Margin="0,4,0,0"/>
+
+                                                <Border Style="{StaticResource Badge}" Background="{StaticResource WarningSoft}" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                                        Visibility="{Binding Caution, Converter={StaticResource EmptyToCollapsed}}">
+                                                    <TextBlock Text="{Binding Caution}" Foreground="{StaticResource Warning}" FontSize="12" TextWrapping="Wrap"/>
+                                                </Border>
+
+                                                <!-- Quellen + Datum -->
+                                                <WrapPanel Margin="0,8,0,0">
+                                                    <TextBlock Text="{Binding CheckedText}" Style="{StaticResource MutedText}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                                    <ItemsControl ItemsSource="{Binding Sources}">
+                                                        <ItemsControl.ItemsPanel>
+                                                            <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                                        </ItemsControl.ItemsPanel>
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate DataType="{x:Type local:TipSource}">
+                                                                <Button Click="OnSourceClick" Style="{StaticResource GhostButton}" Padding="6,2" FontSize="11.5"
+                                                                        Content="{Binding Host}" ToolTip="{Binding Url}" Margin="0,0,4,0"/>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </WrapPanel>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,8,0,0"
+                       Text="Hinweise, keine Garantie. Preise und Angebote ändern sich. Wo ein Dienst VPNs in seinen Nutzungsbedingungen verbietet, steht ein Warnhinweis."/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

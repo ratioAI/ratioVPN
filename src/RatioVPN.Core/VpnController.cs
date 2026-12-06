@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using RatioVPN.Core.Countries;
 using RatioVPN.Core.Routing;
 using RatioVPN.Core.Settings;
 using RatioVPN.Core.WireGuard;
@@ -89,6 +90,7 @@ public sealed class VpnController : IDisposable
             }
         }
         PruneWindowRules(save: false);
+        BlockUnconfirmedCountryRules();
         // Einmal öffnen, damit Treiberprobleme sofort beim Start auffallen (Fehler gehen an den Aufrufer).
         if (_capture != null)
         {
@@ -100,6 +102,24 @@ public sealed class VpnController : IDisposable
         foreach (var id in Settings.Rules.Select(r => r.TunnelId).Concat(Settings.WindowRules.Select(r => r.TunnelId)).Distinct())
             StartIfEnabled(id);
         return problems;
+    }
+
+    /// <summary>
+    /// Nach dem Laden ist kein Land bestätigt: Programme mit Länderwahl und Automatik-Fenster, die zu einer Regel mit Land
+    /// gehören können, bleiben blockiert, bis Zuteiler bzw. Automatik einen bestätigten Server vergeben – sonst liefen
+    /// sie bis zum ersten Takt über den gespeicherten, womöglich verlegten Server.
+    /// </summary>
+    private void BlockUnconfirmedCountryRules()
+    {
+        foreach (var r in Settings.Rules.Where(r => r.Country.Length > 0)) r.TunnelId = RoutingEngine.BlockRule;
+        var countryRules = (Settings.AutoRules ?? new()).Where(r => r.Enabled && r.Country.Length > 0).ToList();
+        if (countryRules.Count == 0) return;
+        foreach (var w in Settings.WindowRules.Where(w => w.Auto && w.TunnelId.Length > 0))
+        {
+            // Windows-Pfade auch unter Linux (Tests/CI) zerlegen: Path.GetFileName kennt dort nur '/'.
+            var exe = w.ExePath[(w.ExePath.LastIndexOfAny(new[] { '\\', '/' }) + 1)..].Trim().ToLowerInvariant();
+            if (countryRules.Any(r => r.ExeList().Count == 0 || r.ExeList().Contains(exe))) w.TunnelId = RoutingEngine.BlockRule;
+        }
     }
 
     private void AddTunnelInternal(TunnelEntry entry, WgConfig cfg)
@@ -162,12 +182,31 @@ public sealed class VpnController : IDisposable
         Engine.RemoveTunnel(id);
         lock (_lock) _tunnels.Remove(id);
         Settings.Tunnels.RemoveAll(t => t.Id == id);
+        // Programme mit Länderwahl behalten ihre Regel: blockiert, bis der Zuteiler einen anderen Server des Landes findet.
+        foreach (var r in Settings.Rules.Where(r => r.TunnelId == id && r.Country.Length > 0)) r.TunnelId = RoutingEngine.BlockRule;
         Settings.Rules.RemoveAll(r => r.TunnelId == id);
         Settings.WindowRules.RemoveAll(r => r.TunnelId == id);
         ApplyRules();
         Save();
         RaiseChanged();
     }
+
+    /// <summary>Land einer Verbindung von Hand setzen ("" = automatisch erkennen). Ungültige Codes werden ignoriert.</summary>
+    public void SetCountryOverride(string tunnelId, string country)
+    {
+        var e = Settings.Tunnels.FirstOrDefault(t => t.Id == tunnelId);
+        if (e == null) return;
+        var code = country.Length == 0 ? "" : CountryNames.Normalize(country);
+        if (country.Length > 0 && code.Length == 0) return;
+        if (e.CountryOverride == code) return;
+        e.CountryOverride = code;
+        Save();
+        RaiseChanged();
+    }
+
+    /// <summary>Eine Programm- oder Fensterregel zeigt auf diese Verbindung.</summary>
+    public bool IsTunnelInUse(string id) =>
+        Settings.Rules.Any(r => r.TunnelId == id) || Settings.WindowRules.Any(r => r.TunnelId == id);
 
     public bool IsEnabled(string id) => Settings.Tunnels.FirstOrDefault(t => t.Id == id)?.Enabled ?? false;
 
@@ -209,6 +248,38 @@ public sealed class VpnController : IDisposable
         Save();
         RaiseChanged();
     }
+
+    /// <summary>
+    /// Weist einem Programm ein Land zu. Bis der Länder-Zuteiler einen bestätigten Server des Landes gefunden hat,
+    /// ist das Programm blockiert (nur Heimnetz) – nie die echte IP, nie ein anderes Land.
+    /// </summary>
+    public void AssignProgramCountry(string exePath, string displayName, string country)
+    {
+        Settings.Rules.RemoveAll(r => string.Equals(r.ExePath, exePath, StringComparison.OrdinalIgnoreCase));
+        Settings.Rules.Add(new RuleEntry { ExePath = exePath, DisplayName = displayName, TunnelId = RoutingEngine.BlockRule, Country = country.ToUpperInvariant() });
+        ApplyRules();
+        Save();
+        RaiseChanged();
+    }
+
+    /// <summary>Gewähltes Land eines Programms ("" = keins).</summary>
+    public string CountryFor(string exePath) =>
+        Settings.Rules.FirstOrDefault(r => string.Equals(r.ExePath, exePath, StringComparison.OrdinalIgnoreCase))?.Country ?? "";
+
+    /// <summary>Nur den zugeteilten Server einer vorhandenen Regel ändern (Länder-Zuteiler). Land bleibt.</summary>
+    internal void SetProgramTunnel(string exePath, string tunnelId)
+    {
+        var rule = Settings.Rules.FirstOrDefault(r => string.Equals(r.ExePath, exePath, StringComparison.OrdinalIgnoreCase));
+        if (rule == null || rule.TunnelId == tunnelId) return;
+        rule.TunnelId = tunnelId;
+        if (tunnelId != RoutingEngine.BlockRule) StartIfEnabled(tunnelId);
+        ApplyRules();
+        Save();
+        RaiseChanged();
+    }
+
+    /// <summary>Verbindung starten, falls aktiviert und noch nicht laufend.</summary>
+    internal void StartTunnelIfEnabled(string id) => StartIfEnabled(id);
 
     // ---------------- Einzelne Fenster / Prozesse ----------------
 
@@ -330,10 +401,10 @@ public sealed class VpnController : IDisposable
     // ---------------- IP prüfen ----------------
 
     /// <summary>
-    /// Ermittelt die öffentliche IP einer Verbindung: eine Kopie von curl.exe bekommt eine
-    /// eigene Regel für diesen Tunnel und fragt einen IP-Dienst ab.
+    /// Ermittelt öffentliche IP und Land einer Verbindung: eine Kopie von curl.exe bekommt eine
+    /// eigene Regel für diesen Tunnel und fragt Cloudflares Diagnose-Seite ab.
     /// </summary>
-    public async Task<string> CheckPublicIpAsync(string tunnelId, CancellationToken ct = default)
+    public async Task<PublicIpInfo> CheckPublicIpAsync(string tunnelId, CancellationToken ct = default)
     {
         if (!CanCheckPublicIp)
             throw new InvalidOperationException("Paketumleitung läuft nicht – die Prüfung würde deine echte IP zeigen.");
@@ -359,7 +430,7 @@ public sealed class VpnController : IDisposable
         StartIfEnabled(tunnelId);
         try
         {
-            var psi = new ProcessStartInfo(exe, "-s -4 --max-time 12 https://api.ipify.org")
+            var psi = new ProcessStartInfo(exe, "-s -4 --max-time 12 " + CloudflareTrace.Url)
             {
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
@@ -369,10 +440,8 @@ public sealed class VpnController : IDisposable
             using var p = Process.Start(psi)!;
             var output = await p.StandardOutput.ReadToEndAsync(ct);
             await p.WaitForExitAsync(ct);
-            output = output.Trim();
-            if (p.ExitCode != 0 || output.Length == 0 || output.Length > 45)
-                throw new InvalidOperationException("Keine Antwort über diese Verbindung.");
-            return output;
+            var info = p.ExitCode == 0 && output.Length <= 2000 ? CloudflareTrace.Parse(output) : null;
+            return info ?? throw new InvalidOperationException("Keine Antwort über diese Verbindung.");
         }
         finally
         {

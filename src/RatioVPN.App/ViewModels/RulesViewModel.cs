@@ -89,6 +89,19 @@ public sealed class RuleItem : ObservableObject
         set { if (Entry.Mode == value) return; Entry.Mode = value; Changed(); }
     }
 
+    /// <summary>Nur Server dieses Landes vergeben ("" = alle Länder).</summary>
+    public string Country
+    {
+        get => Entry.Country;
+        set
+        {
+            if (value == null) { Raise(); return; } // WPF setzt beim Neuaufbau kurz null – keine Nutzeränderung
+            if (Entry.Country == value) return;
+            Entry.Country = value;
+            Changed();
+        }
+    }
+
     public bool WatchTraffic
     {
         get => Entry.WatchTraffic;
