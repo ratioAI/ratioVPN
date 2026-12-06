@@ -84,4 +84,12 @@ public sealed class UiSettings
 {
     /// <summary>Hinweis im Infobereich bei wichtigen Automatik-Ereignissen.</summary>
     public bool NotifyImportant { get; set; } = true;
+    /// <summary>Sprache der Oberfläche: "de", "en" oder "" = wie Windows.</summary>
+    public string Language { get; set; } = "";
+    /// <summary>Beim Start und alle 24 h nach einer neuen Version suchen (lädt nichts ohne Klick).</summary>
+    public bool CheckUpdates { get; set; } = true;
+    /// <summary>Auch Vorabversionen (-beta) anbieten.</summary>
+    public bool BetaUpdates { get; set; }
+    /// <summary>Die Ersteinrichtung wurde abgeschlossen oder übersprungen.</summary>
+    public bool FirstRunDone { get; set; }
 }
