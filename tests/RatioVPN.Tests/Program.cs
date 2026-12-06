@@ -838,6 +838,39 @@ Console.WriteLine("Länder:");
     Check("Trace: ungültige IP → null", CloudflareTrace.Parse("ip=keine-ip\nloc=DE") == null);
     Check("Ländernamen und Flaggen", CountryNames.Name("IN") == "Indien" && CountryNames.Name("DE") == "Deutschland"
         && CountryNames.Flag("DE") == "🇩🇪" && CountryNames.Flag("??") == "" && !CountryNames.IsValid("XX") && CountryNames.IsValid("in"));
+
+    var dirC = Path.Combine(Path.GetTempPath(), "ratiovpn-test-" + Guid.NewGuid().ToString("N"));
+    var storeC = new SettingsStore(Path.Combine(dirC, "settings.json"));
+    var sc = new AppSettings { AutoRules = new() };
+    var ta = new TunnelEntry { Name = "IN-1", DetectedCountry = "IN" };
+    var tb = new TunnelEntry { Name = "B", DetectedCountry = "DE", CountryOverride = "IN" };
+    sc.Tunnels.Add(ta); sc.Tunnels.Add(tb);
+    sc.Rules.Add(new RuleEntry { ExePath = @"C:\Chrome\chrome.exe", DisplayName = "Chrome", TunnelId = ta.Id, Country = "IN" });
+    var book = new CountryBook(() => sc);
+    var nowC = new DateTime(2026, 12, 6, 12, 0, 0);
+    Check("Wirksames Land: Override vor Erkennung", book.EffectiveCountry(tb.Id) == "IN" && book.HasConflict(tb.Id) && !book.HasConflict(ta.Id));
+    Check("Gemerktes Land ist ohne Bestätigung nicht nutzbar", !book.IsUsable(ta.Id, "IN") && book.IsUsable(tb.Id, "IN"));
+    book.Confirm(ta.Id, "IN", nowC);
+    Check("Nach Bestätigung nutzbar", book.IsUsable(ta.Id, "IN") && ta.DetectedCountryAt == nowC);
+    Check("Landwechsel wird erkannt", book.Confirm(ta.Id, "DE", nowC) && !book.IsUsable(ta.Id, "IN") && book.IsUsable(ta.Id, "DE"));
+    Check("Unbekannt (\"\") nimmt nie teil", !book.Confirm(ta.Id, "", nowC) && !book.IsUsable(ta.Id, "") && book.EffectiveCountry(ta.Id) == "");
+    book.Confirm(ta.Id, "DE", nowC);
+    Check("Override bleibt bei widersprechender Erkennung", !book.Confirm(tb.Id, "DE", nowC) && book.IsUsable(tb.Id, "IN") && !book.IsUsable(tb.Id, "DE"));
+    Check("Neues CountryBook (neue Sitzung): gemerktes Land unbestätigt", !new CountryBook(() => sc).IsUsable(ta.Id, "DE"));
+
+    storeC.Save(sc);
+    // Zwischenstart von 1.0: kennt AutoRules und die Länderfelder nicht und speichert ohne sie
+    var node = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(storeC.FilePath))!.AsObject();
+    node.Remove("AutoRules");
+    foreach (var t in node["Tunnels"]!.AsArray()) { var o = t!.AsObject(); o.Remove("DetectedCountry"); o.Remove("DetectedCountryAt"); o.Remove("CountryOverride"); }
+    foreach (var r in node["Rules"]!.AsArray()) r!.AsObject().Remove("Country");
+    File.WriteAllText(storeC.FilePath, node.ToJsonString());
+    var loadedC = storeC.Load();
+    Check("Länderfelder überleben 1.0-Zwischenstart",
+        loadedC.Rules[0].Country == "IN" && loadedC.Tunnels.First(t => t.Id == tb.Id).CountryOverride == "IN"
+        && loadedC.Tunnels.First(t => t.Id == ta.Id).DetectedCountry == "DE" && loadedC.Tunnels.First(t => t.Id == ta.Id).DetectedCountryAt == nowC);
+    Check("Automatik-Regel hat ein Land-Feld (leer = alle)", new AutoRuleEntry().Country == "");
+    try { Directory.Delete(dirC, true); } catch { }
 }
 
 // ---------------------------------------------------------------- Autostart-Aufgabe
