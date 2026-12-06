@@ -16,17 +16,43 @@ jobs:
           dotnet-version: 8.0.x
       - run: dotnet build src/RatioVPN.Core -c Release
       - run: dotnet run --project tests/RatioVPN.Tests -c Release
+      - run: dotnet build tools/RatioVPN.ReleaseTool -c Release
 
   app:
-    name: Windows-App bauen
+    name: Windows-App, Installer und Vorschau
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-      - run: dotnet publish src/RatioVPN.App/RatioVPN.App.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o publish
+      - name: Tests (Windows)
+        run: dotnet run --project tests/RatioVPN.Tests -c Release
+      - name: App veröffentlichen (eigenständig, win-x64)
+        run: dotnet publish src/RatioVPN.App/RatioVPN.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish
+      - name: Installer bauen (unsigniert)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc /DAppVersion=0.0.0-ci /DSourceDir=..\publish installer\RatioVPN.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
-          name: RatioVPN-win-x64
-          path: publish/
+          name: RatioVPN-Setup-ci
+          path: dist/
+      - name: Vorschaubilder rendern (Deutsch und Englisch)
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          dotnet build tools/RatioVPN.Preview -c Release
+          $exe = Get-ChildItem tools/RatioVPN.Preview/bin/Release -Recurse -Filter RatioVPN.Preview.exe | Select-Object -First 1
+          Start-Process -FilePath $exe.FullName -ArgumentList "vorschau" -Wait
+          Start-Process -FilePath $exe.FullName -ArgumentList "vorschau","--lang=en" -Wait
+          Get-ChildItem vorschau
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: vorschau
+          path: vorschau/

@@ -1,6 +1,7 @@
 <UserControl x:Class="RatioVPN.App.Pages.AutomatikPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:RatioVPN.App"
              xmlns:local="clr-namespace:RatioVPN.App">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
         <StackPanel Margin="0,0,0,18">
@@ -24,16 +25,16 @@
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <StackPanel Grid.Column="1" Margin="16,0,16,0">
-                            <TextBlock Text="Automatik für unbeaufsichtigten Betrieb" Style="{StaticResource H2}" FontSize="16"/>
+                            <TextBlock Text="{l:T auto.title}" Style="{StaticResource H2}" FontSize="16"/>
                             <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,4,0,0" FontSize="12.5" LineHeight="18"
-                                       Text="Jedes Programm, das zu einer Regel passt, bekommt automatisch eine Verbindung – nie doppelt belegt. Fällt eine aus, wechselt es auf eine freie Reserve (unzuverlässige Server zuletzt). Ist keine frei oder das Internet weg, wird blockiert statt mit deiner echten IP zu verbinden."/>
+                                       Text="{l:T auto.intro}"/>
                         </StackPanel>
                         <CheckBox Grid.Column="2" Style="{StaticResource Switch}" VerticalAlignment="Top" IsChecked="{Binding AutoPilotEnabled}"/>
                         <WrapPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="16,14,0,0">
-                            <TextBlock Text="Eine Verbindung gilt als ausgefallen nach" Style="{StaticResource MutedText}" FontSize="12.5" VerticalAlignment="Center"/>
+                            <TextBlock Text="{l:T auto.failAfter}" Style="{StaticResource MutedText}" FontSize="12.5" VerticalAlignment="Center"/>
                             <TextBox Style="{StaticResource DarkTextBox}" Width="56" Margin="8,0" Padding="6,4" HorizontalContentAlignment="Center"
                                      Text="{Binding FailAfterSeconds, UpdateSourceTrigger=LostFocus}"/>
-                            <TextBlock Text="Sekunden ohne Antwort (10–300)" Style="{StaticResource MutedText}" FontSize="12.5" VerticalAlignment="Center"/>
+                            <TextBlock Text="{l:T auto.failAfterUnit}" Style="{StaticResource MutedText}" FontSize="12.5" VerticalAlignment="Center"/>
                         </WrapPanel>
                     </Grid>
                 </Grid>
@@ -41,11 +42,11 @@
 
             <!-- ============ Regeln ============ -->
             <Grid Margin="0,4,0,0">
-                <TextBlock Text="REGELN" Style="{StaticResource SectionTitle}"/>
+                <TextBlock Text="{l:T auto.rules}" Style="{StaticResource SectionTitle}"/>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,0,8">
                     <ComboBox Style="{StaticResource DarkCombo}" Width="220" Height="32"
                               ItemsSource="{Binding Rules.RunningExes}" SelectedItem="{Binding Rules.SelectedRunningExe, Mode=TwoWay}"
-                              ToolTip="Legt eine Regel für ein gerade geöffnetes Programm an">
+                              ToolTip="{l:T auto.fromRunningTip}">
                         <ComboBox.Resources>
                             <Style TargetType="ComboBox" BasedOn="{StaticResource DarkCombo}"/>
                         </ComboBox.Resources>
@@ -53,11 +54,11 @@
                     <Button Style="{StaticResource BaseButton}" Margin="8,0,0,0" Padding="12,6" Command="{Binding Rules.AddRuleCommand}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource Icon}" Text="&#xE710;" FontSize="12" Foreground="{StaticResource Text}" Margin="0,0,8,0"/>
-                            <TextBlock Text="Neue Regel"/>
+                            <TextBlock Text="{l:T auto.newRule}"/>
                         </StackPanel>
                     </Button>
                 </StackPanel>
-                <TextBlock Text="Aus laufendem Programm …" Style="{StaticResource MutedText}" IsHitTestVisible="False"
+                <TextBlock Text="{l:T auto.fromRunning}" Style="{StaticResource MutedText}" IsHitTestVisible="False"
                            HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,180,16"/>
             </Grid>
 
@@ -81,15 +82,15 @@
                                         <TextBlock Text="{Binding KindText}" FontSize="11" Foreground="{StaticResource Text}"/>
                                     </Border>
                                     <StackPanel Grid.Column="3" Orientation="Horizontal">
-                                        <Button Style="{StaticResource GhostButton}" Padding="7,5" ToolTip="Nach oben (hat dann Vorrang)"
+                                        <Button Style="{StaticResource GhostButton}" Padding="7,5" ToolTip="{l:T auto.moveUp}"
                                                 Command="{Binding DataContext.Rules.MoveUpCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                                             <TextBlock Text="&#xE70E;" FontFamily="{StaticResource IconFont}" FontSize="11"/>
                                         </Button>
-                                        <Button Style="{StaticResource GhostButton}" Padding="7,5" ToolTip="Nach unten"
+                                        <Button Style="{StaticResource GhostButton}" Padding="7,5" ToolTip="{l:T auto.moveDown}"
                                                 Command="{Binding DataContext.Rules.MoveDownCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                                             <TextBlock Text="&#xE70D;" FontFamily="{StaticResource IconFont}" FontSize="11"/>
                                         </Button>
-                                        <Button Style="{StaticResource DangerButton}" Padding="7,5" ToolTip="Regel löschen"
+                                        <Button Style="{StaticResource DangerButton}" Padding="7,5" ToolTip="{l:T auto.deleteRule}"
                                                 Command="{Binding DataContext.Rules.RemoveRuleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                                             <TextBlock Text="&#xE74D;" FontFamily="{StaticResource IconFont}" FontSize="12"/>
                                         </Button>
@@ -104,18 +105,18 @@
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel>
-                                        <TextBlock Text="PROGRAMMDATEIEN" Style="{StaticResource MutedText}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                                        <TextBlock Text="{l:T auto.exeNames}" Style="{StaticResource MutedText}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,5"/>
                                         <TextBox Style="{StaticResource MonoTextBox}" Text="{Binding ExeNames, UpdateSourceTrigger=LostFocus}"/>
                                         <TextBlock Style="{StaticResource MutedText}" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap"
-                                                   Text="Kommagetrennt, z. B. javaw.exe, java.exe – leer = jedes Programm"/>
+                                                   Text="{l:T auto.exeNamesHint}"/>
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
-                                        <TextBlock Text="FENSTERTITEL (REGULÄRER AUSDRUCK)" Style="{StaticResource MutedText}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                                        <TextBlock Text="{l:T auto.titlePattern}" Style="{StaticResource MutedText}" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,5"/>
                                         <TextBox Style="{StaticResource MonoTextBox}" Text="{Binding TitlePattern, UpdateSourceTrigger=LostFocus}"/>
                                         <TextBlock Text="{Binding PatternError}" Foreground="{StaticResource Danger}" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap"
                                                    Visibility="{Binding PatternError, Converter={StaticResource EmptyToCollapsed}}"/>
                                         <TextBlock Style="{StaticResource MutedText}" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap"
-                                                   Text="Leer = Programm auch ohne Fenster erkennen (Skripte, Bots, Dienste)"/>
+                                                   Text="{l:T auto.titlePatternHint}"/>
                                     </StackPanel>
                                 </Grid>
 
@@ -129,14 +130,14 @@
                                     </Grid.ColumnDefinitions>
                                     <Border CornerRadius="8" Background="#0F1219" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="3">
                                         <StackPanel Orientation="Horizontal">
-                                            <RadioButton Style="{StaticResource Segment}" GroupName="{Binding Entry.Id}" Content="Jede Kopie eigene Verbindung"
+                                            <RadioButton Style="{StaticResource Segment}" GroupName="{Binding Entry.Id}" Content="{l:T auto.modeSeparate}"
                                                          IsChecked="{Binding Mode, Converter={StaticResource EnumIs}, ConverterParameter=Separate}"/>
-                                            <RadioButton Style="{StaticResource Segment}" GroupName="{Binding Entry.Id}" Content="Alle Kopien eine Verbindung"
+                                            <RadioButton Style="{StaticResource Segment}" GroupName="{Binding Entry.Id}" Content="{l:T auto.modeShared}"
                                                          IsChecked="{Binding Mode, Converter={StaticResource EnumIs}, ConverterParameter=Shared}"/>
                                         </StackPanel>
                                     </Border>
-                                    <TextBlock Grid.Column="2" Text="Kick-Erkennung" FontSize="12.5" VerticalAlignment="Center" Margin="0,0,10,0"
-                                               ToolTip="Meldet, wenn eine Kopie 60 s lang keinen Verkehr mehr hat (z. B. vom Server gekickt)"/>
+                                    <TextBlock Grid.Column="2" Text="{l:T auto.kick}" FontSize="12.5" VerticalAlignment="Center" Margin="0,0,10,0"
+                                               ToolTip="{l:T auto.kickTip}"/>
                                     <CheckBox Grid.Column="3" Style="{StaticResource Switch}" IsChecked="{Binding WatchTraffic}" VerticalAlignment="Center"/>
                                 </Grid>
 
@@ -161,27 +162,27 @@
             </ItemsControl>
 
             <!-- ============ Discord ============ -->
-            <TextBlock Text="BENACHRICHTIGUNG" Style="{StaticResource SectionTitle}"/>
+            <TextBlock Text="{l:T auto.notify}" Style="{StaticResource SectionTitle}"/>
             <Border Style="{StaticResource Card}">
                 <StackPanel>
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE8BD;" FontSize="16" Foreground="{StaticResource AccentHover}" Margin="0,0,10,0"/>
-                        <TextBlock Text="Discord-Webhook" Style="{StaticResource H2}"/>
+                        <TextBlock Text="{l:T auto.webhook}" Style="{StaticResource H2}"/>
                     </StackPanel>
                     <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,4,0,10" FontSize="12.5"
-                               Text="Wichtige Ereignisse (Wechsel, Blockade, Kick, Internet weg, doppelte IP) gebündelt in einen Discord-Kanal schicken."/>
+                               Text="{l:T auto.webhookIntro}"/>
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <TextBox Style="{StaticResource DarkTextBox}" Text="{Binding DiscordWebhook, UpdateSourceTrigger=LostFocus}"/>
-                        <Button Grid.Column="1" Content="Test senden" Style="{StaticResource BaseButton}" Margin="8,0,0,0" Command="{Binding TestDiscordCommand}"/>
+                        <Button Grid.Column="1" Content="{l:T auto.webhookTest}" Style="{StaticResource BaseButton}" Margin="8,0,0,0" Command="{Binding TestDiscordCommand}"/>
                     </Grid>
                     <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,6,0,0" Text="{Binding DiscordStatus}"
                                Visibility="{Binding DiscordStatus, Converter={StaticResource EmptyToCollapsed}}"/>
                     <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,6,0,0" FontSize="11.5"
-                               Text="Discord: Servereinstellungen → Integrationen → Webhooks → Neuer Webhook → Kanal wählen → „Webhook-URL kopieren“."/>
+                               Text="{l:T auto.webhookHelp}"/>
                 </StackPanel>
             </Border>
         </StackPanel>

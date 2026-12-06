@@ -13,6 +13,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using RatioVPN.Core;
 using RatioVPN.Core.WireGuard;
+using RatioVPN.Core.L10n;
 
 namespace RatioVPN.App;
 
@@ -37,10 +38,10 @@ public sealed class ProgramItem : ObservableObject
     public int SharedWindowCount { get; set; }
 
     public string Subtitle => !HasWindows && SharedWindowCount > 1
-        ? $"{SharedWindowCount} Fenster in einem einzigen Prozess – nur gemeinsam umleitbar · {WindowTitle}"
+        ? L.T("programs.sharedProcess", SharedWindowCount, WindowTitle)
         : HasWindows
-        ? $"{Windows.Count} Fenster · Auswahl rechts gilt für alle, darunter einzeln änderbar"
-        : IsOpen ? WindowTitle : HasTunnel ? "Nicht geöffnet · Regel gespeichert" : "Nicht geöffnet";
+        ? L.T("programs.multiWindow", Windows.Count)
+        : IsOpen ? WindowTitle : HasTunnel ? L.T("programs.closedRule") : L.T("programs.closed");
 
     /// <summary>Vom Nutzer über "Programm hinzufügen" gewählt (bleibt auch ohne Fenster in der Liste).</summary>
     public bool Manual { get; set; }
@@ -90,7 +91,7 @@ public sealed class ProgramItem : ObservableObject
     private Brush _statusBrush = Palette.Gray;
     public Brush StatusBrush { get => _statusBrush; private set => Set(ref _statusBrush, value); }
 
-    private string _statusText = "Direkt";
+    private string _statusText = L.T("status.direct");
     public string StatusText { get => _statusText; private set => Set(ref _statusText, value); }
 
     public void RefreshStatus()

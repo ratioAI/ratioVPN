@@ -3,13 +3,14 @@ using System.Collections.Generic;
 using System.Linq;
 using RatioVPN.Core;
 using RatioVPN.Core.Stats;
+using RatioVPN.Core.L10n;
 
 namespace RatioVPN.App;
 
 /// <summary>Eine Zeile im Zuverlässigkeits-Ranking.</summary>
 public sealed record RankItem(string Tunnel, int Failures, double Fraction)
 {
-    public string FailuresText => Failures == 1 ? "1 Ausfall" : $"{Failures} Ausfälle";
+    public string FailuresText => Failures == 1 ? L.T("stats.failure1") : L.T("stats.failuresN", Failures);
 }
 
 /// <summary>Daten der Statistik-Seite (aus dem StatsStore, alle 60 s bzw. beim Öffnen neu).</summary>
@@ -60,6 +61,6 @@ public sealed class StatsViewModel : ObservableObject
         Traffic14 = CockpitViewModel.FormatBytes(traffic.Sum(t => t.Bytes));
 
         var first = _store.Events.Select(e => e.Time).DefaultIfEmpty(DateTime.Now).Min();
-        Since = $"Aufgezeichnet seit {first:dd.MM.yyyy}";
+        Since = L.T("stats.since", first);
     }
 }

@@ -8,6 +8,7 @@ using System.Windows.Threading;
 using RatioVPN.Core;
 using RatioVPN.Core.Settings;
 using RatioVPN.Core.Windows;
+using RatioVPN.Core.L10n;
 
 namespace RatioVPN.App;
 
@@ -24,6 +25,7 @@ public partial class App : Application
     private TrayIcon? _tray;
     private MainWindow? _window;
     private bool _exiting;
+    private RatioVPN.Core.Update.HttpUpdateTransport? _updateHttp;
 
     public static string LogPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RatioVPN", "fehler.log");
@@ -32,7 +34,22 @@ public partial class App : Application
     {
         base.OnStartup(e);
         DispatcherUnhandledException += OnUnhandled;
-        AppDomain.CurrentDomain.UnhandledException += (_, ex) => Log(ex.ExceptionObject?.ToString() ?? "unbekannt");
+        AppDomain.CurrentDomain.UnhandledException += (_, ex) => Crash("Hintergrund", ex.ExceptionObject?.ToString() ?? "unbekannt");
+
+        // Sprache vor dem ersten Text festlegen: Einstellung, sonst Windows-Sprache
+        string? languageSetting = null;
+        try { languageSetting = new SettingsStore().Load().Ui.Language; } catch { }
+        L.Language = L.Pick(languageSetting, System.Globalization.CultureInfo.CurrentUICulture.Name);
+
+        // Vom Installer aufgerufen: nur den Autostart setzen oder entfernen, dann beenden (keine zweite Instanz)
+        var autostartArg = e.Args.FirstOrDefault(a => a.StartsWith("--autostart=", StringComparison.OrdinalIgnoreCase));
+        if (autostartArg != null)
+        {
+            bool on = autostartArg.EndsWith("=on", StringComparison.OrdinalIgnoreCase);
+            Environment.ExitCode = AutostartTask.Set(on) ? 0 : 1;
+            Shutdown();
+            return;
+        }
 
         // Nur eine Instanz: eine zweite holt das bestehende Fenster nach vorn.
         _mutex = new Mutex(true, MutexName, out bool first);
@@ -51,7 +68,7 @@ public partial class App : Application
             catch (AbandonedMutexException) { got = true; }
             if (!got)
             {
-                MessageBox.Show("Eine ältere Ratio-VPN-Version läuft noch und ließ sich nicht beenden.\nBitte über das Symbol neben der Uhr → Beenden schließen und erneut starten.",
+                MessageBox.Show(L.T("app.oldRunning"),
                     "Ratio VPN", MessageBoxButton.OK, MessageBoxImage.Warning);
                 Shutdown();
                 return;
@@ -76,7 +93,7 @@ public partial class App : Application
         var exeDir = AppContext.BaseDirectory;
         if (!File.Exists(Path.Combine(exeDir, "WinDivert.dll")) || !File.Exists(Path.Combine(exeDir, "WinDivert64.sys")))
         {
-            banner = "WinDivert.dll / WinDivert64.sys fehlen neben RatioVPN.exe – Programme können nicht umgeleitet werden.";
+            banner = L.T("app.divertMissing");
         }
 
         var capture = banner == null ? new DivertService() : null;
@@ -88,12 +105,12 @@ public partial class App : Application
         }
         catch (Win32Exception ex)
         {
-            banner = $"Paketumleitung konnte nicht gestartet werden: {ex.Message}";
+            banner = L.T("controller.captureFailed", ex.Message);
             Log(ex.ToString());
         }
         catch (DllNotFoundException ex)
         {
-            banner = "WinDivert.dll konnte nicht geladen werden.";
+            banner = L.T("app.divertLoad");
             Log(ex.ToString());
         }
 
@@ -115,7 +132,9 @@ public partial class App : Application
             catch (Exception ex) { Log("Statistik-Rückblick: " + ex.Message); }
         }
 
-        var vm = new MainViewModel(_controller, ShellOptions.Default with { Stats = stats }) { StartupBanner = banner ?? "" };
+        _updateHttp = new RatioVPN.Core.Update.HttpUpdateTransport(MainViewModel.AppVersion);
+        var updates = new RatioVPN.Core.Update.UpdateService(_updateHttp, RatioVPN.Core.Update.SemVer.Of(typeof(App).Assembly));
+        var vm = new MainViewModel(_controller, ShellOptions.Default with { Stats = stats, Updates = updates }) { StartupBanner = banner ?? "" };
 
         // Zuverlässigkeit der letzten 24 h übernehmen (Statistik kennt Namen, die Automatik IDs)
         var idByName = _controller.Tunnels.GroupBy(t => t.Name, StringComparer.OrdinalIgnoreCase)
@@ -143,6 +162,25 @@ public partial class App : Application
         _tray = new TrayIcon(ShowWindow, ExitApp, () => vm.AutoPilotEnabled, v => vm.AutoPilotEnabled = v);
         vm.TrayStatusChanged += (status, tip) => _tray?.SetStatus(status, tip);
         vm.NotifyRequested += (title, text) => { if (_window?.IsVisible != true) _tray?.Notify(title, text); };
+        vm.UpdateOfferChanged += version =>
+        {
+            _tray?.SetUpdate(version.Length == 0 ? null : L.T("tray.update", version), () => { ShowWindow(); vm.CurrentPage = Page.Settings; });
+            if (version.Length > 0 && _window?.IsVisible != true) _tray?.Notify(L.T("tray.update", version), L.T("tray.updateText", version));
+        };
+        vm.InstallerReady += path =>
+        {
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
+            }
+            catch (Exception ex)
+            {
+                Log("Installer starten: " + ex);
+                MessageBox.Show(L.T("update.startFailed", ex.Message), "Ratio VPN", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            ExitApp();
+        };
         vm.RefreshFast();
 
         bool minimized = e.Args.Any(a => a.Equals("--minimized", StringComparison.OrdinalIgnoreCase)) || _controller.Settings.StartMinimized;
@@ -189,6 +227,7 @@ public partial class App : Application
         try { _window?.ViewModel.Stop(); } catch { }
         try { _controller?.Dispose(); } catch (Exception ex) { Log(ex.ToString()); }
         _tray?.Dispose();
+        _updateHttp?.Dispose();
         _showEvent?.Set();
         _window?.Close();
         try { _mutex?.ReleaseMutex(); } catch { }
@@ -204,10 +243,18 @@ public partial class App : Application
         base.OnExit(e);
     }
 
+    /// <summary>Absturz festhalten: absturz.log mit Version und Windows-Version, zusätzlich im normalen Protokoll.</summary>
+    private static void Crash(string source, string details)
+    {
+        Log(details);
+        if (LogOverride == null)
+            RatioVPN.Core.Diagnostics.CrashReport.Append(Path.GetDirectoryName(LogPath)!, MainViewModel.AppVersion, MainViewModel.WindowsVersion, source, details);
+    }
+
     private void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
-        Log(e.Exception.ToString());
-        MessageBox.Show($"Unerwarteter Fehler:\n{e.Exception.Message}\n\nDetails: {LogPath}", "Ratio VPN", MessageBoxButton.OK, MessageBoxImage.Error);
+        Crash("Oberfläche", e.Exception.ToString());
+        MessageBox.Show(L.T("app.unexpected", e.Exception.Message, LogPath), "Ratio VPN", MessageBoxButton.OK, MessageBoxImage.Error);
         e.Handled = true;
     }
 
