@@ -910,6 +910,53 @@ Console.WriteLine("Länderwahl für Programme:");
     try { Directory.Delete(dir, true); } catch { }
 }
 
+// ---------------------------------------------------------------- Automatik mit Land
+Console.WriteLine("Automatik mit Land:");
+{
+    var dir = Path.Combine(Path.GetTempPath(), "ratiovpn-test-" + Guid.NewGuid().ToString("N"));
+    var c = new VpnController(new SettingsStore(Path.Combine(dir, "settings.json")), new PlainProtector(), new FakeLookup(), null);
+    c.Start();
+    var in1 = c.ImportConfig("IN-1.conf", TestConf());
+    var in2 = c.ImportConfig("IN-2.conf", TestConf());
+    var de1 = c.ImportConfig("DE-1.conf", TestConf());
+    foreach (var t in new[] { in1, in2, de1 }) { t.Start(); t.ForceStateForTest(TunnelState.Connected); }
+    var ap = new AutoPilot(c);
+    ap.ReportPublicIp(in1.Id, "1.1.1.1", "IN"); ap.ReportPublicIp(in2.Id, "2.2.2.2", "IN"); ap.ReportPublicIp(de1.Id, "3.3.3.3", "DE");
+    var rule = c.Settings.AutoRules![0];
+    rule.Enabled = true;
+    rule.Country = "IN";
+    using var s1 = StartSleeper();
+    using var s2 = StartSleeper();
+    var windows = new[] { Environment.ProcessId, s1.Id, s2.Id }.Select(pid => new WindowInfo(pid, @"C:\Java\javaw.exe", "Minecraft* 26.2")).ToArray();
+    ap.Step(windows);
+    var got = windows.Select(w => c.WindowRuleFor(w.Pid)).ToList();
+    Check("Regel mit Land vergibt nur Server dieses Landes",
+        got.Count(id => id == in1.Id) == 1 && got.Count(id => id == in2.Id) == 1, string.Join(",", got));
+    Check("Dritte Kopie, Land voll → blockiert statt anderes Land",
+        got.Count(id => id == RoutingEngine.BlockRule) == 1 && !got.Contains(de1.Id));
+    Check("Blockade nennt das Land", ap.History.Any(e => e.Kind == AutoPilotEventKind.Blocked && e.Message.Contains("Indien")));
+
+    rule.Country = "DE";
+    ap.Step(windows);
+    got = windows.Select(w => c.WindowRuleFor(w.Pid)).ToList();
+    Check("Land der Regel geändert → neu zugeteilt", got.Count(id => id == de1.Id) == 1 && got.Count(id => id == RoutingEngine.BlockRule) == 2, string.Join(",", got));
+
+    rule.Country = "";
+    ap.Step(windows);
+    got = windows.Select(w => c.WindowRuleFor(w.Pid)).ToList();
+    Check("Regel ohne Land: alle Länder wie bisher", got.Distinct().Count() == 3 && !got.Contains(RoutingEngine.BlockRule), string.Join(",", got));
+
+    rule.Country = "IN";
+    var fresh = new AutoPilot(c); // neue Sitzung: gemerkte Länder sind unbestätigt
+    fresh.Step(windows);
+    got = windows.Select(w => c.WindowRuleFor(w.Pid)).ToList();
+    Check("Unbestätigtes Land zählt nicht", got.All(id => id == RoutingEngine.BlockRule), string.Join(",", got));
+
+    foreach (var t in c.Tunnels) t.Stop();
+    try { s1.Kill(); s2.Kill(); } catch { }
+    try { Directory.Delete(dir, true); } catch { }
+}
+
 // ---------------------------------------------------------------- Länder erkennen
 Console.WriteLine("Länder erkennen (Prüfreihenfolge, einmalige Erkennung):");
 {

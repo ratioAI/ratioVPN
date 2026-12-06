@@ -293,7 +293,7 @@ public sealed class AutoPilot
         var pending = new List<Unit>();
         foreach (var u in units)
         {
-            if (u.Current != null && IsTunnelId(u.Current) && !used.Contains(u.Current) && !IsFailed(u.Current))
+            if (u.Current != null && IsTunnelId(u.Current) && !used.Contains(u.Current) && !IsFailed(u.Current) && CountryOk(u.Rule, u.Current))
             {
                 MarkUsed(used, u.Current);
                 foreach (var m in u.Members)
@@ -318,9 +318,10 @@ public sealed class AutoPilot
             var cur = u.Current;
             bool hadTunnel = IsKnownTunnel(cur); // Regel auf eine unbekannte Verbindung zählt wie keine
             bool duplicate = hadTunnel && used.Contains(cur!);
-            bool failed = hadTunnel && !duplicate && IsFailed(cur!);
+            bool wrongCountry = hadTunnel && !duplicate && !CountryOk(u.Rule, cur!);
+            bool failed = hadTunnel && !duplicate && !wrongCountry && IsFailed(cur!);
 
-            var candidates = _c.Tunnels.Where(t => !used.Contains(t.Id) && IsReady(t.Id)).ToList();
+            var candidates = _c.Tunnels.Where(t => !used.Contains(t.Id) && IsReady(t.Id) && CountryOk(u.Rule, t.Id)).ToList();
             bool probing = false;
             if (failed)
             {
@@ -351,6 +352,8 @@ public sealed class AutoPilot
                         ? (mine == Block ? $"{label}: freie Verbindung gefunden → {free.Name}" : $"{label}: neu erkannt → {free.Name}")
                         : duplicate
                             ? $"{label}: {TunnelName(cur!)} war doppelt belegt → {free.Name}"
+                        : wrongCountry
+                            ? $"{label}: {TunnelName(cur!)} passt nicht zum Land der Regel → {free.Name}"
                             : $"{label}: {TunnelName(cur!)} ausgefallen → gewechselt auf {free.Name}";
                     var kind = hadTunnel ? AutoPilotEventKind.Switched : AutoPilotEventKind.Assigned;
                     Raise(message, hadTunnel || mine == Block, kind, free.Id, m.Pid);
@@ -378,12 +381,16 @@ public sealed class AutoPilot
             {
                 // Nur melden, wenn auch keine Verbindung gerade hochfährt.
                 bool anyStarting = _c.Tunnels.Any(t =>
-                    !used.Contains(t.Id) && _c.IsEnabled(t.Id) && !IsReady(t.Id) && !IsFailed(t.Id));
+                    !used.Contains(t.Id) && _c.IsEnabled(t.Id) && !IsReady(t.Id) && !IsFailed(t.Id)
+                    && (u.Rule.Country.Length == 0 || Countries.EffectiveCountry(t.Id) == u.Rule.Country));
+                var what = u.Rule.Country.Length == 0
+                    ? "keine freie Verbindung – blockiert, bis eine frei wird"
+                    : $"kein Server in {CountryNames.Name(u.Rule.Country)} frei – blockiert, bis einer frei wird";
                 foreach (var m in u.Members)
                 {
                     if (_c.WindowRuleFor(m.Pid) != Block) _c.AssignWindow(m.Pid, m.ExePath, m.Title, Block, auto: true);
                     if (!anyStarting && Remember(m.Pid, "blocked"))
-                        Raise($"{Label(m)}: keine freie Verbindung – blockiert, bis eine frei wird", true, AutoPilotEventKind.Blocked, null, m.Pid);
+                        Raise($"{Label(m)}: {what}", true, AutoPilotEventKind.Blocked, null, m.Pid);
                 }
             }
         }
@@ -573,6 +580,10 @@ public sealed class AutoPilot
             if (!failed && t.State == TunnelState.Connected && !InternetDown) _outageTunnels.Remove(t.Id);
         }
     }
+
+    /// <summary>Verbindung passt zum Land der Regel (Regel ohne Land: jede). Nur bestätigte Länder zählen.</summary>
+    private bool CountryOk(AutoRuleEntry rule, string tunnelId) =>
+        rule.Country.Length == 0 || Countries.IsUsable(tunnelId, rule.Country);
 
     private static bool IsTunnelId(string? v) => !string.IsNullOrEmpty(v) && v != Block;
 
