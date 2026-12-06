@@ -14,6 +14,11 @@ public sealed class TunnelEntry
     /// <summary>Zuletzt geprüfte öffentliche IP über diese Verbindung ("" = unbekannt).</summary>
     public string LastPublicIp { get; set; } = "";
     public DateTime? LastPublicIpAt { get; set; }
+    /// <summary>Zuletzt erkanntes Land (ISO-Code, "" = unbekannt). Gilt erst nach Bestätigung in der Sitzung.</summary>
+    public string DetectedCountry { get; set; } = "";
+    public DateTime? DetectedCountryAt { get; set; }
+    /// <summary>Von Hand gesetztes Land ("" = automatisch). Hat Vorrang vor der Erkennung.</summary>
+    public string CountryOverride { get; set; } = "";
 }
 
 public sealed class RuleEntry
@@ -21,6 +26,8 @@ public sealed class RuleEntry
     public string ExePath { get; set; } = "";
     public string DisplayName { get; set; } = "";
     public string TunnelId { get; set; } = "";
+    /// <summary>Gewähltes Land ("" = feste Verbindung). TunnelId hält dann den zugeteilten Server oder "!".</summary>
+    public string Country { get; set; } = "";
 }
 
 /// <summary>Regel für einen einzelnen laufenden Prozess (gilt, solange er läuft).</summary>
@@ -105,6 +112,16 @@ public sealed class SettingsStore
         public Dictionary<string, PublicIp>? PublicIps { get; set; }
         /// <summary>Fensterregeln, die die Automatik gesetzt hat (PID + Startzeit) – 1.0 kennt das Kennzeichen nicht.</summary>
         public List<AutoMark>? AutoWindowRules { get; set; }
+        /// <summary>Länderwahl je Programm (ExePath → Land).</summary>
+        public Dictionary<string, string>? RuleCountries { get; set; }
+        public Dictionary<string, TunnelCountry>? TunnelCountries { get; set; }
+    }
+
+    private sealed class TunnelCountry
+    {
+        public string Detected { get; set; } = "";
+        public DateTime? At { get; set; }
+        public string Override { get; set; } = "";
     }
 
     private sealed class AutoMark
@@ -159,6 +176,16 @@ public sealed class SettingsStore
                     t.LastPublicIpAt = ip.At;
                 }
             }
+            if (x.RuleCountries != null)
+                foreach (var r in s.Rules)
+                    if (r.Country.Length == 0 && x.RuleCountries.TryGetValue(r.ExePath, out var rc)) r.Country = rc;
+            if (x.TunnelCountries != null)
+                foreach (var t in s.Tunnels)
+                {
+                    if (!x.TunnelCountries.TryGetValue(t.Id, out var tc)) continue;
+                    if (t.DetectedCountry.Length == 0) { t.DetectedCountry = tc.Detected; t.DetectedCountryAt = tc.At; }
+                    if (t.CountryOverride.Length == 0) t.CountryOverride = tc.Override;
+                }
             if (x.AutoWindowRules != null)
                 foreach (var r in s.WindowRules)
                     if (x.AutoWindowRules.Any(m => m.Pid == r.Pid && m.StartTimeTicks == r.StartTimeTicks)) r.Auto = true;
@@ -183,6 +210,10 @@ public sealed class SettingsStore
             PublicIps = s.Tunnels.Where(t => !string.IsNullOrEmpty(t.LastPublicIp)).GroupBy(t => t.Id)
                 .ToDictionary(g => g.Key, g => new PublicIp { Ip = g.First().LastPublicIp, At = g.First().LastPublicIpAt }),
             AutoWindowRules = s.WindowRules.Where(r => r.Auto).Select(r => new AutoMark { Pid = r.Pid, StartTimeTicks = r.StartTimeTicks }).ToList(),
+            RuleCountries = s.Rules.Where(r => r.Country.Length > 0).GroupBy(r => r.ExePath, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First().Country, StringComparer.OrdinalIgnoreCase),
+            TunnelCountries = s.Tunnels.Where(t => t.DetectedCountry.Length > 0 || t.CountryOverride.Length > 0).GroupBy(t => t.Id)
+                .ToDictionary(g => g.Key, g => new TunnelCountry { Detected = g.First().DetectedCountry, At = g.First().DetectedCountryAt, Override = g.First().CountryOverride }),
         };
         var xtmp = ExtrasPath + ".tmp";
         File.WriteAllText(xtmp, JsonSerializer.Serialize(extras, Options));
