@@ -15,7 +15,6 @@ jobs:
     name: Release bauen und veröffentlichen
     runs-on: windows-latest
     env:
-      UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
       SIGNPATH: ${{ vars.SIGNPATH_ENABLED == 'true' }}
     steps:
       - uses: actions/checkout@v4
@@ -36,13 +35,15 @@ jobs:
 
       - name: Voraussetzungen prüfen (Update-Schlüssel, Spendenlink, Secret)
         shell: pwsh
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: |
           if (-not $env:UPDATE_SIGNING_KEY) { Write-Error "Das Secret UPDATE_SIGNING_KEY fehlt (siehe docs/RELEASE.md)."; exit 1 }
           dotnet run --project tools/RatioVPN.ReleaseTool -c Release -- check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: App veröffentlichen (eigenständig, win-x64)
-        run: dotnet publish src/RatioVPN.App/RatioVPN.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:Version=${{ env.VERSION }} -o publish
+        run: dotnet publish src/RatioVPN.App/RatioVPN.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:Version=${{ env.VERSION }} -o publish
 
       # ---- Code-Signatur der exe (nur wenn die Repo-Variable SIGNPATH_ENABLED = true ist)
       - name: Unsignierte exe hochladen
@@ -105,6 +106,8 @@ jobs:
 
       - name: latest.json schreiben, signieren und gegenprüfen
         shell: pwsh
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: |
           dotnet run --project tools/RatioVPN.ReleaseTool -c Release -- manifest "dist/RatioVPN-Setup-$env:VERSION.exe" --version $env:VERSION --changelog CHANGELOG.md
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -118,7 +121,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $signed = if ($env:SIGNPATH -eq 'true') { "Der Installer ist signiert (SignPath Foundation)." } else { "Dieser Installer ist noch **nicht signiert**: Windows SmartScreen zeigt „Unbekannter Herausgeber“. Über „Weitere Informationen → Trotzdem ausführen“ geht es weiter. Prüfe vorher den SHA-256 aus SHA256SUMS.txt. / This installer is **not signed yet**: Windows SmartScreen shows “Unknown publisher”. Choose “More info → Run anyway”, and check the SHA-256 from SHA256SUMS.txt first." }
+          $signed = if ($env:SIGNPATH -eq 'true') { 'Der Installer ist signiert (SignPath Foundation).' } else { 'Dieser Installer ist noch **nicht signiert**: Windows SmartScreen zeigt "Unbekannter Herausgeber". Über "Weitere Informationen → Trotzdem ausführen" geht es weiter. Prüfe vorher den SHA-256 aus SHA256SUMS.txt. / This installer is **not signed yet**: Windows SmartScreen shows "Unknown publisher". Choose "More info → Run anyway", and check the SHA-256 from SHA256SUMS.txt first.' }
           @"
           **Download:** ``RatioVPN-Setup-$env:VERSION.exe`` (Windows 10 22H2 oder Windows 11, x64)
 

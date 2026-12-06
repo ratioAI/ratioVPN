@@ -29,7 +29,7 @@ jobs:
       - name: Tests (Windows)
         run: dotnet run --project tests/RatioVPN.Tests -c Release
       - name: App veröffentlichen (eigenständig, win-x64)
-        run: dotnet publish src/RatioVPN.App/RatioVPN.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish
+        run: dotnet publish src/RatioVPN.App/RatioVPN.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o publish
       - name: Installer bauen (unsigniert)
         shell: pwsh
         run: |
