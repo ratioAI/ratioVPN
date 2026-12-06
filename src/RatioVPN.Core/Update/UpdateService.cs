@@ -176,6 +176,27 @@ public sealed class UpdateService
         }
     }
 
+    /// <summary>
+    /// Öffnet den Installer so, dass ihn niemand mehr ändern, ersetzen oder löschen kann, und prüft den SHA-256 erneut.
+    /// Der Aufrufer hält die Datei offen, bis der Installer gestartet ist. Liefert null, wenn die Datei fehlt oder nicht passt.
+    /// </summary>
+    public static FileStream? OpenVerified(string path, string sha256)
+    {
+        FileStream? fs = null;
+        try
+        {
+            fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            var hash = Convert.ToHexString(SHA256.HashData(fs)).ToLowerInvariant();
+            if (CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(hash), Encoding.ASCII.GetBytes(sha256.ToLowerInvariant())))
+                return fs;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+        fs?.Dispose();
+        return null;
+    }
+
     private static void TryDelete(string path)
     {
         try { if (File.Exists(path)) File.Delete(path); } catch { }

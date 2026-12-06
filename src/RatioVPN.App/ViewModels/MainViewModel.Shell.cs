@@ -140,7 +140,7 @@ public sealed partial class MainViewModel
     /// <summary>Eine neue Version ist verfügbar (Versionsnummer) oder nicht mehr ("").</summary>
     public event Action<string>? UpdateOfferChanged;
     /// <summary>Der geprüfte Installer liegt bereit – die App startet ihn und beendet sich.</summary>
-    public event Action<string>? InstallerReady;
+    public event Action<string, string>? InstallerReady;
 
     public string UpdateStatusText { get => _updateStatusText; private set => Set(ref _updateStatusText, value); }
     public string UpdateNotes { get => _updateNotes; private set => Set(ref _updateNotes, value); }
@@ -297,7 +297,7 @@ public sealed partial class MainViewModel
                 shown = percent;
                 UpdateStatusText = percent >= 100 ? L.T("update.verifying") : L.T("update.downloading", version, percent);
             });
-            var dir = Path.Combine(Path.GetTempPath(), "RatioVPN-Update");
+            var dir = UpdateFolder.Create();
             var running = Environment.ProcessPath is { } self ? RatioVPN.Core.Windows.Authenticode.Inspect(self) : SignerInfo.Unsigned;
             var result = await Task.Run(() => updates.DownloadAsync(offer, dir, RatioVPN.Core.Windows.Authenticode.Inspect, running, progress));
             if (!result.Ok)
@@ -307,7 +307,7 @@ public sealed partial class MainViewModel
                 return;
             }
             UpdateStatusText = L.T("update.starting");
-            InstallerReady?.Invoke(result.InstallerPath!);
+            InstallerReady?.Invoke(result.InstallerPath!, offer.Manifest.Sha256);
         }
         catch (Exception ex)
         {

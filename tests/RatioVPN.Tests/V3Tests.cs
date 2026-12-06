@@ -512,6 +512,34 @@ static class V3Tests
         Check("Platzhalter gilt nicht als eingetragener Link", !ProjectLinks.IsSupportUrl(ProjectLinks.SupportPlaceholder) && !ProjectLinks.IsSupportUrl("http://ko-fi.com/x")
             && !ProjectLinks.IsSupportUrl("https://ko-fi.com/") && !ProjectLinks.IsSupportUrl("https://evil.example/ko-fi.com/x") && ProjectLinks.IsSupportUrl("https://ko-fi.com/beispiel"));
 
+        var release = File.ReadAllText(Path.Combine(root, ".github/workflows/release.yml"));
+        var ci = File.ReadAllText(Path.Combine(root, ".github/workflows/ci.yml"));
+        Check("Release-Workflow: keine typografischen Anführungszeichen (PowerShell liest sie als Zeichenkettenende)", !Regex.IsMatch(release, "[\u201C\u201D\u201E]"));
+        var keyLines = release.Split('\n').Where(l => l.Contains("secrets.UPDATE_SIGNING_KEY")).ToList();
+        Check("Release-Workflow: Update-Schlüssel nur in einzelnen Schritten, nicht für den ganzen Job", keyLines.Count == 2 && keyLines.All(l => l.StartsWith("          ")), string.Join("|", keyLines));
+        Check("Veröffentlichte App entpackt keine Bibliotheken nach %TEMP%", !release.Contains("IncludeNativeLibrariesForSelfExtract") && !ci.Contains("IncludeNativeLibrariesForSelfExtract"));
+        var shell = File.ReadAllText(Path.Combine(root, "src/RatioVPN.App/ViewModels/MainViewModel.Shell.cs"));
+        Check("Update-Installer landet nicht im Temp-Ordner des Nutzers", !shell.Contains("GetTempPath") && shell.Contains("UpdateFolder.Create"));
+        var appCs = File.ReadAllText(Path.Combine(root, "src/RatioVPN.App/App.xaml.cs"));
+        Check("Installer wird direkt vor dem Start noch einmal geprüft", appCs.Contains("UpdateService.OpenVerified"));
+
+        var vdir = Path.Combine(Path.GetTempPath(), "rvpn-verify-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(vdir);
+        try
+        {
+            var vf = Path.Combine(vdir, "setup.exe");
+            File.WriteAllBytes(vf, new byte[] { 1, 2, 3, 4 });
+            var good = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(new byte[] { 1, 2, 3, 4 })).ToLowerInvariant();
+            using (var ok = RatioVPN.Core.Update.UpdateService.OpenVerified(vf, good))
+                Check("OpenVerified: passende Prüfsumme liefert die geöffnete Datei", ok != null);
+            File.WriteAllBytes(vf, new byte[] { 1, 2, 3, 5 });
+            using (var bad = RatioVPN.Core.Update.UpdateService.OpenVerified(vf, good))
+                Check("OpenVerified: nachträglich geänderte Datei wird abgelehnt", bad == null);
+            using (var missing = RatioVPN.Core.Update.UpdateService.OpenVerified(Path.Combine(vdir, "fehlt.exe"), good))
+                Check("OpenVerified: fehlende Datei wird abgelehnt", missing == null);
+        }
+        finally { Directory.Delete(vdir, true); }
+
         var versions = new[] { "src/RatioVPN.App/RatioVPN.App.csproj", "src/RatioVPN.Core/RatioVPN.Core.csproj" }
             .Select(f => Regex.Match(File.ReadAllText(Path.Combine(root, f)), @"<Version>([^<]+)</Version>").Groups[1].Value).ToList();
         Check("Version 3.0.0 in App und Core", versions.All(v => v == "3.0.0"), string.Join(",", versions));

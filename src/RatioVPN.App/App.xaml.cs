@@ -167,10 +167,18 @@ public partial class App : Application
             _tray?.SetUpdate(version.Length == 0 ? null : L.T("tray.update", version), () => { ShowWindow(); vm.CurrentPage = Page.Settings; });
             if (version.Length > 0 && _window?.IsVisible != true) _tray?.Notify(L.T("tray.update", version), L.T("tray.updateText", version));
         };
-        vm.InstallerReady += path =>
+        vm.InstallerReady += (path, sha256) =>
         {
             try
             {
+                // Bis zum Start offen halten: so kann niemand die geprüfte Datei noch austauschen.
+                using var locked = RatioVPN.Core.Update.UpdateService.OpenVerified(path, sha256);
+                if (locked == null)
+                {
+                    Log("Installer starten: Datei wurde nach der Prüfung verändert oder fehlt.");
+                    MessageBox.Show(L.T("update.rejected", L.T("update.reasonHash")), "Ratio VPN", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
             }
             catch (Exception ex)
