@@ -103,6 +103,25 @@
                                 <TextBlock Text="{Binding IpError}" Foreground="{StaticResource Danger}" FontSize="11.5" TextWrapping="Wrap"
                                            Visibility="{Binding IpError, Converter={StaticResource EmptyToCollapsed}}"/>
 
+                                <!-- Land -->
+                                <Grid Margin="0,10,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="LAND" Style="{StaticResource MutedText}" FontSize="10" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{Binding CountryText}" FontSize="13.5" Margin="0,2,0,0"/>
+                                        <TextBlock Text="{Binding CountryHint}" Foreground="{StaticResource Warning}" FontSize="11.5" TextWrapping="Wrap"
+                                                   Visibility="{Binding CountryHint, Converter={StaticResource EmptyToCollapsed}}"/>
+                                    </StackPanel>
+                                    <ComboBox Grid.Column="1" Style="{StaticResource DarkCombo}" Width="190" VerticalAlignment="Bottom" IsTextSearchEnabled="True"
+                                              ToolTip="Das Land wird bei der IP-Prüfung erkannt. Nur ändern, wenn die Erkennung falsch liegt."
+                                              ItemsSource="{Binding DataContext.CountryChoices, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                              DisplayMemberPath="Name" SelectedValuePath="Id"
+                                              SelectedValue="{Binding CountryOverride, Mode=TwoWay}"/>
+                                </Grid>
+
                                 <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                                     <Ellipse Width="7" Height="7" Fill="{Binding ReliabilityBrush}" Margin="0,1,7,0"/>
                                     <TextBlock Text="{Binding Reliability}" FontSize="12" Foreground="{StaticResource Muted}"/>

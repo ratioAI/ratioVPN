@@ -905,6 +905,13 @@ Console.WriteLine("Länderwahl für Programme:");
     c.AssignProgramCountry(chrome, "Chrome", "IN"); assigner.Step();
     Check("Funktioniert bei ausgeschalteter Automatik", c.TunnelFor(chrome) is string id && c.GetTunnel(id) != null && ap.Countries.IsUsable(id, "IN"));
 
+    c.SetCountryOverride(de1.Id, "in");
+    Check("Land von Hand setzen: wirkt sofort, gespeichert in Großbuchstaben", ap.Countries.IsUsable(de1.Id, "IN") && c.Settings.Tunnels.First(t => t.Id == de1.Id).CountryOverride == "IN");
+    c.SetCountryOverride(de1.Id, "");
+    Check("Land wieder automatisch", ap.Countries.EffectiveCountry(de1.Id) == "DE" && c.Settings.Tunnels.First(t => t.Id == de1.Id).CountryOverride == "");
+    c.SetCountryOverride(de1.Id, "XX");
+    Check("Ungültiger Code wird ignoriert", c.Settings.Tunnels.First(t => t.Id == de1.Id).CountryOverride == "");
+
     foreach (var t in c.Tunnels) t.Stop();
     try { sl.Kill(); } catch { }
     try { Directory.Delete(dir, true); } catch { }

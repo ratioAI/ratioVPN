@@ -12,6 +12,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using RatioVPN.Core;
+using RatioVPN.Core.Countries;
 using RatioVPN.Core.WireGuard;
 
 namespace RatioVPN.App;
@@ -36,7 +37,16 @@ public sealed class ProgramItem : ObservableObject
     /// <summary>Mehrere Fenster, aber alle im selben Prozess (dann technisch nicht trennbar).</summary>
     public int SharedWindowCount { get; set; }
 
-    public string Subtitle => !HasWindows && SharedWindowCount > 1
+    /// <summary>Gewähltes Land ("" = feste Verbindung oder ohne VPN).</summary>
+    public string Country => _tunnelId.StartsWith(MainViewModel.CountryPrefix, StringComparison.Ordinal) ? _tunnelId[MainViewModel.CountryPrefix.Length..] : "";
+
+    private string _countryStatus = "";
+    /// <summary>Zustand der Länderwahl, z. B. „über IN-1“ oder „blockiert – kein Server in Indien frei“.</summary>
+    public string CountryStatus { get => _countryStatus; private set { if (Set(ref _countryStatus, value)) Raise(nameof(Subtitle)); } }
+
+    public string Subtitle => Country.Length > 0 && !HasWindows
+        ? $"{CountryNames.Label(Country)}: {(CountryStatus.Length > 0 ? CountryStatus : "wird zugeteilt …")}" + (IsOpen && WindowTitle.Length > 0 ? $" · {WindowTitle}" : "")
+        : !HasWindows && SharedWindowCount > 1
         ? $"{SharedWindowCount} Fenster in einem einzigen Prozess – nur gemeinsam umleitbar · {WindowTitle}"
         : HasWindows
         ? $"{Windows.Count} Fenster · Auswahl rechts gilt für alle, darunter einzeln änderbar"
@@ -71,6 +81,7 @@ public sealed class ProgramItem : ObservableObject
             _tunnelId = value;
             Raise();
             Raise(nameof(HasTunnel));
+            Raise(nameof(Country));
             _owner.Assign(this);
             RefreshStatus();
         }
@@ -80,6 +91,7 @@ public sealed class ProgramItem : ObservableObject
     {
         _tunnelId = id ?? "";
         Raise(nameof(TunnelId));
+        Raise(nameof(Country));
         Raise(nameof(HasTunnel));
         Raise(nameof(Subtitle));
         RefreshStatus();
@@ -95,7 +107,16 @@ public sealed class ProgramItem : ObservableObject
 
     public void RefreshStatus()
     {
-        (StatusBrush, StatusText) = _owner.StatusFor(_tunnelId);
+        if (Country.Length > 0)
+        {
+            (StatusBrush, StatusText) = _owner.StatusFor(_owner.Controller.TunnelFor(ExePath));
+            CountryStatus = _owner.Countries.StatusFor(ExePath) ?? "";
+        }
+        else
+        {
+            (StatusBrush, StatusText) = _owner.StatusFor(_tunnelId);
+            CountryStatus = "";
+        }
         foreach (var w in Windows) w.RefreshStatus();
     }
 

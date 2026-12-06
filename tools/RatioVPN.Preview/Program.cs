@@ -68,6 +68,7 @@ internal static class Program
                 { Name = "Alle Fenster", TitlePattern = @"^(\w+\s?)*$", Mode = RatioVPN.Core.Settings.AutoRuleMode.Separate });
         }
         var vm = new MainViewModel(demo.Controller, demo.Options);
+        demo.ConfirmCountries(vm.AutoPilot);
         if (problems) vm.StartupBanner = "Verbindung „wg-DE-999“ konnte nicht geladen werden: Schlüssel gehört zu einem anderen Windows-Konto.";
         vm.RunAutoPilot();
         vm.RefreshPrograms();

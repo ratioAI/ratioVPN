@@ -89,6 +89,13 @@ public sealed class RuleItem : ObservableObject
         set { if (Entry.Mode == value) return; Entry.Mode = value; Changed(); }
     }
 
+    /// <summary>Nur Server dieses Landes vergeben ("" = alle Länder).</summary>
+    public string Country
+    {
+        get => Entry.Country;
+        set { var v = value ?? ""; if (Entry.Country == v) return; Entry.Country = v; Changed(); }
+    }
+
     public bool WatchTraffic
     {
         get => Entry.WatchTraffic;
