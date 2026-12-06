@@ -414,8 +414,8 @@ public sealed class MainViewModel : ObservableObject
             }
             else
             {
-                var ip = await Controller.CheckPublicIpAsync(t.Id);
-                AutoPilot.ReportPublicIp(t.Id, ip); // speichern + Doppel-IP prüfen
+                var info = await Controller.CheckPublicIpAsync(t.Id);
+                AutoPilot.ReportPublicIp(t.Id, info.Ip, info.Country); // speichern + Land bestätigen + Doppel-IP prüfen
             }
         }
         catch (Exception ex)

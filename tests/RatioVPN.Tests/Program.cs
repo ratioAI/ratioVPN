@@ -779,11 +779,11 @@ Console.WriteLine("Öffentliche IPs prüfen und Doppel-IP-Schutz:");
     ap.EventRaised += events.Add;
 
     var calls = new ConcurrentDictionary<string, int>();
-    var ips = new Dictionary<string, string> { [t4[0].Id] = "5.5.5.5", [t4[1].Id] = "5.5.5.5", [t4[2].Id] = "6.6.6.6" };
-    Task<string> FakeCheck(string id, CancellationToken _)
+    var ips = new Dictionary<string, PublicIpInfo> { [t4[0].Id] = new("5.5.5.5", "IN"), [t4[1].Id] = new("5.5.5.5", "IN"), [t4[2].Id] = new("6.6.6.6", "") };
+    Task<PublicIpInfo> FakeCheck(string id, CancellationToken _)
     {
         calls.AddOrUpdate(id, 1, (_, n) => n + 1);
-        return ips.TryGetValue(id, out var ip) ? Task.FromResult(ip) : Task.FromException<string>(new InvalidOperationException("keine Antwort"));
+        return ips.TryGetValue(id, out var ip) ? Task.FromResult(ip) : Task.FromException<PublicIpInfo>(new InvalidOperationException("keine Antwort"));
     }
     var sched = new IpCheckScheduler(c, ap, FakeCheck, maxParallel: 2);
     for (int i = 0; i < 4; i++) sched.Tick();
@@ -793,6 +793,12 @@ Console.WriteLine("Öffentliche IPs prüfen und Doppel-IP-Schutz:");
     Check("Fehlgeschlagene Prüfung wird nicht als IP gespeichert", c.Settings.Tunnels.First(t => t.Id == t4[3].Id).LastPublicIp == "");
     Check("Gleiche IP zweier Verbindungen wird einmal gemeldet",
         events.Count(e => e.Kind == AutoPilotEventKind.DuplicateIp) == 1 && events.First(e => e.Kind == AutoPilotEventKind.DuplicateIp).Important);
+
+    Check("Prüfung speichert erkanntes Land und bestätigt es",
+        c.Settings.Tunnels.First(t => t.Id == t4[0].Id).DetectedCountry == "IN" && ap.Countries.IsConfirmed(t4[0].Id) && ap.Countries.IsUsable(t4[0].Id, "IN"));
+    Check("Land unbekannt (XX) → kein Land", c.Settings.Tunnels.First(t => t.Id == t4[2].Id).DetectedCountry == "" && !ap.Countries.IsUsable(t4[2].Id, ""));
+    ap.ReportPublicIp(t4[0].Id, "5.5.5.5", "DE");
+    Check("Landwechsel wird gemeldet", events.Any(e => e.Important && e.Message.Contains("Land hat sich geändert")));
 
     t4[3].ForceStateForTest(TunnelState.Error); // D aus dem Spiel nehmen: nur A, B, C bleiben
     using var s1 = StartSleeper();
@@ -804,11 +810,11 @@ Console.WriteLine("Öffentliche IPs prüfen und Doppel-IP-Schutz:");
     // Höchstens 2 gleichzeitig
     var gates = new ConcurrentDictionary<string, TaskCompletionSource<string>>();
     int active = 0, maxActive = 0;
-    async Task<string> SlowCheck(string id, CancellationToken _)
+    async Task<PublicIpInfo> SlowCheck(string id, CancellationToken _)
     {
         int now = Interlocked.Increment(ref active);
         lock (gates) maxActive = Math.Max(maxActive, now);
-        try { return await gates.GetOrAdd(id, _ => new TaskCompletionSource<string>()).Task; }
+        try { return new PublicIpInfo(await gates.GetOrAdd(id, _ => new TaskCompletionSource<string>()).Task, ""); }
         finally { Interlocked.Decrement(ref active); }
     }
     foreach (var t in t4) t.ForceStateForTest(TunnelState.Connected);
@@ -823,6 +829,59 @@ Console.WriteLine("Öffentliche IPs prüfen und Doppel-IP-Schutz:");
 
     foreach (var t in t4) t.Stop();
     try { s1.Kill(); } catch { }
+    try { Directory.Delete(dir, true); } catch { }
+}
+
+// ---------------------------------------------------------------- Länder erkennen
+Console.WriteLine("Länder erkennen (Prüfreihenfolge, einmalige Erkennung):");
+{
+    var dir = Path.Combine(Path.GetTempPath(), "ratiovpn-test-" + Guid.NewGuid().ToString("N"));
+    var c = new VpnController(new SettingsStore(Path.Combine(dir, "settings.json")), new PlainProtector(), new FakeLookup(), null);
+    c.Start();
+    c.Settings.AutoPilot.Enabled = false;
+    var x = c.ImportConfig("X.conf", TestConf());
+    var y = c.ImportConfig("Y.conf", TestConf());
+    c.Settings.Tunnels.First(t => t.Id == x.Id).DetectedCountry = "DE";
+    c.Settings.Tunnels.First(t => t.Id == y.Id).DetectedCountry = "IN";
+    c.Settings.Rules.Add(new RuleEntry { ExePath = @"C:\Chrome\chrome.exe", DisplayName = "Chrome", TunnelId = "!", Country = "IN" });
+    foreach (var t in new[] { x, y }) { t.Start(); t.ForceStateForTest(TunnelState.Connected); }
+    var ap = new AutoPilot(c);
+    var order = new List<string>();
+    var detect = new Dictionary<string, string>();
+    Task<PublicIpInfo> Check1(string id, CancellationToken _)
+    {
+        lock (order) order.Add(id);
+        return Task.FromResult(new PublicIpInfo("1.1.1." + order.Count, detect.GetValueOrDefault(id, "")));
+    }
+    var sched = new IpCheckScheduler(c, ap, Check1, maxParallel: 1);
+    sched.Tick();
+    Check("Gewünschte Länder werden zuerst geprüft", order.FirstOrDefault() == y.Id, string.Join(",", order));
+    sched.Tick();
+
+    // Unbekannte Verbindungen: nicht laufend, aktiviert, ohne Land
+    var u1 = c.ImportConfig("U1.conf", TestConf());
+    var u2 = c.ImportConfig("U2.conf", TestConf());
+    var used = c.ImportConfig("V.conf", TestConf());
+    detect[u1.Id] = "NL"; detect[u2.Id] = "SE"; detect[used.Id] = "FR";
+    c.Settings.Rules.Add(new RuleEntry { ExePath = @"C:\Tools\v.exe", DisplayName = "V", TunnelId = used.Id });
+    sched.Tick();
+    var running = new[] { u1, u2, used }.Where(t => t.IsRunning).ToList();
+    Check("Immer nur eine Erkennung gleichzeitig", running.Count == 1, running.Count.ToString());
+    int maxConcurrent = 1, guard = 0;
+    while (new[] { u1, u2, used }.Any(t => c.Settings.Tunnels.First(e => e.Id == t.Id).DetectedCountry == "") && guard++ < 20)
+    {
+        foreach (var t in new[] { u1, u2, used }.Where(t => t.IsRunning && t.State != TunnelState.Connected)) t.ForceStateForTest(TunnelState.Connected);
+        sched.Tick();
+        maxConcurrent = Math.Max(maxConcurrent, new[] { u1, u2 }.Count(t => t.IsRunning) + (used.IsRunning && c.Settings.Tunnels.First(e => e.Id == used.Id).DetectedCountry == "" ? 1 : 0));
+    }
+    sched.Tick();
+    Check("Unbekannte, nicht laufende Verbindung wird einmal kurz verbunden und danach getrennt",
+        c.Settings.Tunnels.First(e => e.Id == u1.Id).DetectedCountry == "NL" && c.Settings.Tunnels.First(e => e.Id == u2.Id).DetectedCountry == "SE"
+        && !u1.IsRunning && !u2.IsRunning);
+    Check("Erkennungen laufen nacheinander", maxConcurrent == 1);
+    Check("Benutzte Verbindung bleibt nach der Erkennung verbunden", c.Settings.Tunnels.First(e => e.Id == used.Id).DetectedCountry == "FR" && used.IsRunning);
+
+    foreach (var t in c.Tunnels) t.Stop();
     try { Directory.Delete(dir, true); } catch { }
 }
 
@@ -995,7 +1054,7 @@ Console.WriteLine("Review-Nachbesserungen:");
         !c0.CanCheckPublicIp && ipErr is InvalidOperationException && c1.CanCheckPublicIp);
     var ap0 = new AutoPilot(c0);
     int calls0 = 0;
-    var gated = new IpCheckScheduler(c0, ap0, (_, _) => { calls0++; return Task.FromResult("1.2.3.4"); }, canCheck: () => false);
+    var gated = new IpCheckScheduler(c0, ap0, (_, _) => { calls0++; return Task.FromResult(new PublicIpInfo("1.2.3.4", "")); }, canCheck: () => false);
     t0.ForceStateForTest(TunnelState.Connected);
     gated.Tick();
     Check("Planer prüft nicht, solange die Umleitung nicht läuft", calls0 == 0);
@@ -1007,19 +1066,19 @@ Console.WriteLine("Review-Nachbesserungen:");
     var apDup = new AutoPilot(cDup);
     var dupEvents = new List<AutoPilotEvent>();
     apDup.EventRaised += dupEvents.Add;
-    foreach (var t in dupTunnels) apDup.ReportPublicIp(t.Id, "9.9.9.9");
+    foreach (var t in dupTunnels) apDup.ReportPublicIp(t.Id, "9.9.9.9", "");
     Check("Fünf Verbindungen mit gleicher IP → eine Meldung statt einer Flut",
         dupEvents.Count(e => e.Kind == AutoPilotEventKind.DuplicateIp) == 1, $"{dupEvents.Count}");
 
     // ---- I3: manuelle Prüfung läuft über den Planer und doppelt nicht
-    var gateA = new TaskCompletionSource<string>();
+    var gateA = new TaskCompletionSource<PublicIpInfo>();
     int callsA = 0;
     var ap1 = new AutoPilot(c1);
     t1.ForceStateForTest(TunnelState.Connected);
     var sched1 = new IpCheckScheduler(c1, ap1, (_, _) => { callsA++; return gateA.Task; });
     sched1.Tick();
     var manual = sched1.CheckOneAsync(t1.Id).GetAwaiter().GetResult();
-    gateA.SetResult("5.5.5.5");
+    gateA.SetResult(new PublicIpInfo("5.5.5.5", ""));
     Check("Manuelle Prüfung während laufender Prüfung startet keine zweite", callsA == 1 && manual != null);
 
     // ---- I6: Regel auf unbekannte Verbindung + Kill-Switch → blockiert statt direkt

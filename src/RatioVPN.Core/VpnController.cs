@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using RatioVPN.Core.Countries;
 using RatioVPN.Core.Routing;
 using RatioVPN.Core.Settings;
 using RatioVPN.Core.WireGuard;
@@ -169,6 +170,10 @@ public sealed class VpnController : IDisposable
         RaiseChanged();
     }
 
+    /// <summary>Eine Programm- oder Fensterregel zeigt auf diese Verbindung.</summary>
+    public bool IsTunnelInUse(string id) =>
+        Settings.Rules.Any(r => r.TunnelId == id) || Settings.WindowRules.Any(r => r.TunnelId == id);
+
     public bool IsEnabled(string id) => Settings.Tunnels.FirstOrDefault(t => t.Id == id)?.Enabled ?? false;
 
     /// <summary>Verbinden (true) oder Trennen (false).</summary>
@@ -330,10 +335,10 @@ public sealed class VpnController : IDisposable
     // ---------------- IP prüfen ----------------
 
     /// <summary>
-    /// Ermittelt die öffentliche IP einer Verbindung: eine Kopie von curl.exe bekommt eine
-    /// eigene Regel für diesen Tunnel und fragt einen IP-Dienst ab.
+    /// Ermittelt öffentliche IP und Land einer Verbindung: eine Kopie von curl.exe bekommt eine
+    /// eigene Regel für diesen Tunnel und fragt Cloudflares Diagnose-Seite ab.
     /// </summary>
-    public async Task<string> CheckPublicIpAsync(string tunnelId, CancellationToken ct = default)
+    public async Task<PublicIpInfo> CheckPublicIpAsync(string tunnelId, CancellationToken ct = default)
     {
         if (!CanCheckPublicIp)
             throw new InvalidOperationException("Paketumleitung läuft nicht – die Prüfung würde deine echte IP zeigen.");
@@ -359,7 +364,7 @@ public sealed class VpnController : IDisposable
         StartIfEnabled(tunnelId);
         try
         {
-            var psi = new ProcessStartInfo(exe, "-s -4 --max-time 12 https://api.ipify.org")
+            var psi = new ProcessStartInfo(exe, "-s -4 --max-time 12 " + CloudflareTrace.Url)
             {
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
@@ -369,10 +374,8 @@ public sealed class VpnController : IDisposable
             using var p = Process.Start(psi)!;
             var output = await p.StandardOutput.ReadToEndAsync(ct);
             await p.WaitForExitAsync(ct);
-            output = output.Trim();
-            if (p.ExitCode != 0 || output.Length == 0 || output.Length > 45)
-                throw new InvalidOperationException("Keine Antwort über diese Verbindung.");
-            return output;
+            var info = p.ExitCode == 0 && output.Length <= 2000 ? CloudflareTrace.Parse(output) : null;
+            return info ?? throw new InvalidOperationException("Keine Antwort über diese Verbindung.");
         }
         finally
         {
