@@ -100,7 +100,7 @@
   "controller.noCurl": "curl.exe fehlt (Windows 10 1803 oder neuer nötig).",
   "controller.noReply": "Keine Antwort über diese Verbindung.",
   "diagnostics.dialogTitle": "Diagnose speichern",
-  "diagnostics.done": "Diagnose gespeichert:\n{0}\n\nEnthalten sind nur Protokolle, Version und Windows-Version. Die Protokolle können Fenstertitel und Programmpfade enthalten – schau kurz hinein, bevor du die Datei weitergibst.",
+  "diagnostics.done": "Diagnose gespeichert:\n{0}\n\nEnthalten sind nur Protokolle, Version und Windows-Version. Die Protokolle können Fenstertitel, Programmpfade, Verbindungsnamen und IP-Adressen von Servern enthalten – schau kurz hinein, bevor du die Datei weitergibst.",
   "diagnostics.failed": "Diagnose konnte nicht gespeichert werden: {0}",
   "diagnostics.filter": "Zip-Archiv",
   "discord.invalidUrl": "Das ist keine gültige Discord-Webhook-URL (https://discord.com/api/webhooks/…).",

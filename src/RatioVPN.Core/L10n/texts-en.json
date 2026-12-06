@@ -100,7 +100,7 @@
   "controller.noCurl": "curl.exe is missing (Windows 10 1803 or newer required).",
   "controller.noReply": "No reply through this connection.",
   "diagnostics.dialogTitle": "Save diagnostics",
-  "diagnostics.done": "Diagnostics saved:\n{0}\n\nIt contains only logs, version and Windows version. The logs may include window titles and program paths – have a quick look before you share the file.",
+  "diagnostics.done": "Diagnostics saved:\n{0}\n\nIt contains only logs, version and Windows version. The logs may include window titles, program paths, connection names and server IP addresses – have a quick look before you share the file.",
   "diagnostics.failed": "Diagnostics could not be saved: {0}",
   "diagnostics.filter": "Zip archive",
   "discord.invalidUrl": "That is not a valid Discord webhook URL (https://discord.com/api/webhooks/…).",

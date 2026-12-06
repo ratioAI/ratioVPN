@@ -102,7 +102,16 @@ public sealed partial class MainViewModel
 
     private bool _showWelcome;
     /// <summary>Überlagerung „Willkommen“ für neue Nutzer (noch keine Verbindung, nie abgeschlossen).</summary>
-    public bool ShowWelcome { get => _showWelcome; internal set => Set(ref _showWelcome, value); }
+    public bool ShowWelcome
+    {
+        get => _showWelcome;
+        internal set
+        {
+            Set(ref _showWelcome, value);
+            Raise(nameof(PageTitle));
+            Raise(nameof(PageSubtitle));
+        }
+    }
 
     public string WelcomeImportedText => Tunnels.Count == 0 ? "" : "✓ " + L.T("welcome.step1Done", Tunnels.Count);
 
@@ -281,12 +290,12 @@ public sealed partial class MainViewModel
         var updates = _options.Updates;
         var offer = _offer;
         if (updates == null || offer == null || _updateBusy) return;
-        var answer = MessageBox.Show(L.T("update.confirm", offer.Manifest.Version), "Ratio VPN", MessageBoxButton.YesNo, MessageBoxImage.Question);
-        if (answer != MessageBoxResult.Yes) return;
         _updateBusy = true;
         CommandManager.InvalidateRequerySuggested();
         try
         {
+            var answer = MessageBox.Show(L.T("update.confirm", offer.Manifest.Version), "Ratio VPN", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (answer != MessageBoxResult.Yes) return;
             var version = offer.Manifest.Version.ToString();
             UpdateStatusText = L.T("update.downloading", version, 0);
             int shown = 0;
