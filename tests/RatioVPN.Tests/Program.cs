@@ -1061,6 +1061,16 @@ Console.WriteLine("Länder:");
         loadedC.Rules[0].Country == "IN" && loadedC.Tunnels.First(t => t.Id == tb.Id).CountryOverride == "IN"
         && loadedC.Tunnels.First(t => t.Id == ta.Id).DetectedCountry == "DE" && loadedC.Tunnels.First(t => t.Id == ta.Id).DetectedCountryAt == nowC);
     Check("Automatik-Regel hat ein Land-Feld (leer = alle)", new AutoRuleEntry().Country == "");
+
+    var tips = CountryTips.All;
+    Check("Tipps laden", tips.Count >= 12, tips.Count.ToString());
+    var badTip = tips.FirstOrDefault(t => !(t.Sources.Count > 0 && t.Sources.All(x => x.StartsWith("https://")) && t.Countries.Count > 0
+        && t.Countries.All(CountryNames.IsValid) && CountryTips.Categories.Contains(t.Category) && t.Checked.Year >= 2025
+        && t.Title.Length > 0 && t.Why.Length > 0));
+    Check("Jeder Tipp hat Quelle, Datum, gültige Länder, bekannte Kategorie", badTip == null, badTip?.Id);
+    Check("Ids eindeutig", tips.Select(t => t.Id).Distinct().Count() == tips.Count);
+    Check("Beide Bereiche abgedeckt", tips.Any(t => t.Category == "Freiheit & Zensur") && tips.Any(t => t.Category == "Reisen"));
+    Check("Ländercodes in Großbuchstaben", tips.All(t => t.Countries.All(x => x == x.ToUpperInvariant())));
     try { Directory.Delete(dirC, true); } catch { }
 }
 

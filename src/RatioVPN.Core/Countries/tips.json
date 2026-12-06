@@ -1,0 +1,402 @@
+[
+  {
+    "id": "flug-verkaufsland",
+    "category": "Reisen",
+    "title": "Flüge über die Länderseite vergleichen",
+    "countries": [
+      "CO",
+      "DE",
+      "AT"
+    ],
+    "why": "Airlines können Preise je nach Verkaufsland (Point of Sale) unterschiedlich setzen; TIME beschreibt z. B. einen Inlandsflug in Kolumbien, der über die kolumbianische Airline-Seite günstiger war. Flugtickets sind laut Verbraucherzentrale von der EU-Geoblocking-Verordnung ausgenommen, abweichende Länderbedingungen sind also erlaubt.",
+    "caution": "Keine Garantie: Die EU-Kommission fand in einer Studie keine systematisch personalisierten Preise, Unterschiede waren selten und meist klein. Fremdwährungsgebühren der Karte einrechnen.",
+    "sources": [
+      "https://time.com/4117918/fake-location-cheaper-plane-tickets-2/",
+      "https://www.verbraucherzentrale.de/wissen/digitale-welt/onlinedienste/kein-geoblocking-mehr-beim-onlineshopping-32025",
+      "https://commission.europa.eu/publications/consumer-market-study-online-market-segmentation-through-personalised-pricing-offers-european-union_en"
+    ],
+    "checked": "2026-12-06"
+  },
+  {
+    "id": "hotel-preise-pruefen",
+    "category": "Reisen",
+    "title": "Hotelpreise mehrfach prüfen",
+    "countries": [
+      "DE",
+      "AT",
+      "CH"
+    ],
+    "why": "Die Arbeiterkammer fand 2025 bei Hotelbuchungen Preisunterschiede von bis zu knapp 80 % zwischen Endgeräten, der Standort spielte aber nur vereinzelt eine Rolle. Ein Test des Standard mit VPN-Adressen aus Bulgarien, Indien und Mexiko ergab meist keine relevanten Preisunterschiede – das Heimatland reicht oft.",
+    "caution": "Ein anderes VPN-Land ist kein verlässlicher Spartrick; lieber Geräte, Zeitpunkt und Anbieter vergleichen.",
+    "sources": [
+      "https://www.arbeiterkammer.at/onlinepreise",
+      "https://wien.arbeiterkammer.at/beratung/konsumentenschutz/reise/Preisdifferenzierung_bei_Onlinebuchungsplattformen_2025.pdf",
+      "https://www.derstandard.at/story/3000000271600/was-es-wirklich-bringt-flug-hotel-oder-mietauto-ueber-vpn-zu-buchen"
+    ],
+    "checked": "2026-12-06"
+  },
+  {
+    "id": "flug-direkt-airline",
+    "category": "Reisen",
+    "title": "Flüge direkt bei der Airline buchen",
+    "countries": [
+      "DE",
+      "AT",
+      "CH"
+    ],
+    "why": "Laut Stiftung Warentest waren Flüge auf Vergleichsportalen im Schnitt rund ein Drittel teurer als direkt bei der Airline; sie rät, über Portale zu suchen und bei der Fluggesellschaft zu buchen. Mit dem Heimatland als Ausgang bekommst du die Airline-Seite in gewohnter Sprache und Währung.",
+    "caution": null,
+    "sources": [
+      "https://www.test.de/Preisvergleich-auf-Flugportalen-Fluege-im-Schnitt-ein-Drittel-teurer-als-bei-der-Airline-5482305-0/"
+    ],
+    "checked": "2026-12-06"
+  },
+  {
+    "id": "lokale-suche-reiseziel",
+    "category": "Reisen",
+    "title": "Lokale Suchergebnisse fürs Reiseziel",
+    "countries": [
+      "IT",
+      "ES",
+      "FR",
+      "HR"
+    ],
+    "why": "Google schätzt den Standort anhand der IP-Adresse und zeigt Ergebnisse für das erkannte Land. Ein Ausgang im Reiseland kann helfen, lokale Angebote, Öffnungszeiten und Nachrichten so zu sehen wie Einheimische.",
+    "caution": "Die Region lässt sich in den Google-Sucheinstellungen auch ohne VPN ändern.",
+    "sources": [
+      "https://support.google.com/websearch/answer/873?hl=en"
+    ],
+    "checked": "2026-12-06"
+  },
+  {
+    "id": "eu-laendershop",
+    "category": "Einkaufen & Abos",
+    "title": "In EU-Länder-Shops einkaufen",
+    "countries": [
+      "AT",
+      "NL",
+      "FR",
+      "IT"
+    ],
+    "why": "Seit 3. Dezember 2018 dürfen Händler EU-Kunden laut Verbraucherzentrale nicht ohne Zustimmung auf ihren Länder-Shop umleiten; im Shop eines anderen EU-Landes gelten für dich dieselben Bedingungen wie für Einheimische. Ein Ausgang im jeweiligen Land zeigt den Länder-Shop direkt.",
+    "caution": "Meist auch ohne VPN möglich. Ausgenommen sind u. a. Streaming, E-Books, Spiele, Flug- und Zugtickets; Händler müssen nicht ins Ausland liefern.",
+    "sources": [
+      "https://www.verbraucherzentrale.de/wissen/digitale-welt/onlinedienste/kein-geoblocking-mehr-beim-onlineshopping-32025",
+      "https://www.bundesregierung.de/breg-de/service/archiv-bundesregierung/eu-weites-online-shopping-ohne-grenzen-1556782"
+    ],
+    "checked": "2026-12-06"
+  },
+  {
+    "id": "ch-auslandsshop",
+    "category": "Einkaufen & Abos",
+    "title": "Aus der Schweiz in ausländischen Shops kaufen",
+    "countries": [
+      "DE",
+      "AT",
+      "FR",
+      "IT"
+    ],
+    "why": "Seit 1. Januar 2022 schützt Art. 3a UWG Schweizer Kundschaft vor Ungleichbehandlung im Onlinehandel, etwa bei standortabhängigen Preisen (SECO). Ein Ausgang im Nachbarland zeigt die ausländische Shopseite, deren Konditionen dir zustehen.",
+    "caution": "Händler müssen nicht in die Schweiz liefern; Ausnahmen gelten u. a. für audiovisuelle Dienste. Zoll und Mehrwertsteuer einrechnen.",
+    "sources": [
+      "https://www.seco.admin.ch/de/einkaufen-im-ausland",
+      "https://www.srf.ch/news/schweiz/geoblocking-enorme-preisunterschiede-bei-grenzpaket-shops"
+    ],
+    "checked": "2026-12-06"
+  },
+  {
+    "id": "steam-heimatregion",
+    "category": "Einkaufen & Abos",
+    "title": "Steam-Käufe im Wohnsitzland",
+    "countries": [
+      "DE",
+      "AT",
+      "CH"
+    ],
+    "why": "Steam berechnet Preise regional und kann Käufe aus einem Land, das nicht zur bisherigen Kontoaktivität passt, einschränken. Auf Reisen hält ein Ausgang im Wohnsitzland den Shop in der gewohnten Region.",
+    "caution": "Laut Steam-Support verstößt es gegen die Nutzungsbedingungen, den Standort per VPN zu verschleiern, um z. B. günstigere Regionalpreise zu bekommen – das Konto kann eingeschränkt werden.",
+    "sources": [
+      "https://help.steampowered.com/faqs/view/58D3-B80D-2943-3CC6",
+      "https://www.pcgamer.com/steam-has-been-making-it-tougher-to-use-vpns-to-get-cheap-games"
+    ],
+    "checked": "2026-12-06"
+  },
+  {
+    "id": "youtube-premium-heimat",
+    "category": "Einkaufen & Abos",
+    "title": "YouTube Premium auf Reisen",
+    "countries": [
+      "DE",
+      "AT",
+      "CH"
+    ],
+    "why": "Laut YouTube-Hilfe soll Premium überwiegend im Land genutzt werden, in dem es abgeschlossen wurde; bei mehr als 30 Tagen im Ausland kann YouTube das Abo z. B. kündigen. Ein Ausgang im Wohnsitzland passt zum Abschlussland.",
+    "caution": "Abschluss über ein billigeres Land per VPN verstößt gegen die Bedingungen: YouTube hat 2024 laut Presseberichten solche Abos gekündigt.",
+    "sources": [
+      "https://support.google.com/youtube/answer/6307365?hl=de_CH",
+      "https://www.androidauthority.com/youtube-premium-vpn-cheap-subscription-clampdown-3452674/"
+    ],
+    "checked": "2026-12-06"
+  },
+  {
+    "id": "spotify-wohnsitzland",
+    "category": "Einkaufen & Abos",
+    "title": "Spotify im Wohnsitzland nutzen",
+    "countries": [
+      "DE",
+      "AT",
+      "CH"
+    ],
+    "why": "Laut Spotify-Nutzungsbedingungen muss das Konto im Wohnsitzland liegen, und der Preis richtet sich nach der dort angebotenen Version; Spotify ordnet IP-Adressen ungefähren Standorten zu.",
+    "caution": "Eine Region per VPN vorzutäuschen, um günstiger zu zahlen, verstößt gegen die Nutzungsbedingungen von Spotify.",
+    "sources": [
+      "https://www.spotify.com/de/legal/end-user-agreement/"
+    ],
+    "checked": "2026-12-06"
+  },
+  {
+    "id": "ard-zdf-mediathek",
+    "category": "Streaming & Medien",
+    "title": "ARD- und ZDF-Mediathek",
+    "countries": [
+      "DE"
+    ],
+    "why": "Viele Filme, Serien und Sportsendungen sind nur in Deutschland abrufbar, weil die Sender Lizenzen oft nur für das Inland erwerben; ein Login hebt das Geoblocking laut netzpolitik.org nicht auf. Für in Deutschland Wohnende auf Reisen ist ein deutscher Ausgang naheliegend.",
+    "caution": "Das Geoblocking beruht auf Lizenzrechten; es mit VPN zu umgehen kann gegen die Nutzungsbedingungen verstoßen. Nachrichten und Eigenproduktionen sind oft auch im Ausland frei verfügbar.",
+    "sources": [
+      "https://netzpolitik.org/2019/neues-aus-dem-fernsehrat-35-login-hilft-gegen-altersbeschraenkung-nicht-gegen-geoblocking/",
+      "https://www.heise.de/tipps-tricks/ZDF-Livestream-im-Ausland-schauen-so-geht-s-6154025.html"
+    ],
+    "checked": "2026-12-06"
+  },
+  {
+    "id": "orf-on",
+    "category": "Streaming & Medien",
+    "title": "ORF ON aus dem Ausland",
+    "countries": [
+      "AT"
+    ],
+    "why": "Laut ORF sind Eigenproduktionen und Nachrichten weltweit abrufbar, eingekaufte Inhalte aber oft nur in Österreich; die kostenlosen Mediatheken fallen nicht unter die EU-Portabilitätspflicht (futurezone).",
+    "caution": "Inhalte sind aus Lizenzgründen auf Österreich beschränkt; ein Umgehen per VPN kann gegen die Nutzungsbedingungen verstoßen.",
+    "sources": [
+      "https://futurezone.at/netzpolitik/aus-fuer-geoblocking-inhalte-von-mediatheken-bleiben-gesperrt/400014262"
+    ],
+    "checked": "2026-12-06"
+  },
+  {
+    "id": "play-srf",
+    "category": "Streaming & Medien",
+    "title": "Play SRF und Schweizer Livestreams",
+    "countries": [
+      "CH"
+    ],
+    "why": "Laut Play-SRF-Hilfe sind einige Sendungen, oft Sport und Fremdproduktionen, aus rechtlichen Gründen nur in der Schweiz abrufbar; SRF-Eigenproduktionen meist auch im Ausland. TV-Livestreams laufen nur innerhalb der Schweiz.",
+    "caution": "Die Sperren beruhen auf territorialen Rechten; ein VPN-Umgehen kann gegen die Bedingungen verstoßen. SRF empfiehlt in der Schweiz, VPNs für Play SRF auszuschalten.",
+    "sources": [
+      "https://www.srf.ch/play/tv/hilfe/geoblock",
+      "https://www.srf.ch/sendungen/hallosrf/hallo-srf-srf-fast-grenzenlos"
+    ],
+    "checked": "2026-12-06"
+  },
+  {
+    "id": "bbc-iplayer",
+    "category": "Streaming & Medien",
+    "title": "BBC iPlayer",
+    "countries": [
+      "GB"
+    ],
+    "why": "Die BBC beschränkt iPlayer per IP-Prüfung auf Nutzer im Vereinigten Königreich; laut ISPreview prüft sie neben der UK-IP auch Postleitzahl, Kontodaten und eine TV-Lizenz-Abfrage.",
+    "caution": "Nur für Personen mit britischer TV-Lizenz gedacht; die BBC sperrt bekannte VPN-Adressen, und eine Nutzung von außerhalb des UK verstößt gegen ihre Bedingungen.",
+    "sources": [
+      "https://www.ispreview.co.uk/index.php/2023/10/bbc-iplayer-users-in-the-uk-face-ip-based-geo-blocking-woes.html",
+      "https://www.ispreview.co.uk/index.php/2026/01/bbc-considers-linking-online-iplayer-tv-accounts-to-uk-home-addresses.html"
+    ],
+    "checked": "2026-12-06"
+  },
+  {
+    "id": "netflix-ausnehmen",
+    "category": "Streaming & Medien",
+    "title": "Netflix am besten ohne VPN",
+    "countries": [
+      "DE",
+      "AT",
+      "CH"
+    ],
+    "why": "Laut Netflix-Hilfe zeigt Netflix über ein VPN eventuell nur Titel mit weltweiter Lizenz, und Live-Events sowie Abos mit Werbung funktionieren mit VPN nicht. Netflix daher vom Tunnel ausnehmen oder den Ausgang im eigenen Land wählen.",
+    "caution": "Das Abrufen fremder Länderkataloge per VPN ist von Netflix nicht vorgesehen; das Kontoland lässt sich nur bei einem Umzug ändern.",
+    "sources": [
+      "https://help.netflix.com/en/node/114701",
+      "https://help.netflix.com/en/node/24853"
+    ],
+    "checked": "2026-12-06"
+  },
+  {
+    "id": "eu-portabilitaet",
+    "category": "Streaming & Medien",
+    "title": "Bezahl-Abos im EU-Urlaub",
+    "countries": [
+      "DE",
+      "AT"
+    ],
+    "why": "Seit April 2018 müssen bezahlte Streaming-, Musik- und Spieleabos bei vorübergehendem Aufenthalt im EU-Ausland laut EU-Portabilitätsverordnung wie zu Hause funktionieren – ohne Aufpreis und ohne VPN.",
+    "caution": "Gilt nur für Bezahldienste und EU-Wohnsitz; kostenlose Mediatheken sind nicht verpflichtet. Außerhalb der EU gilt die Regel nicht.",
+    "sources": [
+      "https://eur-lex.europa.eu/eli/reg/2017/1128/oj/eng",
+      "https://www.verbraucherzentrale.de/wissen/digitale-welt/onlinedienste/geoblocking-in-der-eu-vorbei-streaming-fast-ohne-grenzen-24469"
+    ],
+    "checked": "2026-12-06"
+  },
+  {
+    "id": "pressefreiheit-top",
+    "category": "Freiheit & Zensur",
+    "title": "Ausgang in Ländern mit hoher Pressefreiheit",
+    "countries": [
+      "NO",
+      "NL",
+      "EE",
+      "DK"
+    ],
+    "why": "Im RSF-Index der Pressefreiheit 2026 liegt Norwegen zum zehnten Mal in Folge vorn, gefolgt von Niederlande, Estland, Dänemark und Schweden. Wer Recherche oder Nachrichten über einen Ausgang laufen lässt, wählt damit ein Land mit freier Medienlandschaft.",
+    "caution": "Der Index misst Pressefreiheit, nicht die Datenschutz-Praxis des VPN-Anbieters.",
+    "sources": [
+      "https://rsf.org/en/2026-rsf-index-press-freedom-25-year-low",
+      "https://rsf.org/en/index"
+    ],
+    "checked": "2026-12-06"
+  },
+  {
+    "id": "freies-internet",
+    "category": "Freiheit & Zensur",
+    "title": "Länder mit dem freiesten Internet",
+    "countries": [
+      "EE",
+      "IS"
+    ],
+    "why": "Laut Freedom House („Freedom on the Net 2026“) ist Estland das freieste Online-Umfeld (91 von 100 Punkten); 2025 lag Island mit 94 Punkten vorn, wurde 2026 aber nicht bewertet. Wenige staatliche Sperren beim Ausgang bedeuten weniger gefilterte Inhalte.",
+    "caution": null,
+    "sources": [
+      "https://freedomhouse.org/report/freedom-net/2026/seismic-shifts-global-internet",
+      "https://freedomhouse.org/report/freedom-net/2025/uncertain-future-global-internet"
+    ],
+    "checked": "2026-12-06"
+  },
+  {
+    "id": "keine-zensur-ausgaenge",
+    "category": "Freiheit & Zensur",
+    "title": "Keinen Ausgang in Zensurländern wählen",
+    "countries": [
+      "EE",
+      "IS",
+      "NO"
+    ],
+    "why": "Freedom House zählt China, Myanmar und seit 2026 auch Iran zu den unfreiesten Internet-Umfeldern; dort werden Seiten gesperrt und VPNs unterdrückt. Ein Ausgang in einem freien Land vermeidet, dass Inhalte schon am Ausgang gefiltert werden.",
+    "caution": null,
+    "sources": [
+      "https://freedomhouse.org/report/freedom-net/2026/seismic-shifts-global-internet",
+      "https://freedomhouse.org/country/china"
+    ],
+    "checked": "2026-12-06"
+  },
+  {
+    "id": "gesperrte-medien-lesen",
+    "category": "Freiheit & Zensur",
+    "title": "In Russland gesperrte Medien lesen",
+    "countries": [
+      "DE",
+      "EE",
+      "NL"
+    ],
+    "why": "RSF betreibt mit „Collateral Freedom“ Spiegelseiten gesperrter Medien; 57 % davon sind in China oder Russland blockiert, darunter die Deutsche Welle. Von außen sind diese Medien über einen Ausgang in einem freien Land normal erreichbar.",
+    "caution": "In Russland funktionieren VPNs laut Auswärtigem Amt bei Netzsperren oft nicht; die RSF-Spiegelseiten brauchen kein VPN. Rechtslage vor Ort beachten.",
+    "sources": [
+      "https://rsf.org/en/rsf-makes-deutsche-welle-website-accessible-again-russia",
+      "https://safety.rsf.org/collateral-freedom-a-solution-for-media-outlets-to-bypass-censorship/",
+      "https://www.auswaertiges-amt.de/de/ReiseUndSicherheit/russischefoederationsicherheit/201536"
+    ],
+    "checked": "2026-12-06"
+  },
+  {
+    "id": "reisen-netzsperren",
+    "category": "Freiheit & Zensur",
+    "title": "Heimatdienste bei Netzsperren im Urlaub",
+    "countries": [
+      "DE",
+      "AT",
+      "CH"
+    ],
+    "why": "Laut NetBlocks wurden in der Türkei 2025 mehrfach X, YouTube, Instagram und WhatsApp eingeschränkt. Ein Ausgang im Heimatland kann helfen, Nachrichten und Messenger weiter zu erreichen.",
+    "caution": "Rechtslage im Reiseland prüfen: In China ist die Nutzung von VPNs zur Umgehung der Zensur laut Auswärtigem Amt verboten.",
+    "sources": [
+      "https://www.al-monitor.com/originals/2025/09/access-x-youtube-other-online-platforms-restricted-turkey-internet-monitor-says",
+      "https://www.auswaertiges-amt.de/de/reiseundsicherheit/chinasicherheit-200466"
+    ],
+    "checked": "2026-12-06"
+  },
+  {
+    "id": "journalisten-recherche",
+    "category": "Freiheit & Zensur",
+    "title": "Recherche für Journalistinnen und Journalisten",
+    "countries": [
+      "NO",
+      "EE",
+      "NL"
+    ],
+    "why": "Reporter ohne Grenzen empfiehlt, Verbindungen per VPN zu verschlüsseln und nie ohne VPN in fremde WLANs zu gehen; für Anonymität rät RSF zusätzlich zu Tor. Ein Ausgang in einem Land mit hoher Pressefreiheit passt dazu.",
+    "caution": "RSF warnt: Besonders kostenlose VPNs können Nutzerdaten speichern. Ein VPN macht nicht anonym.",
+    "sources": [
+      "https://safety.rsf.org/chapter-4-digital-safety/",
+      "https://safety.rsf.org/tor-the-key-to-anonymously-browse-the-web/"
+    ],
+    "checked": "2026-12-06"
+  },
+  {
+    "id": "oeffentliches-wlan",
+    "category": "Sicherheit unterwegs",
+    "title": "Öffentliches WLAN im Hotel oder Café",
+    "countries": [
+      "DE",
+      "AT",
+      "CH"
+    ],
+    "why": "Laut BSI verschlüsseln viele Hotspots die Funkstrecke nicht; ein VPN überträgt die Daten verschlüsselt, sodass man unterwegs ähnlich sicher surft wie zu Hause. Ein Ausgang im Heimatland hält dabei die gewohnten Dienste erreichbar.",
+    "caution": "Die Verschlüsselung reicht laut BSI nur bis zum VPN-Server.",
+    "sources": [
+      "https://www.bsi.bund.de/EN/Themen/Verbraucherinnen-und-Verbraucher/Informationen-und-Empfehlungen/Cyber-Sicherheitsempfehlungen/Router-WLAN-VPN/Sicherheitstipps-fuer-privates-und-oeffentliches-WLAN/sicherheitstipps-fuer-privates-und-oeffentliches-wlan.html",
+      "https://www.bsi.bund.de/DE/Themen/Verbraucherinnen-und-Verbraucher/Informationen-und-Empfehlungen/Cyber-Sicherheitsempfehlungen/Router-WLAN-VPN/Virtual-Private-Networks-VPN/virtual-private-networks-vpn_node.html"
+    ],
+    "checked": "2026-12-06"
+  },
+  {
+    "id": "banking-unterwegs",
+    "category": "Sicherheit unterwegs",
+    "title": "Online-Banking unterwegs",
+    "countries": [
+      "DE",
+      "AT",
+      "CH"
+    ],
+    "why": "Die Telekom rät, in öffentlichen Netzen auf Online-Banking zu verzichten oder es nur über eine VPN-Verbindung zu erledigen. Mit Ausgang im Heimatland sieht die Bank eine gewohnte Herkunft.",
+    "caution": "Nicht zum Umgehen von Sperren nutzen: N26 etwa sperrt Logins aus sanktionierten Ländern bewusst. Am sichersten ist das Mobilfunknetz.",
+    "sources": [
+      "https://www.telekom.de/hilfe/internet-telefonie/sicherheit/wlan",
+      "https://support.n26.com/de-de/sicherheit/kontosicherheit/login-beschraenkungen-in-sanktionslaendern"
+    ],
+    "checked": "2026-12-06"
+  },
+  {
+    "id": "ungewohnte-anmeldung",
+    "category": "Sicherheit unterwegs",
+    "title": "Weniger Alarm bei Anmeldungen auf Reisen",
+    "countries": [
+      "DE",
+      "AT",
+      "CH"
+    ],
+    "why": "Microsoft meldet Anmeldungen von neuen Orten als ungewöhnliche Aktivität und verlangt dann ggf. einen Sicherheitscode; auf Reisen kann das häufiger passieren. Ein Ausgang im Heimatland kann solche Abfragen reduzieren.",
+    "caution": "Zwei-Faktor-Anmeldung trotzdem aktiv lassen; Microsoft empfiehlt für Reisende die Authenticator-App.",
+    "sources": [
+      "https://support.microsoft.com/en-us/accounts-billing/security/what-happens-if-there-s-an-unusual-sign-in-to-your-account"
+    ],
+    "checked": "2026-12-06"
+  }
+]
