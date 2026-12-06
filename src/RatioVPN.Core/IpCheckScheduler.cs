@@ -1,17 +1,19 @@
+using RatioVPN.Core.Countries;
 using RatioVPN.Core.WireGuard;
 
 namespace RatioVPN.Core;
 
 /// <summary>
-/// Prüft die öffentliche IP jeder Verbindung: automatisch einmal pro Sitzung nach dem Verbinden
-/// (höchstens <c>maxParallel</c> gleichzeitig) und auf Knopfdruck alle. Ergebnisse gehen an die
-/// Automatik, die doppelte IPs meldet und bei der Vergabe berücksichtigt.
+/// Prüft öffentliche IP und Land jeder Verbindung: automatisch einmal pro Sitzung nach dem Verbinden
+/// (höchstens <c>maxParallel</c> gleichzeitig, Verbindungen für gewünschte Länder zuerst) und auf Knopfdruck alle.
+/// Verbindungen ohne bekanntes Land, die nicht laufen, werden nacheinander kurz verbunden, geprüft und wieder
+/// getrennt (schont das Verbindungslimit beim Anbieter). Ergebnisse gehen an die Automatik.
 /// </summary>
 public sealed class IpCheckScheduler
 {
     private readonly VpnController _c;
     private readonly AutoPilot _ap;
-    private readonly Func<string, CancellationToken, Task<string>> _check;
+    private readonly Func<string, CancellationToken, Task<PublicIpInfo>> _check;
     private readonly int _maxParallel;
     private readonly object _lock = new();
     private readonly HashSet<string> _checked = new();
@@ -21,9 +23,15 @@ public sealed class IpCheckScheduler
 
     /// <summary>Nach einer fehlgeschlagenen Prüfung frühestens so spät erneut automatisch versuchen.</summary>
     public static readonly TimeSpan RetryAfter = TimeSpan.FromMinutes(5);
+    /// <summary>So lange darf eine Verbindung zur Erkennung ihres Landes brauchen, bis sie verbunden ist.</summary>
+    public static readonly TimeSpan DetectTimeout = TimeSpan.FromSeconds(30);
+
+    /// <summary>Verbindung, die gerade nur zur Erkennung ihres Landes verbunden ist.</summary>
+    private string? _detecting;
+    private DateTime _detectStarted;
 
     /// <param name="canCheck">Nur prüfen, wenn true (z. B. Paketumleitung läuft) – sonst käme die echte IP heraus.</param>
-    public IpCheckScheduler(VpnController c, AutoPilot ap, Func<string, CancellationToken, Task<string>> check, int maxParallel = 2,
+    public IpCheckScheduler(VpnController c, AutoPilot ap, Func<string, CancellationToken, Task<PublicIpInfo>> check, int maxParallel = 2,
         Func<bool>? canCheck = null)
     {
         _canCheck = canCheck ?? (() => true);
@@ -42,7 +50,11 @@ public sealed class IpCheckScheduler
     public void Tick()
     {
         if (!_canCheck()) return;
-        foreach (var t in _c.Tunnels)
+        var wanted = WantedCountries();
+        var ordered = _c.Tunnels
+            .OrderBy(t => wanted.Contains(_ap.Countries.EffectiveCountry(t.Id)) ? 0 : 1)
+            .ToList();
+        foreach (var t in ordered)
         {
             if (!_c.IsEnabled(t.Id) || t.State != TunnelState.Connected) continue;
             lock (_lock)
@@ -54,7 +66,59 @@ public sealed class IpCheckScheduler
             }
             _ = RunAsync(t.Id);
         }
+        Detect();
     }
+
+    /// <summary>Länder, die Programm- oder Automatik-Regeln gerade wollen.</summary>
+    private HashSet<string> WantedCountries()
+    {
+        var s = _c.Settings;
+        return s.Rules.Select(r => r.Country)
+            .Concat((s.AutoRules ?? new()).Where(r => r.Enabled).Select(r => r.Country))
+            .Where(x => x.Length > 0).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Einmalige Erkennung: immer nur eine Verbindung ohne bekanntes Land kurz verbinden.</summary>
+    private void Detect()
+    {
+        if (_detecting != null)
+        {
+            var t = _c.GetTunnel(_detecting);
+            bool done, failed;
+            lock (_lock)
+            {
+                done = _checked.Contains(_detecting);
+                failed = _failedAt.ContainsKey(_detecting) && !_running.Contains(_detecting);
+                if (_running.Contains(_detecting)) return; // Prüfung läuft noch
+            }
+            bool timedOut = !done && !failed && DateTime.UtcNow - _detectStarted > DetectTimeout;
+            if (t == null || done || failed || timedOut)
+            {
+                if (timedOut) lock (_lock) _failedAt[_detecting] = DateTime.UtcNow;
+                if (t != null && !Needed(t.Id)) t.Stop();
+                _detecting = null;
+            }
+            else return; // wartet auf die Verbindung
+        }
+
+        foreach (var t in _c.Tunnels)
+        {
+            if (!_c.IsEnabled(t.Id) || t.IsRunning || _ap.Countries.EffectiveCountry(t.Id).Length > 0) continue;
+            lock (_lock)
+            {
+                if (_checked.Contains(t.Id) || _running.Contains(t.Id)) continue;
+                if (_failedAt.TryGetValue(t.Id, out var failedAt) && DateTime.UtcNow - failedAt < RetryAfter) continue;
+            }
+            _detecting = t.Id;
+            _detectStarted = DateTime.UtcNow;
+            // Nicht im Takt der Oberfläche: Start löst den Servernamen per DNS auf und kann dauern.
+            ThreadPool.QueueUserWorkItem(static t => { try { t.Start(); } catch { } }, t, preferLocal: false);
+            return;
+        }
+    }
+
+    /// <summary>Verbindung wird gebraucht (Regel zeigt darauf, oder die Automatik hält alle Verbindungen bereit).</summary>
+    private bool Needed(string id) => _c.IsTunnelInUse(id) || _c.Settings.AutoPilot.Enabled;
 
     /// <summary>Eine Verbindung jetzt prüfen (Knopf). null = Erfolg, sonst Fehlertext. Läuft schon eine Prüfung, keine zweite.</summary>
     public async Task<string?> CheckOneAsync(string id)
@@ -95,14 +159,15 @@ public sealed class IpCheckScheduler
     {
         try
         {
-            var ip = (await _check(id, CancellationToken.None)).Trim();
+            var info = await _check(id, CancellationToken.None);
+            var ip = info.Ip.Trim();
             if (ip.Length == 0) throw new InvalidOperationException("leere Antwort");
             lock (_lock)
             {
                 _checked.Add(id);
                 _failedAt.Remove(id);
             }
-            _ap.ReportPublicIp(id, ip);
+            _ap.ReportPublicIp(id, ip, info.Country);
             return null;
         }
         catch (Exception ex)

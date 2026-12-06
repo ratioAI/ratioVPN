@@ -12,6 +12,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using RatioVPN.Core;
+using RatioVPN.Core.Countries;
 using RatioVPN.Core.WireGuard;
 
 namespace RatioVPN.App;
@@ -59,6 +60,25 @@ public sealed class TunnelItem : ObservableObject
     public bool CheckingIp { get => _checkingIp; set => Set(ref _checkingIp, value); }
     private string _ipError = "";
     public string IpError { get => _ipError; set => Set(ref _ipError, value); }
+    private string _countryText = "";
+    /// <summary>„🇮🇳 Indien“, „Land unbekannt“ oder mit Zusatz „(noch nicht bestätigt)“ / „(von Hand)“.</summary>
+    public string CountryText { get => _countryText; private set => Set(ref _countryText, value); }
+    private string _countryHint = "";
+    /// <summary>Hinweis, wenn von Hand gesetztes und erkanntes Land sich widersprechen.</summary>
+    public string CountryHint { get => _countryHint; private set => Set(ref _countryHint, value); }
+    private string _countryOverride = "";
+    /// <summary>Von Hand gesetztes Land ("" = automatisch erkennen).</summary>
+    public string? CountryOverride
+    {
+        get => _countryOverride;
+        set
+        {
+            if (value == null || value == _countryOverride) return; // WPF setzt beim Neuaufbau kurz null
+            _countryOverride = value;
+            _owner.Controller.SetCountryOverride(Id, value);
+            Refresh();
+        }
+    }
     private bool _duplicateIp;
     /// <summary>Eine andere Verbindung hat dieselbe öffentliche IP.</summary>
     public bool DuplicateIp { get => _duplicateIp; private set => Set(ref _duplicateIp, value); }
@@ -122,6 +142,15 @@ public sealed class TunnelItem : ObservableObject
         bool checking = CheckingIp || (_owner.IpChecks?.IsChecking(Id) ?? false);
         PublicIp = checking ? "Prüfe …" : ip.Length > 0 ? ip : "IP noch unbekannt";
         DuplicateIp = ip.Length > 0 && c.Settings.Tunnels.Any(e => e.Id != Id && e.LastPublicIp == ip);
+
+        var book = _owner.AutoPilot.Countries;
+        var country = book.EffectiveCountry(Id);
+        CountryText = country.Length == 0
+            ? "Land unbekannt"
+            : CountryNames.Label(country) + (entry?.CountryOverride.Length > 0 ? " (von Hand)" : book.IsConfirmed(Id) ? "" : " (noch nicht bestätigt)");
+        CountryHint = book.HasConflict(Id) ? $"Erkannt wurde {CountryNames.Name(entry!.DetectedCountry)} – deine Angabe hat Vorrang." : "";
+        _countryOverride = entry?.CountryOverride ?? "";
+        Raise(nameof(CountryOverride));
 
         int failures = _owner.AutoPilot.FailuresLast24h(Id);
         (Reliability, ReliabilityBrush) = failures switch

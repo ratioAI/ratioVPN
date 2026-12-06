@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using RatioVPN.Core.Countries;
 using RatioVPN.Core.Routing;
 using RatioVPN.Core.Settings;
 using RatioVPN.Core.WireGuard;
@@ -98,7 +99,11 @@ public sealed class AutoPilot
     {
         _c = controller;
         _clock = clock ?? (() => DateTime.Now);
+        Countries = new CountryBook(() => _c.Settings);
     }
+
+    /// <summary>Land je Verbindung und ob es in dieser Sitzung bestätigt ist.</summary>
+    public CountryBook Countries { get; }
 
     public event Action<AutoPilotEvent>? EventRaised;
 
@@ -288,7 +293,7 @@ public sealed class AutoPilot
         var pending = new List<Unit>();
         foreach (var u in units)
         {
-            if (u.Current != null && IsTunnelId(u.Current) && !used.Contains(u.Current) && !IsFailed(u.Current))
+            if (u.Current != null && IsTunnelId(u.Current) && !used.Contains(u.Current) && !IsFailed(u.Current) && CountryOk(u.Rule, u.Current))
             {
                 MarkUsed(used, u.Current);
                 foreach (var m in u.Members)
@@ -313,9 +318,10 @@ public sealed class AutoPilot
             var cur = u.Current;
             bool hadTunnel = IsKnownTunnel(cur); // Regel auf eine unbekannte Verbindung zählt wie keine
             bool duplicate = hadTunnel && used.Contains(cur!);
-            bool failed = hadTunnel && !duplicate && IsFailed(cur!);
+            bool wrongCountry = hadTunnel && !duplicate && !CountryOk(u.Rule, cur!);
+            bool failed = hadTunnel && !duplicate && !wrongCountry && IsFailed(cur!);
 
-            var candidates = _c.Tunnels.Where(t => !used.Contains(t.Id) && IsReady(t.Id)).ToList();
+            var candidates = _c.Tunnels.Where(t => !used.Contains(t.Id) && IsReady(t.Id) && CountryOk(u.Rule, t.Id)).ToList();
             bool probing = false;
             if (failed)
             {
@@ -346,6 +352,8 @@ public sealed class AutoPilot
                         ? (mine == Block ? $"{label}: freie Verbindung gefunden → {free.Name}" : $"{label}: neu erkannt → {free.Name}")
                         : duplicate
                             ? $"{label}: {TunnelName(cur!)} war doppelt belegt → {free.Name}"
+                        : wrongCountry
+                            ? $"{label}: {TunnelName(cur!)} passt nicht zum Land der Regel → {free.Name}"
                             : $"{label}: {TunnelName(cur!)} ausgefallen → gewechselt auf {free.Name}";
                     var kind = hadTunnel ? AutoPilotEventKind.Switched : AutoPilotEventKind.Assigned;
                     Raise(message, hadTunnel || mine == Block, kind, free.Id, m.Pid);
@@ -373,12 +381,19 @@ public sealed class AutoPilot
             {
                 // Nur melden, wenn auch keine Verbindung gerade hochfährt.
                 bool anyStarting = _c.Tunnels.Any(t =>
-                    !used.Contains(t.Id) && _c.IsEnabled(t.Id) && !IsReady(t.Id) && !IsFailed(t.Id));
+                    !used.Contains(t.Id) && _c.IsEnabled(t.Id) && !IsReady(t.Id) && !IsFailed(t.Id)
+                    && (u.Rule.Country.Length == 0 || Countries.EffectiveCountry(t.Id) == u.Rule.Country))
+                    // Server des Landes, deren Land noch geprüft wird (z. B. kurz nach dem Start): noch nichts melden
+                    || (u.Rule.Country.Length > 0 && _c.Tunnels.Any(t => !used.Contains(t.Id) && _c.IsEnabled(t.Id)
+                        && Countries.EffectiveCountry(t.Id) == u.Rule.Country && !Countries.IsConfirmed(t.Id)));
+                var what = u.Rule.Country.Length == 0
+                    ? "keine freie Verbindung – blockiert, bis eine frei wird"
+                    : $"kein Server in {CountryNames.Name(u.Rule.Country)} frei – blockiert, bis einer frei wird";
                 foreach (var m in u.Members)
                 {
                     if (_c.WindowRuleFor(m.Pid) != Block) _c.AssignWindow(m.Pid, m.ExePath, m.Title, Block, auto: true);
                     if (!anyStarting && Remember(m.Pid, "blocked"))
-                        Raise($"{Label(m)}: keine freie Verbindung – blockiert, bis eine frei wird", true, AutoPilotEventKind.Blocked, null, m.Pid);
+                        Raise($"{Label(m)}: {what}", true, AutoPilotEventKind.Blocked, null, m.Pid);
                 }
             }
         }
@@ -569,6 +584,10 @@ public sealed class AutoPilot
         }
     }
 
+    /// <summary>Verbindung passt zum Land der Regel (Regel ohne Land: jede). Nur bestätigte Länder zählen.</summary>
+    private bool CountryOk(AutoRuleEntry rule, string tunnelId) =>
+        rule.Country.Length == 0 || Countries.IsUsable(tunnelId, rule.Country);
+
     private static bool IsTunnelId(string? v) => !string.IsNullOrEmpty(v) && v != Block;
 
     /// <summary>Tunnel-ID einer Verbindung, die es gibt (nicht gelöscht/nicht ladbar).</summary>
@@ -604,13 +623,20 @@ public sealed class AutoPilot
 
     private readonly HashSet<string> _reportedDuplicates = new();
 
-    /// <summary>Ergebnis einer IP-Prüfung: speichern und doppelte IPs (einmal je Paar und IP) melden.</summary>
-    public void ReportPublicIp(string tunnelId, string ip)
+    /// <summary>
+    /// Ergebnis einer IP-Prüfung: IP und Land speichern (Land damit für diese Sitzung bestätigt), Landwechsel und
+    /// doppelte IPs (einmal je Paar und IP) melden. country "" = Land unbekannt.
+    /// </summary>
+    public void ReportPublicIp(string tunnelId, string ip, string country)
     {
         var entry = _c.Settings.Tunnels.FirstOrDefault(t => t.Id == tunnelId);
         if (entry == null || string.IsNullOrWhiteSpace(ip)) return;
         entry.LastPublicIp = ip;
         entry.LastPublicIpAt = _clock();
+        var before = entry.DetectedCountry;
+        if (Countries.Confirm(tunnelId, country, _clock()))
+            Raise($"{entry.Name}: Land hat sich geändert ({CountryNames.Name(before)} → {CountryNames.Name(entry.DetectedCountry)})",
+                true, AutoPilotEventKind.Info, tunnelId);
         _c.SaveSettings();
         var group = _c.Settings.Tunnels.Where(t => t.LastPublicIp == ip).Select(t => t.Name).ToList();
         if (group.Count < 2 || !_reportedDuplicates.Add(ip)) return; // je IP nur eine Meldung
@@ -635,7 +661,7 @@ public sealed class AutoPilot
         return true;
     }
 
-    private void Raise(string message, bool important, AutoPilotEventKind kind, string? tunnelId = null, int pid = 0)
+    internal void Raise(string message, bool important, AutoPilotEventKind kind, string? tunnelId = null, int pid = 0)
     {
         var e = new AutoPilotEvent(_clock(), message, important, kind, tunnelId, tunnelId != null ? _c.GetTunnel(tunnelId)?.Name : null, pid);
         lock (_history)

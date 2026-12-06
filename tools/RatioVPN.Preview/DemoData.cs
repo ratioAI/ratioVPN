@@ -23,6 +23,7 @@ internal sealed class DemoData : IDisposable
     {
         "ratioAI1-DE-571", "wg-DE-392", "wg-DE-792", "wg-DE-671", "wg-DE-820", "wg-DE-796",
         "wg-DE-920", "wg-DE-824", "wg-DE-275", "wg-DE-328", "wg-DE-524",
+        "wg-IN-17", "wg-IN-42", "wg-NL-12",
     };
 
     public const string JavaPath = @"C:\Users\demo\AppData\Roaming\ratio\RatioLauncher\meta\java\zulu_25\bin\javaw.exe";
@@ -69,10 +70,24 @@ internal sealed class DemoData : IDisposable
             },
             Array.Empty<ProcessInfo>());
 
+        // Länderwahl: Chrome soll über Indien gehen (z. B. für Flugpreise)
+        Controller.AssignProgramCountry(@"C:\Program Files\Google\Chrome\Application\chrome.exe", "Google Chrome", "IN");
+
         Stats = new StatsStore(Path.Combine(_dir, "statistik.jsonl"));
         FillStats(Stats);
 
         Options = new ShellOptions(_ => Snapshot, QueryAutostart: false, EnableIpChecks: false, Stats: Stats);
+    }
+
+    /// <summary>Land jeder Verbindung als in dieser Sitzung geprüft eintragen (wie nach der IP-Prüfung).</summary>
+    public void ConfirmCountries(AutoPilot ap)
+    {
+        foreach (var t in Tunnels)
+        {
+            var e = Controller.Settings.Tunnels.First(x => x.Id == t.Id);
+            var country = t.Name.Contains("-IN-") ? "IN" : t.Name.Contains("-NL-") ? "NL" : "DE";
+            ap.ReportPublicIp(t.Id, e.LastPublicIp, country);
+        }
     }
 
     /// <summary>Nur Vorschau: Latenzen, Live-Kurven und Ereignisse wie im echten Betrieb.</summary>

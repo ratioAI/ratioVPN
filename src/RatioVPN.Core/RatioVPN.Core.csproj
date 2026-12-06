@@ -10,6 +10,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Countries\tips.json" LogicalName="RatioVPN.Core.Countries.tips.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="RatioVPN.Tests" />
     <InternalsVisibleTo Include="RatioVPN.Bench" />
     <InternalsVisibleTo Include="RatioVPN.Preview" />

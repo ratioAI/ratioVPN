@@ -29,6 +29,8 @@ public sealed class AutoRuleEntry
     public AutoRuleMode Mode { get; set; } = AutoRuleMode.Separate;
     /// <summary>Melden, wenn eine Kopie keinen Verkehr mehr hat (z. B. vom Server gekickt).</summary>
     public bool WatchTraffic { get; set; }
+    /// <summary>Nur Server dieses Landes vergeben ("" = alle Länder).</summary>
+    public string Country { get; set; } = "";
 
     public const string InvalidPatternText = "Ungültiges Muster – die Regel passt auf nichts.";
 
