@@ -24,6 +24,13 @@
 
 Eigenes Split-Tunneling-VPN für Windows: Du entscheidest **pro Programm**, über welche VPN-Verbindung es ins Internet geht. Chrome kann über Frankfurt laufen, Discord über Amsterdam und alles andere direkt. Bis zu 10 Verbindungen (oder mehr) laufen gleichzeitig, jede mit eigener IP.
 
+## Neu: Länderwahl und Länder-Tipps
+
+- **Land statt Server wählen**: In *Programme* gibt es neben den einzelnen Verbindungen jetzt Länder, z. B. „🇮🇳 Indien · 2 bereit“. Ratio VPN nimmt einen freien Server dieses Landes und wechselt bei einem Ausfall nur innerhalb des Landes. Ist keiner frei, wird das Programm blockiert (nur Heimnetz) – es läuft nie heimlich über ein anderes Land. Das funktioniert auch bei ausgeschalteter Automatik.
+- **Automatik-Regeln mit Land**: Im Regel-Editor lässt sich festlegen, dass nur Server eines Landes vergeben werden. Laufende Kopien behalten ihren Server; ein Programm mit Länderwahl nimmt ihnen nie einen weg.
+- **Land wird erkannt**: Die IP-Prüfung fragt jetzt `cloudflare.com/cdn-cgi/trace` durch den Tunnel ab und erhält IP und Land in einer Antwort. Verbindungen ohne bekanntes Land werden einmal kurz nacheinander verbunden, geprüft und wieder getrennt. Unter *Verbindungen* lässt sich das Land von Hand korrigieren.
+- **Länder-Tipps**: Eine neue Seite zeigt, wofür welches Land nützlich sein kann (Reisen, Einkaufen & Abos, Streaming & Medien, Freiheit & Zensur, Sicherheit unterwegs) – jeweils mit Begründung, Quelle, Prüfdatum und Warnhinweis, wo ein Dienst VPNs verbietet. Ein Klick auf ein Land schickt ein Programm darüber. Die Tipps liegen in der App und werden nicht aus dem Internet geladen.
+
 ## Neu in 2.0
 
 - **Cockpit**: Startseite mit Gesamtstatus und einer Live-Kachel je geschütztem Programm (Verbindung, Latenz, öffentliche IP, Laufzeit, Verkehrskurve) und den letzten Ereignissen.
@@ -79,7 +86,7 @@ Danach liegt alles in `publish-2.0\`: `RatioVPN.exe`, `WinDivert.dll` und `WinDi
 
 1. `RatioVPN.exe` starten und die UAC-Abfrage bestätigen.
 2. **Verbindungen** → *WireGuard-Dateien importieren* (Mehrfachauswahl oder Drag & Drop). Ein Klick auf den Namen benennt eine Verbindung um.
-3. **Programme**: Die Liste zeigt alle offenen Fenster. Im Auswahlfeld rechts wählst du die Verbindung. Die Änderung wirkt sofort und bleibt gespeichert.
+3. **Programme**: Die Liste zeigt alle offenen Fenster. Im Auswahlfeld rechts wählst du die Verbindung – oder ein Land, dann sucht Ratio VPN selbst einen Server dort aus. Die Änderung wirkt sofort und bleibt gespeichert.
 4. Mit *IP prüfen* siehst du die öffentliche IP einer Verbindung.
 5. Programme ohne Fenster (z. B. Hintergrund-Clients) fügst du über *+ Programm hinzufügen* hinzu.
 
@@ -91,6 +98,7 @@ Einstellungen: Kill-Switch, Autostart mit Windows (über die Aufgabenplanung, oh
 ## Wichtig zu wissen
 
 - **DNS**: Windows löst Namen über einen Systemdienst auf. Diese Anfragen gehen deshalb nicht durch den Tunnel. Schalte im Browser „Sicheres DNS“ (DoH) ein, dann läuft auch die Namensauflösung über das VPN.
+- **Länderwahl nach dem Start**: Ein gemerktes Land gilt erst, wenn die IP-Prüfung es in dieser Sitzung bestätigt hat (Anbieter verlegen manchmal Server). Programme mit Länderwahl sind deshalb nach dem Start einige Sekunden blockiert („Indien wird geprüft …“). Von Hand gesetzte Länder gelten sofort.
 - **IPv6** wird für zugewiesene Programme blockiert. Sie weichen dann auf IPv4 aus, und das läuft durch den Tunnel. So sickert keine echte Adresse durch.
 - **Heimnetz** (192.168.x.x usw.) erreichen zugewiesene Programme weiter direkt.
 - Beim Umstellen eines laufenden Programms brechen seine bestehenden Verbindungen einmal ab und bauen sich neu auf. Discord und Browser machen das automatisch.
@@ -113,6 +121,7 @@ Einstellungen: Kill-Switch, Autostart mit Windows (über die Aufgabenplanung, oh
 
 ```
 src/RatioVPN.Core/      Plattformunabhängiger Kern
+  Countries/            Ländertabelle, Cloudflare-Antwort, Land je Verbindung, Länder-Zuteiler, Länder-Tipps (tips.json)
   Crypto/               BLAKE2s, X25519, ChaCha20-Poly1305, XChaCha20 (ohne Fremdbibliotheken)
   WireGuard/            .conf-Parser, Noise-IKpsk2-Handshake, Tunnel (Timer, Rekey, Replay-Schutz)
   Net/                  IP/TCP/UDP: Prüfsummen, MSS-Clamping, Segmentierung großer Pakete
