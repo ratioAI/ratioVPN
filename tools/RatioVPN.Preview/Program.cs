@@ -12,7 +12,9 @@ namespace RatioVPN.Preview;
 
 /// <summary>
 /// Rendert das Hauptfenster mit Demo-Daten seitenweise als PNG.
-/// Aufruf: RatioVPN.Preview.exe &lt;Ausgabeordner&gt; [--size=1180x760] [--probleme] [Seite …]
+/// Aufruf: RatioVPN.Preview.exe &lt;Ausgabeordner&gt; [--size=1180x760] [--lang=de|en] [--probleme] [Seite …]
+/// Seiten: Cockpit, Programs, Automatik, Tunnels, Stats, Settings sowie About (Einstellungen → Über) und
+/// Welcome (Ersteinrichtung).
 /// --probleme: zusätzlich Regeln mit ungültigem und zu aufwendigem Muster und ein Start-Problem (Hinweisleiste).
 /// Startet NIE die echte App (kein App.Run, kein Mutex, kein Treiber, keine echten Einstellungen).
 /// </summary>
@@ -37,19 +39,22 @@ internal static class Program
             height = int.Parse(parts[1]);
         }
         bool problems = args.Contains("--probleme");
-        var pages = args.Skip(1).Where(a => !a.StartsWith("--")).Select(a => Enum.Parse<Page>(a, true)).ToList();
-        if (pages.Count == 0) pages = Enum.GetValues<Page>().ToList();
+        var lang = args.FirstOrDefault(a => a.StartsWith("--lang="))?["--lang=".Length..] ?? RatioVPN.Core.L10n.L.German;
+        RatioVPN.Core.L10n.L.Language = lang;
+        var names = args.Skip(1).Where(a => !a.StartsWith("--")).ToList();
+        if (names.Count == 0) names = Enum.GetNames<Page>().Concat(new[] { "About", "Welcome" }).ToList();
 
         // Eine Seite pro Prozess: ohne Application.Run lässt sich das Fenster nur einmal sauber laden und zeichnen.
-        if (pages.Count > 1)
+        if (names.Count > 1)
         {
-            foreach (var p in pages)
+            foreach (var p in names)
             {
                 var psi = new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false };
                 psi.ArgumentList.Add(outDir);
                 if (size != null) psi.ArgumentList.Add(size);
                 if (problems) psi.ArgumentList.Add("--probleme");
-                psi.ArgumentList.Add(p.ToString());
+                psi.ArgumentList.Add("--lang=" + lang);
+                psi.ArgumentList.Add(p);
                 using var child = System.Diagnostics.Process.Start(psi)!;
                 child.WaitForExit(60_000);
             }
@@ -74,9 +79,13 @@ internal static class Program
         vm.RefreshFast();
 
         // Je Seite ein frisches Fenster: ein unsichtbares Fenster liefert sonst beim zweiten Bild teils alte Zeichnungen.
-        foreach (var page in pages)
+        foreach (var name in names)
         {
+            bool about = name.Equals("About", StringComparison.OrdinalIgnoreCase);
+            bool welcome = name.Equals("Welcome", StringComparison.OrdinalIgnoreCase);
+            var page = about || welcome ? Page.Settings : Enum.Parse<Page>(name, true);
             vm.CurrentPage = page;
+            vm.ShowWelcome = welcome;
             demo.Decorate(vm);
             var win = new MainWindow(vm, useBackdrop: false)
             {
@@ -90,7 +99,13 @@ internal static class Program
             };
             win.Show();
             Pump();
-            var file = Path.Combine(outDir, $"{page.ToString().ToLowerInvariant()}-{width}x{height}{(problems ? "-probleme" : "")}.png");
+            if (about)
+            {
+                // Abschnitt „Über“ steht am Ende der Einstellungen
+                foreach (var sv in FindAll<System.Windows.Controls.ScrollViewer>(win).Where(v => v.IsVisible && v.ScrollableHeight > 0)) sv.ScrollToEnd();
+                Pump();
+            }
+            var file = Path.Combine(outDir, $"{name.ToLowerInvariant()}-{width}x{height}{(lang == RatioVPN.Core.L10n.L.German ? "" : "-" + lang)}{(problems ? "-probleme" : "")}.png");
             Save(win, file);
             var h1 = Find<System.Windows.Controls.TextBlock>(win, t => t.FontSize == 24);
             Console.WriteLine($"{file}  [{h1?.Text}]");

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using RatioVPN.Core.Routing;
 using RatioVPN.Core.Settings;
 using RatioVPN.Core.WireGuard;
+using RatioVPN.Core.L10n;
 
 namespace RatioVPN.Core;
 
@@ -85,7 +86,7 @@ public sealed class VpnController : IDisposable
             }
             catch (Exception ex)
             {
-                problems.Add($"Verbindung „{entry.Name}“ konnte nicht geladen werden: {ex.Message}");
+                problems.Add(L.T("controller.loadFailed", entry.Name, ex.Message));
             }
         }
         PruneWindowRules(save: false);
@@ -311,7 +312,7 @@ public sealed class VpnController : IDisposable
                 }
                 catch (Exception ex)
                 {
-                    error = $"Paketumleitung konnte nicht gestartet werden: {ex.Message}";
+                    error = L.T("controller.captureFailed", ex.Message);
                     changed = CaptureError != error;
                     CaptureError = error;
                 }
@@ -336,10 +337,10 @@ public sealed class VpnController : IDisposable
     public async Task<string> CheckPublicIpAsync(string tunnelId, CancellationToken ct = default)
     {
         if (!CanCheckPublicIp)
-            throw new InvalidOperationException("Paketumleitung läuft nicht – die Prüfung würde deine echte IP zeigen.");
+            throw new InvalidOperationException(L.T("controller.captureOff"));
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
         var curl = Path.Combine(Environment.SystemDirectory, "curl.exe");
-        if (!File.Exists(curl)) throw new FileNotFoundException("curl.exe fehlt (Windows 10 1803 oder neuer nötig).");
+        if (!File.Exists(curl)) throw new FileNotFoundException(L.T("controller.noCurl"));
 
         // Nicht %TEMP%: der kann als kurzer 8.3-Pfad (ALEXAN~1) kommen, Windows meldet den Prozess
         // aber mit langem Pfad – dann würde die Regel nicht greifen.
@@ -354,7 +355,7 @@ public sealed class VpnController : IDisposable
         {
             lock (_tempRules) _tempRules.Remove(exe);
             ApplyRules();
-            throw new InvalidOperationException("Paketumleitung läuft nicht – die Prüfung würde deine echte IP zeigen.");
+            throw new InvalidOperationException(L.T("controller.captureOff"));
         }
         StartIfEnabled(tunnelId);
         try
@@ -371,7 +372,7 @@ public sealed class VpnController : IDisposable
             await p.WaitForExitAsync(ct);
             output = output.Trim();
             if (p.ExitCode != 0 || output.Length == 0 || output.Length > 45)
-                throw new InvalidOperationException("Keine Antwort über diese Verbindung.");
+                throw new InvalidOperationException(L.T("controller.noReply"));
             return output;
         }
         finally

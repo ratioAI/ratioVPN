@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using RatioVPN.Core.L10n;
 
 namespace RatioVPN.Core.Settings;
 
@@ -30,7 +31,7 @@ public sealed class AutoRuleEntry
     /// <summary>Melden, wenn eine Kopie keinen Verkehr mehr hat (z. B. vom Server gekickt).</summary>
     public bool WatchTraffic { get; set; }
 
-    public const string InvalidPatternText = "Ungültiges Muster – die Regel passt auf nichts.";
+    public static string InvalidPatternText => RatioVPN.Core.L10n.L.T("autopilot.patternInvalid");
 
     /// <summary>Fehlertext für ein ungültiges Titelmuster oder null (leer = Prozessregel, gültig).</summary>
     public static string? CheckPattern(string pattern)

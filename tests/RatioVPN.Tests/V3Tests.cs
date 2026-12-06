@@ -308,6 +308,15 @@ static class V3Tests
         bool Fails<T>(Action a) where T : Exception { try { a(); return false; } catch (T) { return true; } }
         Check("Privater Schlüssel passt nicht zur App: Abbruch", Fails<CryptographicException>(() => ReleaseBuilder.Write(installer, SemVer.Parse("3.0.0"), "", "", default, priv, otherPub)));
         Check("Kein öffentlicher Schlüssel eingetragen: Abbruch", Fails<InvalidOperationException>(() => ReleaseBuilder.Write(installer, SemVer.Parse("3.0.0"), "", "", default, priv, "")));
+        const string log = "# Changelog\n\n## [3.0.1] – 2027-01-10\n\n- Fehler behoben\n\nEN: Bug fixed\n\n## [3.0.0] – 2026-12-20\n\n### Neu\n- Installer\n- Updates\n\nEN: Installer and updates\nEN: English UI\n\n## [2.0.0]\n- Alt\n";
+        var n = ChangelogNotes.Extract(log, SemVer.Parse("3.0.0"));
+        Check("Hinweise aus dem Changelog: Abschnitt der Version, Deutsch und Englisch getrennt", n.De == "- Installer\n- Updates" && n.En == "Installer and updates\nEnglish UI", n.De + "|" + n.En);
+        Check("Beta nutzt den Abschnitt der fertigen Version; unbekannte Version ergibt leere Hinweise",
+            ChangelogNotes.Extract(log, SemVer.Parse("3.0.0-beta.2")).En == "Installer and updates\nEnglish UI" && ChangelogNotes.Extract(log, SemVer.Parse("9.9.9")) == ("", ""));
+        Check("Lange Hinweise werden gekürzt", ChangelogNotes.Extract("## [1.0.0]\n- " + new string('x', 2000), SemVer.Parse("1.0.0")).De.Length == 700);
+        var realLog = File.ReadAllText(Path.Combine(RepoRoot(), "CHANGELOG.md"));
+        var real = ChangelogNotes.Extract(realLog, SemVer.Of(typeof(SemVer).Assembly));
+        Check("CHANGELOG.md hat für die aktuelle Version deutsche und englische Hinweise", real.De.Length > 20 && real.En.Length > 20, real.De + "|" + real.En);
         var bad = Path.Combine(dir, "Ratio VPN Setup.exe");
         File.WriteAllBytes(bad, new byte[10]);
         Check("Installer-Name mit Leerzeichen: Abbruch", Fails<FormatException>(() => ReleaseBuilder.Write(bad, SemVer.Parse("3.0.0"), "", "", default, priv, pub)));

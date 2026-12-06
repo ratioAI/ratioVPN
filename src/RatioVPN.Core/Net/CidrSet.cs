@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Net;
 using System.Net.Sockets;
+using RatioVPN.Core.L10n;
 
 namespace RatioVPN.Core.Net;
 
@@ -20,7 +21,7 @@ public sealed class CidrSet
         _raw.Add(cidr.Trim());
         if (ip.AddressFamily == AddressFamily.InterNetworkV6) { HasV6 = true; return; }
         int prefix = parts.Length > 1 ? int.Parse(parts[1]) : 32;
-        if (prefix is < 0 or > 32) throw new FormatException($"Ungültiges Präfix in {cidr}");
+        if (prefix is < 0 or > 32) throw new FormatException(L.T("wg.badPrefix", cidr));
         uint mask = prefix == 0 ? 0u : uint.MaxValue << (32 - prefix);
         uint net = BinaryPrimitives.ReadUInt32BigEndian(ip.GetAddressBytes()) & mask;
         _v4.Add((net, mask));

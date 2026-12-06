@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Media;
+using RatioVPN.Core.L10n;
 
 namespace RatioVPN.App;
 
@@ -44,7 +45,7 @@ public partial class MainWindow : Window
         bool max = WindowState == WindowState.Maximized;
         Root.Margin = max ? new Thickness(7) : new Thickness(0);
         MaxButton.Content = max ? "" : "";
-        MaxButton.ToolTip = max ? "Wiederherstellen" : "Maximieren";
+        MaxButton.ToolTip = max ? L.T("window.restore") : L.T("window.maximize");
     }
 
     private void OnMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
