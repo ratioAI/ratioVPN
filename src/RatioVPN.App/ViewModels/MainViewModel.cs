@@ -12,6 +12,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using RatioVPN.Core;
+using RatioVPN.Core.Countries;
 using RatioVPN.Core.WireGuard;
 
 namespace RatioVPN.App;
@@ -95,6 +96,8 @@ public sealed class MainViewModel : ObservableObject
     // ---------------- Automatik ----------------
 
     public AutoPilot AutoPilot { get; }
+    /// <summary>Löst die Länderwahl der Programme in konkrete Server auf.</summary>
+    public CountryAssigner Countries { get; }
     public CockpitViewModel Cockpit { get; }
     public RulesViewModel Rules { get; }
 
@@ -224,6 +227,7 @@ public sealed class MainViewModel : ObservableObject
             Controller.PruneWindowRules();
             Controller.RetryCapture();
             _lastSnapshot = _options.Scan(AutoPilot.ProcessExeNames);
+            Countries.Step(); // Länderwahl der Programme zuerst – die Automatik weicht deren Servern aus
             AutoPilot.Step(_lastSnapshot);
             IpChecks?.Tick();
             Rules.Refresh(_lastSnapshot);
@@ -274,6 +278,7 @@ public sealed class MainViewModel : ObservableObject
         _options = options ?? ShellOptions.Default;
         Controller = controller;
         AutoPilot = new AutoPilot(controller);
+        Countries = new CountryAssigner(controller, AutoPilot);
         Cockpit = new CockpitViewModel(this);
         Rules = new RulesViewModel(this);
         Stats = new StatsViewModel(_options.Stats);

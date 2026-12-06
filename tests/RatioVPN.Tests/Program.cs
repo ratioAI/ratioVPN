@@ -832,6 +832,84 @@ Console.WriteLine("Öffentliche IPs prüfen und Doppel-IP-Schutz:");
     try { Directory.Delete(dir, true); } catch { }
 }
 
+// ---------------------------------------------------------------- Länderwahl für Programme
+Console.WriteLine("Länderwahl für Programme:");
+{
+    var dir = Path.Combine(Path.GetTempPath(), "ratiovpn-test-" + Guid.NewGuid().ToString("N"));
+    var c = new VpnController(new SettingsStore(Path.Combine(dir, "settings.json")), new PlainProtector(), new FakeLookup(), null);
+    c.Start();
+    var in1 = c.ImportConfig("IN-1.conf", TestConf());
+    var in2 = c.ImportConfig("IN-2.conf", TestConf());
+    var de1 = c.ImportConfig("DE-1.conf", TestConf());
+    void Ready(WgTunnel t) => t.ForceStateForTest(TunnelState.Connected);
+    void Fail(WgTunnel t) => t.ForceStateForTest(TunnelState.Error);
+    foreach (var t in new[] { in1, in2, de1 }) { t.Start(); Ready(t); }
+    var ap = new AutoPilot(c);
+    var assigner = new CountryAssigner(c, ap);
+    const string chrome = @"C:\Chrome\chrome.exe", firefox = @"C:\Firefox\firefox.exe";
+    var none = new SystemSnapshot(Array.Empty<WindowInfo>(), Array.Empty<ProcessInfo>());
+
+    c.Settings.Tunnels.First(t => t.Id == in1.Id).DetectedCountry = "IN"; // gemerkt, aber in dieser Sitzung unbestätigt
+    c.AssignProgramCountry(chrome, "Chrome", "IN");
+    assigner.Step();
+    Check("Blockiert bis zur Bestätigung in dieser Sitzung", c.TunnelFor(chrome) == RoutingEngine.BlockRule && assigner.StatusFor(chrome)!.Contains("geprüft"), assigner.StatusFor(chrome));
+    ap.ReportPublicIp(in1.Id, "1.1.1.1", "IN"); ap.ReportPublicIp(in2.Id, "2.2.2.2", "IN"); ap.ReportPublicIp(de1.Id, "3.3.3.3", "DE");
+    assigner.Step();
+    Check("Programm bekommt Server des Landes", c.TunnelFor(chrome) == in1.Id, c.TunnelFor(chrome));
+    Check("Status nennt den Server", assigner.StatusFor(chrome)!.Contains("IN-1"), assigner.StatusFor(chrome));
+    c.AssignProgramCountry(firefox, "Firefox", "IN"); assigner.Step();
+    Check("Zwei Programme gleichen Landes teilen sich einen Server", c.TunnelFor(firefox) == in1.Id);
+
+    ap.ReportPublicIp(in1.Id, "1.1.1.1", "DE"); assigner.Step();
+    Check("Server wechselt das Land → Regel wird abgezogen", c.TunnelFor(chrome) == in2.Id && c.TunnelFor(firefox) == in2.Id, c.TunnelFor(chrome));
+    ap.ReportPublicIp(in1.Id, "1.1.1.1", "IN");
+
+    Fail(in2); assigner.Step();
+    Check("Ausfall → Wechsel innerhalb des Landes", c.TunnelFor(chrome) == in1.Id && c.TunnelFor(firefox) == in1.Id, c.TunnelFor(chrome));
+    Check("Wechsel wird gemeldet", ap.History.Any(e => e.Kind == AutoPilotEventKind.Switched && e.Important && e.Message.Contains("Chrome")));
+    Fail(in1); assigner.Step();
+    Check("Kein Ausweichen auf ein anderes Land", c.TunnelFor(chrome) != de1.Id && c.TunnelFor(chrome) != "" && c.TunnelFor(chrome) != null);
+
+    Ready(in1); Ready(in2);
+    using var sl = StartSleeper();
+    int me = Environment.ProcessId, other = sl.Id;
+    c.AssignWindow(me, @"C:\Java\javaw.exe", "Minecraft", in1.Id, auto: true);
+    c.AssignWindow(other, @"C:\Java\javaw.exe", "Minecraft", in2.Id, auto: true);
+    assigner.Step();
+    Check("Nimmt nie einen von Fenstern belegten Server → blockiert mit Hinweis",
+        c.TunnelFor(chrome) == RoutingEngine.BlockRule && assigner.StatusFor(chrome)!.Contains("belegt"), assigner.StatusFor(chrome));
+    Check("Fensterregeln unverändert", c.WindowRuleFor(me) == in1.Id && c.WindowRuleFor(other) == in2.Id);
+    Check("Blockade wird gemeldet", ap.History.Any(e => e.Kind == AutoPilotEventKind.Blocked && e.Message.Contains("Indien")));
+    c.AssignWindow(me, "", "", null); c.AssignWindow(other, "", "", null);
+
+    assigner.Step();
+    var held = c.TunnelFor(chrome);
+    foreach (var t in new[] { in1, in2, de1 }) Fail(t);
+    ap.Step(none);
+    assigner.Step();
+    Check("Keine Wechsel bei Internet weg", ap.InternetDown && c.TunnelFor(chrome) == held, held);
+    foreach (var t in new[] { in1, in2, de1 }) Ready(t);
+    ap.Step(none);
+    assigner.Step();
+
+    var cur = c.TunnelFor(chrome)!;
+    c.RemoveTunnel(cur); assigner.Step();
+    Check("Gelöschte Verbindung → Regel bleibt, zeigt nie auf gelöschte ID",
+        c.Settings.Rules.Any(r => r.ExePath == chrome && r.Country == "IN") && c.TunnelFor(chrome) != cur && c.GetTunnel(c.TunnelFor(chrome)!) != null);
+
+    c.AssignProgram(chrome, "Chrome", de1.Id); assigner.Step();
+    Check("Zurück auf feste Verbindung → Land geleert, Zuteiler fasst nichts an",
+        c.Settings.Rules.First(r => r.ExePath == chrome).Country == "" && c.TunnelFor(chrome) == de1.Id);
+
+    c.Settings.AutoPilot.Enabled = false;
+    c.AssignProgramCountry(chrome, "Chrome", "IN"); assigner.Step();
+    Check("Funktioniert bei ausgeschalteter Automatik", c.TunnelFor(chrome) is string id && c.GetTunnel(id) != null && ap.Countries.IsUsable(id, "IN"));
+
+    foreach (var t in c.Tunnels) t.Stop();
+    try { sl.Kill(); } catch { }
+    try { Directory.Delete(dir, true); } catch { }
+}
+
 // ---------------------------------------------------------------- Länder erkennen
 Console.WriteLine("Länder erkennen (Prüfreihenfolge, einmalige Erkennung):");
 {

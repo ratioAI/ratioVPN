@@ -163,6 +163,8 @@ public sealed class VpnController : IDisposable
         Engine.RemoveTunnel(id);
         lock (_lock) _tunnels.Remove(id);
         Settings.Tunnels.RemoveAll(t => t.Id == id);
+        // Programme mit Länderwahl behalten ihre Regel: blockiert, bis der Zuteiler einen anderen Server des Landes findet.
+        foreach (var r in Settings.Rules.Where(r => r.TunnelId == id && r.Country.Length > 0)) r.TunnelId = RoutingEngine.BlockRule;
         Settings.Rules.RemoveAll(r => r.TunnelId == id);
         Settings.WindowRules.RemoveAll(r => r.TunnelId == id);
         ApplyRules();
@@ -214,6 +216,38 @@ public sealed class VpnController : IDisposable
         Save();
         RaiseChanged();
     }
+
+    /// <summary>
+    /// Weist einem Programm ein Land zu. Bis der Länder-Zuteiler einen bestätigten Server des Landes gefunden hat,
+    /// ist das Programm blockiert (nur Heimnetz) – nie die echte IP, nie ein anderes Land.
+    /// </summary>
+    public void AssignProgramCountry(string exePath, string displayName, string country)
+    {
+        Settings.Rules.RemoveAll(r => string.Equals(r.ExePath, exePath, StringComparison.OrdinalIgnoreCase));
+        Settings.Rules.Add(new RuleEntry { ExePath = exePath, DisplayName = displayName, TunnelId = RoutingEngine.BlockRule, Country = country.ToUpperInvariant() });
+        ApplyRules();
+        Save();
+        RaiseChanged();
+    }
+
+    /// <summary>Gewähltes Land eines Programms ("" = keins).</summary>
+    public string CountryFor(string exePath) =>
+        Settings.Rules.FirstOrDefault(r => string.Equals(r.ExePath, exePath, StringComparison.OrdinalIgnoreCase))?.Country ?? "";
+
+    /// <summary>Nur den zugeteilten Server einer vorhandenen Regel ändern (Länder-Zuteiler). Land bleibt.</summary>
+    internal void SetProgramTunnel(string exePath, string tunnelId)
+    {
+        var rule = Settings.Rules.FirstOrDefault(r => string.Equals(r.ExePath, exePath, StringComparison.OrdinalIgnoreCase));
+        if (rule == null || rule.TunnelId == tunnelId) return;
+        rule.TunnelId = tunnelId;
+        if (tunnelId != RoutingEngine.BlockRule) StartIfEnabled(tunnelId);
+        ApplyRules();
+        Save();
+        RaiseChanged();
+    }
+
+    /// <summary>Verbindung starten, falls aktiviert und noch nicht laufend.</summary>
+    internal void StartTunnelIfEnabled(string id) => StartIfEnabled(id);
 
     // ---------------- Einzelne Fenster / Prozesse ----------------
 
