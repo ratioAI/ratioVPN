@@ -335,6 +335,7 @@ public sealed class MainViewModel : ObservableObject
         try
         {
             var wanted = new List<(string? Id, string Name)> { ("", "Ohne VPN (direkt)") };
+            wanted.AddRange(CountryOptionList());
             wanted.AddRange(Controller.Tunnels.Select(t => ((string?)t.Id, t.Name)));
 
             for (int i = Options.Count - 1; i >= 0; i--)
@@ -363,7 +364,7 @@ public sealed class MainViewModel : ObservableObject
 
             foreach (var p in Programs)
             {
-                p.SetTunnelSilently(Controller.TunnelFor(p.ExePath));
+                p.SetTunnelSilently(ProgramValue(p.ExePath));
                 foreach (var w in p.Windows) w.SetValueSilently(Controller.WindowRuleFor(w.Pid));
             }
         }
@@ -463,9 +464,69 @@ public sealed class MainViewModel : ObservableObject
 
     internal void Assign(ProgramItem p)
     {
-        Controller.AssignProgram(p.ExePath, p.Name, p.TunnelId);
+        if (p.TunnelId is { } v && v.StartsWith(CountryPrefix, StringComparison.Ordinal))
+        {
+            Controller.AssignProgramCountry(p.ExePath, p.Name, v[CountryPrefix.Length..]);
+            try { Countries.Step(); } catch (Exception ex) { App.Log("Länderwahl: " + ex); }
+        }
+        else Controller.AssignProgram(p.ExePath, p.Name, p.TunnelId);
         foreach (var t in Tunnels) t.Refresh();
     }
+
+    /// <summary>Auswahlwert für ein Land in der Programmliste (nur in der Oberfläche).</summary>
+    internal const string CountryPrefix = "@";
+
+    /// <summary>Wert der Auswahl eines Programms: "@IN" bei Länderwahl, sonst die Tunnel-ID.</summary>
+    internal string? ProgramValue(string exePath)
+    {
+        var country = Controller.CountryFor(exePath);
+        return country.Length > 0 ? CountryPrefix + country : Controller.TunnelFor(exePath);
+    }
+
+    /// <summary>
+    /// Länder für die Programmliste: jedes Land, für das es eine Verbindung mit bekanntem Land gibt, und jedes Land,
+    /// das ein Programm gerade gewählt hat (sonst wäre die Auswahl leer).
+    /// </summary>
+    private List<(string? Id, string Name)> CountryOptionList()
+    {
+        var book = AutoPilot.Countries;
+        var byCountry = Controller.Tunnels.GroupBy(t => book.EffectiveCountry(t.Id)).Where(g => g.Key.Length > 0)
+            .ToDictionary(g => g.Key, g => g.ToList());
+        foreach (var r in Controller.Settings.Rules.Where(r => r.Country.Length > 0))
+            if (!byCountry.ContainsKey(r.Country)) byCountry[r.Country] = new();
+        return byCountry
+            .OrderBy(kv => CountryNames.Name(kv.Key), StringComparer.CurrentCulture)
+            .Select(kv =>
+            {
+                int ready = kv.Value.Count(t => book.IsUsable(t.Id, kv.Key) && AutoPilot.IsReady(t.Id));
+                var count = kv.Value.Count == 0 ? "kein Server" : ready == 1 ? "1 bereit" : $"{ready} bereit";
+                return ((string?)(CountryPrefix + kv.Key), $"{CountryNames.Label(kv.Key)} · {count}");
+            })
+            .ToList();
+    }
+
+    /// <summary>Anzahl bereiter Server je Land aktuell halten; neues/entferntes Land → Liste neu aufbauen.</summary>
+    private void RefreshCountryOptions()
+    {
+        var list = CountryOptionList();
+        var current = Options.Where(o => o.Id?.StartsWith(CountryPrefix, StringComparison.Ordinal) == true).ToList();
+        if (!list.Select(x => x.Id).SequenceEqual(current.Select(o => o.Id)))
+        {
+            RefreshOptions();
+            return;
+        }
+        for (int i = 0; i < list.Count; i++) current[i].Name = list[i].Name;
+    }
+
+    /// <summary>Auswahl „Land“ einer Verbindung: automatisch oder ein bestimmtes Land.</summary>
+    public IReadOnlyList<TunnelOption> CountryChoices { get; } =
+        new[] { new TunnelOption("", "Automatisch erkennen") }
+            .Concat(CountryNames.All.Select(c => new TunnelOption(c, CountryNames.Label(c)))).ToList();
+
+    /// <summary>Auswahl „Land“ einer Automatik-Regel.</summary>
+    public IReadOnlyList<TunnelOption> RuleCountryChoices { get; } =
+        new[] { new TunnelOption("", "Alle Länder") }
+            .Concat(CountryNames.All.Select(c => new TunnelOption(c, CountryNames.Label(c)))).ToList();
 
     public void AddProgramManually(string exePath)
     {
@@ -523,7 +584,7 @@ public sealed class MainViewModel : ObservableObject
                 bool open = byExe.TryGetValue(path, out var title);
                 item.WindowTitle = title ?? "";
                 item.IsOpen = open;
-                item.SetTunnelSilently(Controller.TunnelFor(path));
+                item.SetTunnelSilently(ProgramValue(path));
                 SyncWindows(item, windows);
             }
             SortPrograms();
@@ -582,6 +643,7 @@ public sealed class MainViewModel : ObservableObject
     {
         if (Tunnels.Count != Controller.Tunnels.Count) RebuildTunnels();
         foreach (var t in Tunnels) t.Refresh();
+        RefreshCountryOptions();
         foreach (var p in Programs) p.RefreshStatus();
 
         int connected = Tunnels.Count(t => t.Enabled && t.Tunnel.State == TunnelState.Connected);

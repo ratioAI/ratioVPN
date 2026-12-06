@@ -140,6 +140,21 @@
                                     <CheckBox Grid.Column="3" Style="{StaticResource Switch}" IsChecked="{Binding WatchTraffic}" VerticalAlignment="Center"/>
                                 </Grid>
 
+                                <!-- Land -->
+                                <Grid Margin="0,12,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Land" FontSize="12.5" VerticalAlignment="Center" Margin="0,0,10,0"
+                                               ToolTip="Nur Server aus diesem Land vergeben. Ist keiner frei, wird blockiert – nie ein anderes Land."/>
+                                    <ComboBox Grid.Column="1" Style="{StaticResource DarkCombo}" Width="230" IsTextSearchEnabled="True"
+                                              ItemsSource="{Binding DataContext.RuleCountryChoices, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                              DisplayMemberPath="Name" SelectedValuePath="Id"
+                                              SelectedValue="{Binding Country, Mode=TwoWay}"/>
+                                </Grid>
+
                                 <!-- Live-Treffer -->
                                 <Border CornerRadius="8" Padding="10,7" Margin="0,14,0,0" Background="#07FFFFFF">
                                     <StackPanel Orientation="Horizontal">

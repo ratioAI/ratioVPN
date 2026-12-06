@@ -172,6 +172,19 @@ public sealed class VpnController : IDisposable
         RaiseChanged();
     }
 
+    /// <summary>Land einer Verbindung von Hand setzen ("" = automatisch erkennen). Ungültige Codes werden ignoriert.</summary>
+    public void SetCountryOverride(string tunnelId, string country)
+    {
+        var e = Settings.Tunnels.FirstOrDefault(t => t.Id == tunnelId);
+        if (e == null) return;
+        var code = country.Length == 0 ? "" : CountryNames.Normalize(country);
+        if (country.Length > 0 && code.Length == 0) return;
+        if (e.CountryOverride == code) return;
+        e.CountryOverride = code;
+        Save();
+        RaiseChanged();
+    }
+
     /// <summary>Eine Programm- oder Fensterregel zeigt auf diese Verbindung.</summary>
     public bool IsTunnelInUse(string id) =>
         Settings.Rules.Any(r => r.TunnelId == id) || Settings.WindowRules.Any(r => r.TunnelId == id);
