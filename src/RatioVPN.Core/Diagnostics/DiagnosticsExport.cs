@@ -46,6 +46,7 @@ public static partial class DiagnosticsExport
         $"Paketumleitung: {(string.IsNullOrEmpty(i.CaptureError) ? "ok" : Redact(i.CaptureError))}",
         "",
         "Enthalten sind nur Protokolle (*.log). Einstellungen, WireGuard-Dateien und Schlüssel sind nicht enthalten.",
+        "Die Protokolle können Fenstertitel, Programmpfade, Verbindungsnamen und IP-Adressen von Servern enthalten.",
         "",
     });
 
@@ -54,6 +55,8 @@ public static partial class DiagnosticsExport
     {
         var names = new List<string>();
         var tmp = zipPath + ".tmp";
+        try
+        {
         using (var fs = File.Create(tmp))
         using (var zip = new ZipArchive(fs, ZipArchiveMode.Create))
         {
@@ -73,6 +76,12 @@ public static partial class DiagnosticsExport
                 }
         }
         File.Move(tmp, zipPath, overwrite: true);
+        }
+        catch
+        {
+            try { File.Delete(tmp); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            throw;
+        }
         return names;
     }
 

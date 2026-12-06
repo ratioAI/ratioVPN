@@ -619,7 +619,7 @@ public sealed partial class MainViewModel : ObservableObject
     public int ProtectedCount { get => _protectedCount; private set => Set(ref _protectedCount, value); }
     public int ConnectedCount { get => _connectedCount; private set => Set(ref _connectedCount, value); }
 
-    public string PageTitle => CurrentPage switch
+    public string PageTitle => ShowWelcome ? L.T("welcome.title") : CurrentPage switch
     {
         Page.Cockpit => L.T("nav.cockpit"),
         Page.Programs => L.T("nav.programs"),
@@ -629,7 +629,7 @@ public sealed partial class MainViewModel : ObservableObject
         _ => L.T("nav.settings"),
     };
 
-    public string PageSubtitle => CurrentPage switch
+    public string PageSubtitle => ShowWelcome ? L.T("welcome.intro") : CurrentPage switch
     {
         Page.Cockpit => L.T("page.cockpit"),
         Page.Programs => L.T("page.programs"),

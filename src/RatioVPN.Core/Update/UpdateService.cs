@@ -240,11 +240,12 @@ public sealed class UpdateService
 /// <summary>Echter Netzzugriff über HttpClient.</summary>
 public sealed class HttpUpdateTransport : IUpdateTransport, IDisposable
 {
+    private static readonly TimeSpan DownloadIdleTimeout = TimeSpan.FromSeconds(60);
     private readonly HttpClient _http;
 
     public HttpUpdateTransport(string userAgentVersion)
     {
-        _http = new HttpClient { Timeout = TimeSpan.FromMinutes(15) };
+        _http = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };   // Fristen setzen GetAsync und DownloadAsync selbst
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("RatioVPN/" + userAgentVersion);
         _http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json, application/octet-stream;q=0.9, */*;q=0.5");
     }
@@ -269,7 +270,13 @@ public sealed class HttpUpdateTransport : IUpdateTransport, IDisposable
 
     public async Task<int> DownloadAsync(string url, string targetPath, long maxBytes, IProgress<double>? progress, CancellationToken ct)
     {
-        using var r = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        HttpResponseMessage r;
+        using (var connect = CancellationTokenSource.CreateLinkedTokenSource(ct))
+        {
+            connect.CancelAfter(DownloadIdleTimeout);
+            r = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, connect.Token).ConfigureAwait(false);
+        }
+        using var response = r;
         if (!r.IsSuccessStatusCode) return (int)r.StatusCode;
         long? total = r.Content.Headers.ContentLength;
         if (total > maxBytes) throw new IOException("Datei ist zu groß.");
@@ -278,8 +285,13 @@ public sealed class HttpUpdateTransport : IUpdateTransport, IDisposable
         var buf = new byte[128 * 1024];
         long done = 0;
         int n;
-        while ((n = await s.ReadAsync(buf, ct).ConfigureAwait(false)) > 0)
+        using var idle = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        while (true)
         {
+            // Kommt länger nichts an, abbrechen – sonst bliebe „Update wird geladen“ für immer stehen
+            idle.CancelAfter(DownloadIdleTimeout);
+            n = await s.ReadAsync(buf, idle.Token).ConfigureAwait(false);
+            if (n <= 0) break;
             done += n;
             if (done > maxBytes) throw new IOException("Datei ist zu groß.");
             await fs.WriteAsync(buf.AsMemory(0, n), ct).ConfigureAwait(false);

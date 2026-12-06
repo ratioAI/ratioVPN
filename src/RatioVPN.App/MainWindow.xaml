@@ -166,12 +166,10 @@
             </Grid>
 
             <!-- Ersteinrichtung (nur beim ersten Start ohne Verbindungen) -->
-            <Border Grid.Row="1" Grid.RowSpan="3" Background="{StaticResource Bg}"
+            <Border Grid.Row="3" Background="{StaticResource Bg}"
                     Visibility="{Binding ShowWelcome, Converter={StaticResource BoolToVis}}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
                     <StackPanel Margin="30,0,22,24" MaxWidth="760" HorizontalAlignment="Left">
-                        <TextBlock Text="{l:T welcome.title}" Style="{StaticResource H1}"/>
-                        <TextBlock Text="{l:T welcome.intro}" Style="{StaticResource MutedText}" FontSize="13" TextWrapping="Wrap" Margin="0,4,0,16"/>
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
                                 <TextBlock Text="{l:T welcome.step1}" Style="{StaticResource H2}"/>

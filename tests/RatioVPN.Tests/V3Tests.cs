@@ -421,6 +421,10 @@ static class V3Tests
             Check("Große Protokolle: nur das Ende (höchstens ~2 MB)", big.Length < 2_100_000 && big.Contains("letzte Zeile") && !big.Contains("erste Zeile") && big.StartsWith("[…gekürzt…]"));
         }
         var empty = Path.Combine(tmp, "leer.zip");
+        var blocked = Path.Combine(tmp, "gesperrt.zip");
+        Directory.CreateDirectory(blocked);   // Ziel ist ein Ordner → das Verschieben am Ende schlägt fehl
+        try { DiagnosticsExport.Create(blocked, data, info); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        Check("Fehlgeschlagener Export lässt keine .tmp-Datei zurück", !File.Exists(blocked + ".tmp"));
         Check("Fehlender Datenordner: Zip nur mit info.txt, kein Absturz", DiagnosticsExport.Create(empty, Path.Combine(tmp, "gibtsnicht"), info).SequenceEqual(new[] { "info.txt" }));
 
         var crashDir = Path.Combine(tmp, "crash");
@@ -522,6 +526,14 @@ static class V3Tests
         Check("Update-Installer landet nicht im Temp-Ordner des Nutzers", !shell.Contains("GetTempPath") && shell.Contains("UpdateFolder.Create"));
         var appCs = File.ReadAllText(Path.Combine(root, "src/RatioVPN.App/App.xaml.cs"));
         Check("Installer wird direkt vor dem Start noch einmal geprüft", appCs.Contains("UpdateService.OpenVerified"));
+
+        var mainXaml = File.ReadAllText(Path.Combine(root, "src/RatioVPN.App/MainWindow.xaml"));
+        Check("Willkommensseite verdeckt die Hinweisleiste nicht", !Regex.IsMatch(mainXaml, "Grid.Row=\"1\" Grid.RowSpan=\"3\"[^>]*>\\s*<!--|Grid.RowSpan=\"3\"[^>]*ShowWelcome") && !mainXaml.Contains("Grid.Row=\"1\" Grid.RowSpan=\"3\""));
+        Check("Update-Knopf ist schon während der Rückfrage gesperrt", Regex.IsMatch(shell, @"_updateBusy = true;\s*CommandManager\.InvalidateRequerySuggested\(\);\s*try\s*\{\s*var answer = MessageBox"));
+        var svc = File.ReadAllText(Path.Combine(root, "src/RatioVPN.Core/Update/UpdateService.cs"));
+        Check("Download bricht ab, wenn länger nichts ankommt", svc.Contains("DownloadIdleTimeout"));
+        foreach (var lang in new[] { "de", "en" })
+            Check($"Diagnose-Hinweis ({lang}) nennt Server-Adressen und Verbindungsnamen", L.Table(lang)["diagnostics.done"].Contains("IP") );
 
         var vdir = Path.Combine(Path.GetTempPath(), "rvpn-verify-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(vdir);
