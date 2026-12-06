@@ -897,6 +897,23 @@ Console.WriteLine("Länderwahl für Programme:");
     Check("Gelöschte Verbindung → Regel bleibt, zeigt nie auf gelöschte ID",
         c.Settings.Rules.Any(r => r.ExePath == chrome && r.Country == "IN") && c.TunnelFor(chrome) != cur && c.GetTunnel(c.TunnelFor(chrome)!) != null);
 
+    // Review: deaktivierter Server + Kill-Switch aus darf nicht behalten werden (sonst echte IP)
+    c.KillSwitch = false;
+    var curOn = c.TunnelFor(chrome)!;
+    foreach (var t in c.Tunnels.Where(t => t.Id != curOn)) Fail(t);
+    c.SetTunnelEnabled(curOn, false); assigner.Step();
+    Check("Deaktivierter Server wird nicht behalten → blockiert", c.TunnelFor(chrome) == RoutingEngine.BlockRule, c.TunnelFor(chrome));
+    c.SetTunnelEnabled(curOn, true); c.KillSwitch = true;
+    foreach (var t in c.Tunnels) { if (!t.IsRunning) t.Start(); Ready(t); }
+    assigner.Step();
+
+    // Review: beim Neustart dürfen gespeicherte Länderregeln nicht über den alten Server laufen
+    var before = c.TunnelFor(chrome);
+    var c2 = new VpnController(new SettingsStore(Path.Combine(dir, "settings.json")), new PlainProtector(), new FakeLookup(), null);
+    c2.Start();
+    Check("Neustart: Länderregel ist bis zur Bestätigung blockiert", before != RoutingEngine.BlockRule && c2.TunnelFor(chrome) == RoutingEngine.BlockRule && c2.CountryFor(chrome) == "IN", before);
+    foreach (var t in c2.Tunnels) t.Stop();
+
     c.AssignProgram(chrome, "Chrome", de1.Id); assigner.Step();
     Check("Zurück auf feste Verbindung → Land geleert, Zuteiler fasst nichts an",
         c.Settings.Rules.First(r => r.ExePath == chrome).Country == "" && c.TunnelFor(chrome) == de1.Id);
@@ -954,10 +971,17 @@ Console.WriteLine("Automatik mit Land:");
     Check("Regel ohne Land: alle Länder wie bisher", got.Distinct().Count() == 3 && !got.Contains(RoutingEngine.BlockRule), string.Join(",", got));
 
     rule.Country = "IN";
+    c.SaveSettings();
+    var c2 = new VpnController(new SettingsStore(Path.Combine(dir, "settings.json")), new PlainProtector(), new FakeLookup(), null);
+    c2.Start();
+    Check("Neustart: Automatik-Fenster einer Länderregel sind bis zur Bestätigung blockiert",
+        got.Any(id => id != RoutingEngine.BlockRule) && c2.WindowRuleFor(Environment.ProcessId) == RoutingEngine.BlockRule, c2.WindowRuleFor(Environment.ProcessId));
+    foreach (var t in c2.Tunnels) t.Stop();
     var fresh = new AutoPilot(c); // neue Sitzung: gemerkte Länder sind unbestätigt
     fresh.Step(windows);
     got = windows.Select(w => c.WindowRuleFor(w.Pid)).ToList();
     Check("Unbestätigtes Land zählt nicht", got.All(id => id == RoutingEngine.BlockRule), string.Join(",", got));
+    Check("Unbestätigt: keine Blockade-Meldung, solange Server des Landes geprüft werden", !fresh.History.Any(e => e.Kind == AutoPilotEventKind.Blocked));
 
     foreach (var t in c.Tunnels) t.Stop();
     try { s1.Kill(); s2.Kill(); } catch { }
@@ -997,11 +1021,15 @@ Console.WriteLine("Länder erkennen (Prüfreihenfolge, einmalige Erkennung):");
     detect[u1.Id] = "NL"; detect[u2.Id] = "SE"; detect[used.Id] = "FR";
     c.Settings.Rules.Add(new RuleEntry { ExePath = @"C:\Tools\v.exe", DisplayName = "V", TunnelId = used.Id });
     sched.Tick();
+    SpinWait.SpinUntil(() => new[] { u1, u2, used }.Any(t => t.IsRunning), 3000); // Start läuft im Hintergrund
+    Thread.Sleep(100);
     var running = new[] { u1, u2, used }.Where(t => t.IsRunning).ToList();
     Check("Immer nur eine Erkennung gleichzeitig", running.Count == 1, running.Count.ToString());
     int maxConcurrent = 1, guard = 0;
     while (new[] { u1, u2, used }.Any(t => c.Settings.Tunnels.First(e => e.Id == t.Id).DetectedCountry == "") && guard++ < 20)
     {
+        SpinWait.SpinUntil(() => new[] { u1, u2, used }.Any(t => t.IsRunning && t.State != TunnelState.Connected
+            && c.Settings.Tunnels.First(e => e.Id == t.Id).DetectedCountry == ""), 1000);
         foreach (var t in new[] { u1, u2, used }.Where(t => t.IsRunning && t.State != TunnelState.Connected)) t.ForceStateForTest(TunnelState.Connected);
         sched.Tick();
         maxConcurrent = Math.Max(maxConcurrent, new[] { u1, u2 }.Count(t => t.IsRunning) + (used.IsRunning && c.Settings.Tunnels.First(e => e.Id == used.Id).DetectedCountry == "" ? 1 : 0));

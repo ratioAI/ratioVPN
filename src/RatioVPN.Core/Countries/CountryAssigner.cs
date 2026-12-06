@@ -63,7 +63,8 @@ public sealed class CountryAssigner
                 continue;
             }
 
-            bool curFailed = hadServer && _ap.Countries.IsUsable(cur, country) && _ap.IsFailed(cur) && !byWindows.ContainsKey(cur);
+            // Ausgefallenen Server nur behalten, solange er aktiviert ist: ein getrennter ließe ohne Kill-Switch die echte IP durch.
+            bool curFailed = hadServer && _c.IsEnabled(cur) && _ap.Countries.IsUsable(cur, country) && _ap.IsFailed(cur) && !byWindows.ContainsKey(cur);
             var ofCountry = _c.Tunnels.Where(t => _ap.Countries.IsUsable(t.Id, country) && t.Id != cur).ToList();
             var candidates = ofCountry.Where(t => _ap.IsReady(t.Id) && !byWindows.ContainsKey(t.Id)).ToList();
             if (curFailed) candidates = candidates.Where(t => t.SinceLastReceive < AutoPilot.FreshFor).ToList();

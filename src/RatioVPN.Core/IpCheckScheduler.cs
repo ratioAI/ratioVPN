@@ -111,7 +111,8 @@ public sealed class IpCheckScheduler
             }
             _detecting = t.Id;
             _detectStarted = DateTime.UtcNow;
-            try { t.Start(); } catch { }
+            // Nicht im Takt der Oberfläche: Start löst den Servernamen per DNS auf und kann dauern.
+            ThreadPool.QueueUserWorkItem(static t => { try { t.Start(); } catch { } }, t, preferLocal: false);
             return;
         }
     }
