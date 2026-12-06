@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using RatioVPN.Core;
+using RatioVPN.Core.Countries;
 using RatioVPN.Core.Crypto;
 using RatioVPN.Core.Net;
 using RatioVPN.Core.Routing;
@@ -823,6 +824,20 @@ Console.WriteLine("Öffentliche IPs prüfen und Doppel-IP-Schutz:");
     foreach (var t in t4) t.Stop();
     try { s1.Kill(); } catch { }
     try { Directory.Delete(dir, true); } catch { }
+}
+
+// ---------------------------------------------------------------- Länder
+Console.WriteLine("Länder:");
+{
+    var t1 = CloudflareTrace.Parse("fl=1\nh=www.cloudflare.com\nip=103.1.2.3\nts=1\nloc=IN\ntls=TLSv1.3\n");
+    Check("Trace: IP und Land", t1 is { Ip: "103.1.2.3", Country: "IN" });
+    Check("Trace: loc=XX/T1 → Land unbekannt", CloudflareTrace.Parse("ip=1.2.3.4\nloc=XX")!.Country == "" && CloudflareTrace.Parse("ip=1.2.3.4\nloc=T1")!.Country == "");
+    Check("Trace: ohne loc → Land unbekannt", CloudflareTrace.Parse("ip=1.2.3.4")!.Country == "");
+    Check("Trace: ohne IP / HTML / leer → null", CloudflareTrace.Parse("loc=DE") == null && CloudflareTrace.Parse("<html>error</html>") == null && CloudflareTrace.Parse("") == null);
+    Check("Trace: \\r\\n und Kleinbuchstaben", CloudflareTrace.Parse("ip=1.2.3.4\r\nloc=de\r\n")?.Country == "DE");
+    Check("Trace: ungültige IP → null", CloudflareTrace.Parse("ip=keine-ip\nloc=DE") == null);
+    Check("Ländernamen und Flaggen", CountryNames.Name("IN") == "Indien" && CountryNames.Name("DE") == "Deutschland"
+        && CountryNames.Flag("DE") == "🇩🇪" && CountryNames.Flag("??") == "" && !CountryNames.IsValid("XX") && CountryNames.IsValid("in"));
 }
 
 // ---------------------------------------------------------------- Autostart-Aufgabe
