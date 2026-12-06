@@ -65,8 +65,18 @@ Tipps als Variante A jetzt, B nach Teil 3, Tipps für Alltag **und** Freiheit/Ze
   Länderwahl teil.
 - Ändert sich das erkannte Land einer Verbindung (Anbieter hat Server verlegt), wird eine Meldung erzeugt und
   der Zuteiler zieht beim nächsten Schritt Regeln dieses Landes ab.
-- Verbindungen ohne erkanntes Land werden bei bestehender Prüflogik ohnehin einmal pro Sitzung geprüft; die Seite
-  *Verbindungen* zeigt Flagge + Land (oder „Land unbekannt – IP prüfen“) und ein Feld zum Überschreiben.
+- **Gemerktes Land ist erst nach Bestätigung gültig** (Entscheidung des Nutzers): Nach dem Start gilt eine
+  Verbindung für die Länderwahl erst, wenn die Prüfung *in dieser Sitzung* das Land bestätigt hat oder ein Override
+  gesetzt ist. Programme mit Länderwahl sind bis dahin blockiert (wenige Sekunden). Verbindungen, die eine
+  Länderwahl bedienen könnten, werden zuerst geprüft. Anzeige: „Indien wird geprüft …“.
+- Prüfung schlägt fehl (Zeitlimit, Fehler): Land bleibt gemerkt, aber unbestätigt; erneuter Versuch nach
+  `RetryAfter`. Antwort `XX`/`T1`/unbekannt: Land gilt als unbekannt, Verbindung verlässt die Länderwahl.
+- Override widerspricht der Erkennung: Override gilt, die Seite *Verbindungen* zeigt den Widerspruch an.
+- **Einmalige Erkennung unbekannter Verbindungen** (Entscheidung des Bauenden, vom Nutzer bestätigt):
+  Verbindungen ohne bekanntes Land (z. B. alle nach dem Update) werden nacheinander – nie mehrere gleichzeitig –
+  kurz verbunden, geprüft und wieder getrennt, falls sie sonst nicht gebraucht werden. Schont das
+  Verbindungslimit beim Anbieter. Die Seite *Verbindungen* zeigt Flagge + Land (oder „Land unbekannt“) und ein
+  Feld zum Überschreiben.
 
 ### Gespeicherte Daten (abwärtskompatibel)
 
@@ -85,10 +95,11 @@ Automatik-Schalter) und kümmert sich nur um Programm-Regeln mit `Country`:
 
 - Bleibt beim aktuellen Server, wenn er existiert, aktiviert ist, das wirksame Land passt und er nicht
   ausgefallen ist (`AutoPilot.IsFailed`).
-- Sonst Wahl: Server des Landes, die bereit sind (`IsReady`); bevorzugt einer, den schon eine andere
-  Länder-Programmregel desselben Landes nutzt (Programme eines Landes teilen sich einen Server – spart
-  Verbindungen beim Anbieterlimit), dann einer, den keine Fensterregel der Automatik belegt, dann nach
-  Zuverlässigkeit (`ReliabilityTier`) und Name. Beim Wechsel wegen Ausfall nur „frische“ Server
+- Sonst Wahl: Server des Landes, die bereit sind (`IsReady`) und deren Land bestätigt ist; **nie einer, den eine
+  Fensterregel (Automatik oder Nutzer) belegt** – laufende Kopien behalten ihren Server (Entscheidung des Nutzers).
+  Bevorzugt einer, den schon eine andere Länder-Programmregel desselben Landes nutzt (Programme eines Landes teilen
+  sich einen Server – spart Verbindungen beim Anbieterlimit), dann nach Zuverlässigkeit (`ReliabilityTier`) und Name.
+  Sind alle Server des Landes belegt, nennt die Meldung, von wem („belegt von Minecraft #1, #2“). Beim Wechsel wegen Ausfall nur „frische“ Server
   (wie die Automatik: `SinceLastReceive < FreshFor`), sonst prüfen und vorerst beim alten bleiben.
 - Gibt es keinen: `TunnelId = "!"` (blockiert, nur Heimnetz), Meldung „Chrome: kein Server in Indien bereit –
   blockiert“. Wird später einer bereit, wird zugeteilt und gemeldet.
@@ -136,7 +147,8 @@ Servern automatisch aus.
 - Parser für die Cloudflare-Antwort (normal, `XX`, fehlende Zeilen, Müll).
 - Wirksames Land (Override > erkannt > unbekannt); Unbekannt nimmt nie teil.
 - Zuteiler: bleibt beim gesunden Server; wechselt bei Ausfall nur innerhalb des Landes; blockiert statt
-  auszuweichen; zwei Programme gleichen Landes teilen sich einen Server; weicht Automatik-Fenstern aus;
+  auszuweichen; zwei Programme gleichen Landes teilen sich einen Server; nimmt nie einen von Fenstern belegten
+  Server; blockiert bis zur Bestätigung in dieser Sitzung; `XX` nimmt die Verbindung aus der Länderwahl;
   keine Wechsel bei „Internet weg“; Länderwechsel einer Verbindung zieht Regeln ab.
 - Automatik: Land filtert Kandidaten; Regel ohne Land unverändert (bestehende Tests bleiben grün);
   Land der Regel geändert → neu zuteilen.
