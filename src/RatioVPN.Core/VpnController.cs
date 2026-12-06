@@ -90,6 +90,7 @@ public sealed class VpnController : IDisposable
             }
         }
         PruneWindowRules(save: false);
+        BlockUnconfirmedCountryRules();
         // Einmal öffnen, damit Treiberprobleme sofort beim Start auffallen (Fehler gehen an den Aufrufer).
         if (_capture != null)
         {
@@ -101,6 +102,24 @@ public sealed class VpnController : IDisposable
         foreach (var id in Settings.Rules.Select(r => r.TunnelId).Concat(Settings.WindowRules.Select(r => r.TunnelId)).Distinct())
             StartIfEnabled(id);
         return problems;
+    }
+
+    /// <summary>
+    /// Nach dem Laden ist kein Land bestätigt: Programme mit Länderwahl und Automatik-Fenster, die zu einer Regel mit Land
+    /// gehören können, bleiben blockiert, bis Zuteiler bzw. Automatik einen bestätigten Server vergeben – sonst liefen
+    /// sie bis zum ersten Takt über den gespeicherten, womöglich verlegten Server.
+    /// </summary>
+    private void BlockUnconfirmedCountryRules()
+    {
+        foreach (var r in Settings.Rules.Where(r => r.Country.Length > 0)) r.TunnelId = RoutingEngine.BlockRule;
+        var countryRules = (Settings.AutoRules ?? new()).Where(r => r.Enabled && r.Country.Length > 0).ToList();
+        if (countryRules.Count == 0) return;
+        foreach (var w in Settings.WindowRules.Where(w => w.Auto && w.TunnelId.Length > 0))
+        {
+            // Windows-Pfade auch unter Linux (Tests/CI) zerlegen: Path.GetFileName kennt dort nur '/'.
+            var exe = w.ExePath[(w.ExePath.LastIndexOfAny(new[] { '\\', '/' }) + 1)..].Trim().ToLowerInvariant();
+            if (countryRules.Any(r => r.ExeList().Count == 0 || r.ExeList().Contains(exe))) w.TunnelId = RoutingEngine.BlockRule;
+        }
     }
 
     private void AddTunnelInternal(TunnelEntry entry, WgConfig cfg)

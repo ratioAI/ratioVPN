@@ -382,7 +382,10 @@ public sealed class AutoPilot
                 // Nur melden, wenn auch keine Verbindung gerade hochfährt.
                 bool anyStarting = _c.Tunnels.Any(t =>
                     !used.Contains(t.Id) && _c.IsEnabled(t.Id) && !IsReady(t.Id) && !IsFailed(t.Id)
-                    && (u.Rule.Country.Length == 0 || Countries.EffectiveCountry(t.Id) == u.Rule.Country));
+                    && (u.Rule.Country.Length == 0 || Countries.EffectiveCountry(t.Id) == u.Rule.Country))
+                    // Server des Landes, deren Land noch geprüft wird (z. B. kurz nach dem Start): noch nichts melden
+                    || (u.Rule.Country.Length > 0 && _c.Tunnels.Any(t => !used.Contains(t.Id) && _c.IsEnabled(t.Id)
+                        && Countries.EffectiveCountry(t.Id) == u.Rule.Country && !Countries.IsConfirmed(t.Id)));
                 var what = u.Rule.Country.Length == 0
                     ? "keine freie Verbindung – blockiert, bis eine frei wird"
                     : $"kein Server in {CountryNames.Name(u.Rule.Country)} frei – blockiert, bis einer frei wird";
