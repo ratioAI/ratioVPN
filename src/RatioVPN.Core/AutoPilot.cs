@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using RatioVPN.Core.Countries;
 using RatioVPN.Core.Routing;
 using RatioVPN.Core.Settings;
 using RatioVPN.Core.WireGuard;
@@ -98,7 +99,11 @@ public sealed class AutoPilot
     {
         _c = controller;
         _clock = clock ?? (() => DateTime.Now);
+        Countries = new CountryBook(() => _c.Settings);
     }
+
+    /// <summary>Land je Verbindung und ob es in dieser Sitzung bestätigt ist.</summary>
+    public CountryBook Countries { get; }
 
     public event Action<AutoPilotEvent>? EventRaised;
 
@@ -604,13 +609,20 @@ public sealed class AutoPilot
 
     private readonly HashSet<string> _reportedDuplicates = new();
 
-    /// <summary>Ergebnis einer IP-Prüfung: speichern und doppelte IPs (einmal je Paar und IP) melden.</summary>
-    public void ReportPublicIp(string tunnelId, string ip)
+    /// <summary>
+    /// Ergebnis einer IP-Prüfung: IP und Land speichern (Land damit für diese Sitzung bestätigt), Landwechsel und
+    /// doppelte IPs (einmal je Paar und IP) melden. country "" = Land unbekannt.
+    /// </summary>
+    public void ReportPublicIp(string tunnelId, string ip, string country)
     {
         var entry = _c.Settings.Tunnels.FirstOrDefault(t => t.Id == tunnelId);
         if (entry == null || string.IsNullOrWhiteSpace(ip)) return;
         entry.LastPublicIp = ip;
         entry.LastPublicIpAt = _clock();
+        var before = entry.DetectedCountry;
+        if (Countries.Confirm(tunnelId, country, _clock()))
+            Raise($"{entry.Name}: Land hat sich geändert ({CountryNames.Name(before)} → {CountryNames.Name(entry.DetectedCountry)})",
+                true, AutoPilotEventKind.Info, tunnelId);
         _c.SaveSettings();
         var group = _c.Settings.Tunnels.Where(t => t.LastPublicIp == ip).Select(t => t.Name).ToList();
         if (group.Count < 2 || !_reportedDuplicates.Add(ip)) return; // je IP nur eine Meldung
@@ -635,7 +647,7 @@ public sealed class AutoPilot
         return true;
     }
 
-    private void Raise(string message, bool important, AutoPilotEventKind kind, string? tunnelId = null, int pid = 0)
+    internal void Raise(string message, bool important, AutoPilotEventKind kind, string? tunnelId = null, int pid = 0)
     {
         var e = new AutoPilotEvent(_clock(), message, important, kind, tunnelId, tunnelId != null ? _c.GetTunnel(tunnelId)?.Name : null, pid);
         lock (_history)
