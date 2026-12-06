@@ -18,7 +18,7 @@ using RatioVPN.Core.WireGuard;
 namespace RatioVPN.App;
 
 /// <summary>Seiten der Oberfläche.</summary>
-public enum Page { Cockpit, Programs, Automatik, Tunnels, Stats, Settings }
+public enum Page { Cockpit, Programs, Automatik, Tunnels, Stats, Tips, Settings }
 
 /// <summary>
 /// Einstellbare Abhängigkeiten der Oberfläche. Standard = echtes System; das Vorschau-Werkzeug
@@ -47,6 +47,7 @@ public sealed class MainViewModel : ObservableObject
             Raise(nameof(PageTitle));
             Raise(nameof(PageSubtitle));
             if (value == Page.Stats) Stats?.Refresh();
+            if (value == Page.Tips) Tips?.Refresh();
         }
     }
     public VpnController Controller { get; }
@@ -133,6 +134,7 @@ public sealed class MainViewModel : ObservableObject
         catch { }
     }
     public StatsViewModel Stats { get; }
+    public TipsViewModel Tips { get; }
     private readonly DispatcherTimer _trafficTimer;
     private readonly Dictionary<string, (long Rx, long Tx)> _lastTraffic = new();
     private readonly System.Diagnostics.Stopwatch _sinceStatsRefresh = System.Diagnostics.Stopwatch.StartNew();
@@ -282,6 +284,7 @@ public sealed class MainViewModel : ObservableObject
         Cockpit = new CockpitViewModel(this);
         Rules = new RulesViewModel(this);
         Stats = new StatsViewModel(_options.Stats);
+        Tips = new TipsViewModel(this);
         NavigateCommand = new RelayCommand(p =>
         {
             if (p is Page page) CurrentPage = page;
@@ -687,6 +690,7 @@ public sealed class MainViewModel : ObservableObject
         Page.Automatik => "Automatik",
         Page.Tunnels => "Verbindungen",
         Page.Stats => "Statistik",
+        Page.Tips => "Länder-Tipps",
         _ => "Einstellungen",
     };
 
@@ -697,6 +701,7 @@ public sealed class MainViewModel : ObservableObject
         Page.Automatik => "Programme bekommen automatisch eine eigene Verbindung",
         Page.Tunnels => $"{Tunnels.Count} WireGuard-Verbindungen · {ConnectedCount} verbunden",
         Page.Stats => "Ausfälle, Wechsel und Datenmenge",
+        Page.Tips => "Welches Land wofür nützlich ist",
         _ => "Verhalten von Ratio VPN",
     };
 
