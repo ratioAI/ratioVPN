@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using RatioVPN.Core.Countries;
+using RatioVPN.Core.L10n;
 
 namespace RatioVPN.App;
 
@@ -14,8 +15,8 @@ public sealed class TipCountry : ObservableObject
     private bool _available;
     public bool Available { get => _available; set { if (Set(ref _available, value)) Raise(nameof(ToolTip)); } }
     public string ToolTip => Available
-        ? $"Programm über {CountryNames.Name(Code)} schicken …"
-        : $"Kein Server in {CountryNames.Name(Code)} – beim Anbieter eine WireGuard-Datei für {CountryNames.Name(Code)} erzeugen und unter „Verbindungen“ importieren.";
+        ? L.T("tips.sendTip", CountryNames.Name(Code))
+        : L.T("tips.noServer", CountryNames.Name(Code));
     public TipCountry(string code) { Code = code; Label = CountryNames.Label(code); }
 }
 
@@ -24,10 +25,10 @@ public sealed record TipSource(string Url, string Host);
 public sealed class TipItem
 {
     public CountryTip Tip { get; }
-    public string Title => Tip.Title;
-    public string Why => Tip.Why;
-    public string Caution => Tip.Caution ?? "";
-    public string CheckedText => Tip.Checked == default ? "" : $"geprüft am {Tip.Checked:dd.MM.yyyy}";
+    public string Title => Tip.LocalTitle;
+    public string Why => Tip.LocalWhy;
+    public string Caution => Tip.LocalCaution ?? "";
+    public string CheckedText => Tip.Checked == default ? "" : L.T("tips.checked", Tip.Checked);
     public IReadOnlyList<TipCountry> Countries { get; }
     public IReadOnlyList<TipSource> Sources { get; }
 
@@ -57,7 +58,7 @@ public sealed class TipsViewModel : ObservableObject
         foreach (var cat in CountryTips.Categories)
         {
             var inCat = tips.Where(t => t.Tip.Category == cat).ToList();
-            if (inCat.Count > 0) Sections.Add(new TipSection(cat, inCat));
+            if (inCat.Count > 0) Sections.Add(new TipSection(CountryTips.CategoryLabel(cat), inCat));
         }
     }
 

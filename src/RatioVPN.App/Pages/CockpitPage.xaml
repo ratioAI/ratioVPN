@@ -1,6 +1,7 @@
 <UserControl x:Class="RatioVPN.App.Pages.CockpitPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:RatioVPN.App"
              xmlns:local="clr-namespace:RatioVPN.App">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
         <StackPanel Margin="0,0,0,18">
@@ -33,19 +34,19 @@
                             <Border CornerRadius="12" Padding="14,10" Margin="8,0,0,0" MinWidth="104" Background="#0DFFFFFF">
                                 <StackPanel>
                                     <TextBlock Text="{Binding Cockpit.AvgLatency}" FontSize="19" FontWeight="SemiBold" FontFamily="{StaticResource DisplayFont}"/>
-                                    <TextBlock Text="Ø Latenz" Style="{StaticResource MutedText}" FontSize="11"/>
+                                    <TextBlock Text="{l:T cockpit.avgLatency}" Style="{StaticResource MutedText}" FontSize="11"/>
                                 </StackPanel>
                             </Border>
                             <Border CornerRadius="12" Padding="14,10" Margin="8,0,0,0" MinWidth="104" Background="#0DFFFFFF">
                                 <StackPanel>
                                     <TextBlock Text="{Binding Cockpit.DataSinceStart}" FontSize="19" FontWeight="SemiBold" FontFamily="{StaticResource DisplayFont}"/>
-                                    <TextBlock Text="Daten seit Start" Style="{StaticResource MutedText}" FontSize="11"/>
+                                    <TextBlock Text="{l:T cockpit.dataSinceStart}" Style="{StaticResource MutedText}" FontSize="11"/>
                                 </StackPanel>
                             </Border>
                             <Border CornerRadius="12" Padding="14,10" Margin="8,0,0,0" MinWidth="104" Background="#0DFFFFFF">
                                 <StackPanel>
                                     <TextBlock Text="{Binding Cockpit.Failures24h}" FontSize="19" FontWeight="SemiBold" FontFamily="{StaticResource DisplayFont}"/>
-                                    <TextBlock Text="Ausfälle 24 h" Style="{StaticResource MutedText}" FontSize="11"/>
+                                    <TextBlock Text="{l:T cockpit.failures24}" Style="{StaticResource MutedText}" FontSize="11"/>
                                 </StackPanel>
                             </Border>
                         </StackPanel>
@@ -54,7 +55,7 @@
             </Border>
 
             <!-- ============ Kacheln ============ -->
-            <TextBlock Text="GESCHÜTZTE PROGRAMME" Style="{StaticResource SectionTitle}"/>
+            <TextBlock Text="{l:T cockpit.protected}" Style="{StaticResource SectionTitle}"/>
 
             <Border Style="{StaticResource Card}" Padding="22,20"
                     Visibility="{Binding Cockpit.HasTiles, Converter={StaticResource InverseBoolToVis}}">
@@ -65,12 +66,12 @@
                     </Grid.ColumnDefinitions>
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE945;" FontSize="28" Foreground="{StaticResource AccentHover}" Margin="0,0,18,0"/>
                     <StackPanel Grid.Column="1">
-                        <TextBlock Text="Gerade läuft nichts über das VPN" Style="{StaticResource H2}"/>
+                        <TextBlock Text="{l:T cockpit.emptyTitle}" Style="{StaticResource H2}"/>
                         <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" FontSize="12.5" Margin="0,4,0,12"
-                                   Text="Starte ein Programm, das zu einer Automatik-Regel passt (z. B. Minecraft), oder gib einem Programm fest eine Verbindung."/>
+                                   Text="{l:T cockpit.emptyText}"/>
                         <StackPanel Orientation="Horizontal">
-                            <Button Content="Automatik ansehen" Style="{StaticResource PrimaryButton}" Command="{Binding NavigateCommand}" CommandParameter="Automatik"/>
-                            <Button Content="Programm zuweisen" Style="{StaticResource BaseButton}" Margin="8,0,0,0" Command="{Binding NavigateCommand}" CommandParameter="Programs"/>
+                            <Button Content="{l:T cockpit.showAuto}" Style="{StaticResource PrimaryButton}" Command="{Binding NavigateCommand}" CommandParameter="Automatik"/>
+                            <Button Content="{l:T cockpit.assign}" Style="{StaticResource BaseButton}" Margin="8,0,0,0" Command="{Binding NavigateCommand}" CommandParameter="Programs"/>
                         </StackPanel>
                     </StackPanel>
                 </Grid>
@@ -114,15 +115,15 @@
 
                                 <UniformGrid Columns="3" Margin="0,14,0,10">
                                     <StackPanel>
-                                        <TextBlock Text="LATENZ" Style="{StaticResource MutedText}" FontSize="10" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{l:T cockpit.latency}" Style="{StaticResource MutedText}" FontSize="10" FontWeight="SemiBold"/>
                                         <TextBlock Text="{Binding Latency}" FontSize="14" FontWeight="SemiBold" Margin="0,2,0,0"/>
                                     </StackPanel>
                                     <StackPanel>
-                                        <TextBlock Text="ÖFFENTLICHE IP" Style="{StaticResource MutedText}" FontSize="10" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{l:T common.publicIpCaps}" Style="{StaticResource MutedText}" FontSize="10" FontWeight="SemiBold"/>
                                         <TextBlock Text="{Binding PublicIp}" FontSize="14" FontWeight="SemiBold" Margin="0,2,0,0" FontFamily="{StaticResource MonoFont}"/>
                                     </StackPanel>
                                     <StackPanel>
-                                        <TextBlock Text="LAUFZEIT" Style="{StaticResource MutedText}" FontSize="10" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{l:T cockpit.uptime}" Style="{StaticResource MutedText}" FontSize="10" FontWeight="SemiBold"/>
                                         <TextBlock Text="{Binding Since}" FontSize="14" FontWeight="SemiBold" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
                                     </StackPanel>
                                 </UniformGrid>
@@ -143,10 +144,10 @@
             </ItemsControl>
 
             <!-- ============ Ereignisse ============ -->
-            <TextBlock Text="LETZTE EREIGNISSE" Style="{StaticResource SectionTitle}" Margin="2,6,0,8"/>
+            <TextBlock Text="{l:T cockpit.events}" Style="{StaticResource SectionTitle}" Margin="2,6,0,8"/>
             <Border Style="{StaticResource Card}" Padding="16,10" Margin="0,0,12,0">
                 <Grid>
-                    <TextBlock Text="Noch keine Ereignisse – hier erscheinen Wechsel, Ausfälle und Kicks." Style="{StaticResource MutedText}" Margin="0,4"
+                    <TextBlock Text="{l:T cockpit.noEvents}" Style="{StaticResource MutedText}" Margin="0,4"
                                Visibility="{Binding Cockpit.Events.Count, Converter={StaticResource CountToVis}, ConverterParameter=0}"/>
                     <ItemsControl ItemsSource="{Binding Cockpit.Events}">
                         <ItemsControl.ItemTemplate>

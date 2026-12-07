@@ -1,0 +1,122 @@
+{
+  "flug-verkaufsland": {
+    "title": "Compare flights on the airline's country site",
+    "why": "Airlines can set prices differently depending on the country of sale (point of sale); TIME describes, for example, a domestic flight in Colombia that was cheaper on the airline's Colombian site. According to the German consumer organisation Verbraucherzentrale, airline tickets are exempt from the EU geo-blocking regulation, so differing terms per country are allowed.",
+    "caution": "No guarantee: a study by the EU Commission found no systematic personalised pricing; differences were rare and mostly small. Factor in your card's foreign-currency fees."
+  },
+  "hotel-preise-pruefen": {
+    "title": "Check hotel prices more than once",
+    "why": "In 2025 the Austrian Chamber of Labour found price differences of up to almost 80% between devices for hotel bookings, while location only mattered occasionally. A test by Der Standard with VPN addresses from Bulgaria, India and Mexico mostly showed no relevant price differences – your home country is often enough.",
+    "caution": "Another VPN country is not a reliable way to save; compare devices, timing and providers instead."
+  },
+  "flug-direkt-airline": {
+    "title": "Book flights directly with the airline",
+    "why": "According to Stiftung Warentest, flights on comparison portals were on average about a third more expensive than directly with the airline; it advises searching on portals and booking with the airline. With your home country as the exit you get the airline's site in your usual language and currency.",
+    "caution": null
+  },
+  "lokale-suche-reiseziel": {
+    "title": "Local search results for your destination",
+    "why": "Google estimates your location from the IP address and shows results for the detected country. An exit in the country you are travelling to can help you see local offers, opening hours and news the way locals do.",
+    "caution": "You can also change the region in Google's search settings without a VPN."
+  },
+  "eu-laendershop": {
+    "title": "Shop in other EU countries' stores",
+    "why": "Since 3 December 2018, retailers may not redirect EU customers to their own country's store without consent, according to Verbraucherzentrale; in another EU country's store the same terms apply to you as to locals. An exit in that country shows its store directly.",
+    "caution": "Usually possible without a VPN too. Exempt are, among others, streaming, e-books, games, flight and train tickets; retailers do not have to deliver abroad."
+  },
+  "ch-auslandsshop": {
+    "title": "Buy from foreign shops from Switzerland",
+    "why": "Since 1 January 2022, Art. 3a of the Swiss Unfair Competition Act protects Swiss customers against unequal treatment in online retail, for example location-based prices (SECO). An exit in a neighbouring country shows the foreign shop page whose terms you are entitled to.",
+    "caution": "Retailers do not have to deliver to Switzerland; exceptions apply to audiovisual services, among others. Factor in customs and VAT."
+  },
+  "steam-heimatregion": {
+    "title": "Steam purchases in your country of residence",
+    "why": "Steam prices by region and can restrict purchases from a country that does not match your account's previous activity. When travelling, an exit in your country of residence keeps the store in your usual region.",
+    "caution": "According to Steam Support, disguising your location with a VPN, for example to get cheaper regional prices, violates the terms of use – the account can be restricted."
+  },
+  "youtube-premium-heimat": {
+    "title": "YouTube Premium while travelling",
+    "why": "According to YouTube Help, Premium is meant to be used mainly in the country where it was purchased; after more than 30 days abroad YouTube may, for example, cancel the subscription. An exit in your country of residence matches the country of purchase.",
+    "caution": "Signing up through a cheaper country via VPN violates the terms: according to press reports, YouTube cancelled such subscriptions in 2024."
+  },
+  "spotify-wohnsitzland": {
+    "title": "Use Spotify in your country of residence",
+    "why": "According to Spotify's terms of use, the account must be in your country of residence, and the price depends on the version offered there; Spotify maps IP addresses to approximate locations.",
+    "caution": "Faking a region with a VPN to pay less violates Spotify's terms of use."
+  },
+  "ard-zdf-mediathek": {
+    "title": "ARD and ZDF media libraries",
+    "why": "Many films, series and sports broadcasts are only available in Germany because the broadcasters often buy licences for the domestic market only; according to netzpolitik.org, logging in does not lift the geo-blocking. For people who live in Germany and are travelling, a German exit is the obvious choice.",
+    "caution": "The geo-blocking is based on licensing rights; circumventing it with a VPN may violate the terms of use. News and in-house productions are often freely available abroad as well."
+  },
+  "orf-on": {
+    "title": "ORF ON from abroad",
+    "why": "According to ORF, in-house productions and news are available worldwide, but purchased content often only in Austria; the free media libraries are not covered by the EU portability obligation (futurezone).",
+    "caution": "Content is restricted to Austria for licensing reasons; circumventing this with a VPN may violate the terms of use."
+  },
+  "play-srf": {
+    "title": "Play SRF and Swiss live streams",
+    "why": "According to Play SRF Help, some programmes, often sports and third-party productions, are only available in Switzerland for legal reasons; SRF's in-house productions are mostly available abroad too. TV live streams only work within Switzerland.",
+    "caution": "The blocks are based on territorial rights; circumventing them with a VPN may violate the terms. Within Switzerland, SRF recommends switching VPNs off for Play SRF."
+  },
+  "bbc-iplayer": {
+    "title": "BBC iPlayer",
+    "why": "The BBC restricts iPlayer to users in the United Kingdom by checking the IP address; according to ISPreview it also checks the postcode, account details and asks about a TV licence in addition to the UK IP.",
+    "caution": "Intended only for people with a UK TV licence; the BBC blocks known VPN addresses, and use from outside the UK violates its terms."
+  },
+  "netflix-ausnehmen": {
+    "title": "Netflix works best without a VPN",
+    "why": "According to Netflix Help, over a VPN Netflix may only show titles licensed worldwide, and live events and ad-supported plans do not work with a VPN. So exclude Netflix from the tunnel or choose the exit in your own country.",
+    "caution": "Netflix does not intend for you to access other countries' catalogues via VPN; the account country can only be changed when you move."
+  },
+  "eu-portabilitaet": {
+    "title": "Paid subscriptions on holiday in the EU",
+    "why": "Since April 2018, under the EU portability regulation, paid streaming, music and games subscriptions must work as they do at home during a temporary stay in another EU country – at no extra charge and without a VPN.",
+    "caution": "Applies only to paid services and EU residents; free media libraries are not obliged. The rule does not apply outside the EU."
+  },
+  "pressefreiheit-top": {
+    "title": "Exit in countries with high press freedom",
+    "why": "In the 2026 RSF World Press Freedom Index, Norway leads for the tenth time in a row, followed by the Netherlands, Estonia, Denmark and Sweden. If you route research or news through an exit, this picks a country with a free media landscape.",
+    "caution": "The index measures press freedom, not the privacy practices of the VPN provider."
+  },
+  "freies-internet": {
+    "title": "Countries with the freest internet",
+    "why": "According to Freedom House (“Freedom on the Net 2026”), Estonia is the freest online environment (91 out of 100 points); in 2025 Iceland led with 94 points but was not assessed in 2026. Few state blocks at the exit mean less filtered content.",
+    "caution": null
+  },
+  "keine-zensur-ausgaenge": {
+    "title": "Do not choose an exit in censoring countries",
+    "why": "Freedom House counts China, Myanmar and, since 2026, Iran among the least free internet environments; sites are blocked and VPNs suppressed there. An exit in a free country avoids content being filtered at the exit already.",
+    "caution": null
+  },
+  "gesperrte-medien-lesen": {
+    "title": "Read media blocked in Russia",
+    "why": "With “Collateral Freedom”, RSF runs mirror sites of blocked media; 57% of them are blocked in China or Russia, including Deutsche Welle. From outside, these media are reachable normally through an exit in a free country.",
+    "caution": "According to the German Foreign Office, VPNs often do not work in Russia when the network is blocked; the RSF mirror sites need no VPN. Observe the local legal situation."
+  },
+  "reisen-netzsperren": {
+    "title": "Home services when networks are blocked on holiday",
+    "why": "According to NetBlocks, X, YouTube, Instagram and WhatsApp were restricted several times in Turkey in 2025. An exit in your home country can help you keep reaching news and messengers.",
+    "caution": "Check the legal situation in the country you are visiting: in China, using VPNs to circumvent censorship is prohibited, according to the German Foreign Office."
+  },
+  "journalisten-recherche": {
+    "title": "Research for journalists",
+    "why": "Reporters Without Borders recommends encrypting connections with a VPN and never joining unfamiliar Wi-Fi networks without one; for anonymity RSF additionally advises Tor. An exit in a country with high press freedom fits that.",
+    "caution": "RSF warns: free VPNs in particular may store user data. A VPN does not make you anonymous."
+  },
+  "oeffentliches-wlan": {
+    "title": "Public Wi-Fi in a hotel or café",
+    "why": "According to the German Federal Office for Information Security (BSI), many hotspots do not encrypt the wireless link; a VPN transmits the data encrypted, so you browse on the go about as safely as at home. An exit in your home country keeps your usual services reachable.",
+    "caution": "According to the BSI, the encryption only reaches as far as the VPN server."
+  },
+  "banking-unterwegs": {
+    "title": "Online banking on the go",
+    "why": "Deutsche Telekom advises avoiding online banking on public networks or doing it only over a VPN connection. With an exit in your home country, the bank sees a familiar origin.",
+    "caution": "Do not use this to get around blocks: N26, for example, deliberately blocks logins from sanctioned countries. The mobile network is the safest option."
+  },
+  "ungewohnte-anmeldung": {
+    "title": "Fewer sign-in alerts while travelling",
+    "why": "Microsoft flags sign-ins from new locations as unusual activity and may then ask for a security code; this can happen more often when travelling. An exit in your home country can reduce such prompts.",
+    "caution": "Keep two-factor sign-in switched on anyway; Microsoft recommends the Authenticator app for travellers."
+  }
+}

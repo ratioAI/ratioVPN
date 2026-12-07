@@ -3,6 +3,7 @@ using RatioVPN.Core.Countries;
 using RatioVPN.Core.Routing;
 using RatioVPN.Core.Settings;
 using RatioVPN.Core.WireGuard;
+using RatioVPN.Core.L10n;
 
 namespace RatioVPN.Core;
 
@@ -187,7 +188,7 @@ public sealed class AutoPilot
             {
                 cached.Reported = true;
                 var shortTitle = title.Length > 40 ? title[..40] + "…" : title;
-                Raise($"Regel „{r.Name}“: Fenstertitel-Muster ist zu aufwendig – Fenster wie „{shortTitle}“ werden übersprungen. Bitte das Muster vereinfachen.",
+                Raise(L.T("autopilot.patternSlowEvent", r.Name, shortTitle),
                     true, AutoPilotEventKind.Info);
             }
             return false;
@@ -201,7 +202,7 @@ public sealed class AutoPilot
         var cached = CompiledFor(rule);
         if (cached.Regex == null) return AutoRuleEntry.InvalidPatternText;
         if (cached.SlowTitles.Count > 0)
-            return "Muster zu aufwendig für manche Fenstertitel (Zeitlimit) – diese Fenster werden übersprungen. Bitte vereinfachen.";
+            return L.T("autopilot.patternSlow");
         return null;
     }
 
@@ -301,7 +302,7 @@ public sealed class AutoPilot
                     if (_c.WindowRuleFor(m.Pid) != u.Current)
                     {
                         _c.AssignWindow(m.Pid, m.ExePath, m.Title, u.Current, auto: true); // neue Kopie einer gemeinsamen Regel
-                        Raise($"{Label(m)}: neu erkannt → {TunnelName(u.Current)}", false, AutoPilotEventKind.Assigned, u.Current, m.Pid);
+                        Raise(L.T("autopilot.found", Label(m), TunnelName(u.Current)), false, AutoPilotEventKind.Assigned, u.Current, m.Pid);
                     }
                     Remember(m.Pid, "ok:" + u.Current);
                 }
@@ -349,12 +350,12 @@ public sealed class AutoPilot
                     _c.AssignWindow(m.Pid, m.ExePath, m.Title, free.Id, auto: true);
                     var label = Label(m);
                     string message = !hadTunnel
-                        ? (mine == Block ? $"{label}: freie Verbindung gefunden → {free.Name}" : $"{label}: neu erkannt → {free.Name}")
+                        ? (mine == Block ? L.T("autopilot.freeFound", label, free.Name) : L.T("autopilot.found", label, free.Name))
                         : duplicate
-                            ? $"{label}: {TunnelName(cur!)} war doppelt belegt → {free.Name}"
+                            ? L.T("autopilot.duplicate", label, TunnelName(cur!), free.Name)
                         : wrongCountry
-                            ? $"{label}: {TunnelName(cur!)} passt nicht zum Land der Regel → {free.Name}"
-                            : $"{label}: {TunnelName(cur!)} ausgefallen → gewechselt auf {free.Name}";
+                            ? L.T("autopilot.wrongCountry", label, TunnelName(cur!), free.Name)
+                            : L.T("autopilot.switched", label, TunnelName(cur!), free.Name);
                     var kind = hadTunnel ? AutoPilotEventKind.Switched : AutoPilotEventKind.Assigned;
                     Raise(message, hadTunnel || mine == Block, kind, free.Id, m.Pid);
                     Remember(m.Pid, "ok:" + free.Id);
@@ -373,7 +374,7 @@ public sealed class AutoPilot
                         continue;
                     }
                     if (Remember(m.Pid, "wait:" + cur))
-                        Raise($"{Label(m)}: {TunnelName(cur!)} ausgefallen, keine freie Reserve – wartet (kein Internet, keine echte IP)",
+                        Raise(L.T("autopilot.waiting", Label(m), TunnelName(cur!)),
                             true, AutoPilotEventKind.Waiting, cur, m.Pid);
                 }
             }
@@ -386,14 +387,14 @@ public sealed class AutoPilot
                     // Server des Landes, deren Land noch geprüft wird (z. B. kurz nach dem Start): noch nichts melden
                     || (u.Rule.Country.Length > 0 && _c.Tunnels.Any(t => !used.Contains(t.Id) && _c.IsEnabled(t.Id)
                         && Countries.EffectiveCountry(t.Id) == u.Rule.Country && !Countries.IsConfirmed(t.Id)));
-                var what = u.Rule.Country.Length == 0
-                    ? "keine freie Verbindung – blockiert, bis eine frei wird"
-                    : $"kein Server in {CountryNames.Name(u.Rule.Country)} frei – blockiert, bis einer frei wird";
                 foreach (var m in u.Members)
                 {
                     if (_c.WindowRuleFor(m.Pid) != Block) _c.AssignWindow(m.Pid, m.ExePath, m.Title, Block, auto: true);
                     if (!anyStarting && Remember(m.Pid, "blocked"))
-                        Raise($"{Label(m)}: {what}", true, AutoPilotEventKind.Blocked, null, m.Pid);
+                        Raise(u.Rule.Country.Length == 0
+                                ? L.T("autopilot.blocked", Label(m))
+                                : L.T("autopilot.blockedCountry", Label(m), CountryNames.Name(u.Rule.Country)),
+                            true, AutoPilotEventKind.Blocked, null, m.Pid);
                 }
             }
         }
@@ -433,13 +434,13 @@ public sealed class AutoPilot
                 if (w.Kicked)
                 {
                     w.Kicked = false;
-                    Raise($"{Label(i)}: wieder verbunden", true, AutoPilotEventKind.Reconnected, IsTunnelId(tunnel) ? tunnel : null, i.Pid);
+                    Raise(L.T("autopilot.reconnected", Label(i)), true, AutoPilotEventKind.Reconnected, IsTunnelId(tunnel) ? tunnel : null, i.Pid);
                 }
             }
             else if (w.HadTraffic && !w.Kicked && !InternetDown && now - w.LastChange > KickAfter)
             {
                 w.Kicked = true;
-                Raise($"{Label(i)}: keine Verbindung mehr zum Server (gekickt?)", true, AutoPilotEventKind.Kicked,
+                Raise(L.T("autopilot.kicked", Label(i)), true, AutoPilotEventKind.Kicked,
                     IsTunnelId(tunnel) ? tunnel : null, i.Pid);
             }
         }
@@ -525,7 +526,7 @@ public sealed class AutoPilot
             if (_announcedDown)
             {
                 _announcedDown = false;
-                Raise("Internet wieder da", true, AutoPilotEventKind.InternetUp);
+                Raise(L.T("autopilot.internetUp"), true, AutoPilotEventKind.InternetUp);
             }
         }
         // Nur mit eingeschalteter Automatik melden (die Meldung beschreibt, was sie tut) – auch wenn sie erst während
@@ -533,7 +534,7 @@ public sealed class AutoPilot
         if (InternetDown && !_announcedDown && S.Enabled)
         {
             _announcedDown = true;
-            Raise("Internet weg – keine Verbindung antwortet mehr. Es wird nichts umgestellt, bis es wieder da ist.",
+            Raise(L.T("autopilot.internetDown"),
                 true, AutoPilotEventKind.InternetDown);
         }
         if (InternetDown) foreach (var t in failed) _outageTunnels.Add(t.Id);
@@ -573,11 +574,11 @@ public sealed class AutoPilot
             bool silent = InternetDown || _outageTunnels.Contains(t.Id); // Ausfall des eigenen Internets: nicht einzeln melden
             if (known && failed && !wasFailed && !silent)
             {
-                Raise($"Verbindung {t.Name} antwortet nicht mehr", false, AutoPilotEventKind.TunnelDown, t.Id);
+                Raise(L.T("autopilot.tunnelDown", t.Name), false, AutoPilotEventKind.TunnelDown, t.Id);
                 AddFailure(t.Id, _clock());
             }
             if (known && !failed && wasFailed && t.State == TunnelState.Connected && !silent)
-                Raise($"Verbindung {t.Name} ist wieder da (jetzt Reserve)", false, AutoPilotEventKind.TunnelUp, t.Id);
+                Raise(L.T("autopilot.tunnelUp", t.Name), false, AutoPilotEventKind.TunnelUp, t.Id);
             if (failed || t.State == TunnelState.Connected)
                 _tunnelFailed[t.Id] = failed;
             if (!failed && t.State == TunnelState.Connected && !InternetDown) _outageTunnels.Remove(t.Id);
@@ -635,22 +636,22 @@ public sealed class AutoPilot
         entry.LastPublicIpAt = _clock();
         var before = entry.DetectedCountry;
         if (Countries.Confirm(tunnelId, country, _clock()))
-            Raise($"{entry.Name}: Land hat sich geändert ({CountryNames.Name(before)} → {CountryNames.Name(entry.DetectedCountry)})",
+            Raise(L.T("autopilot.countryChanged", entry.Name, CountryNames.Name(before), CountryNames.Name(entry.DetectedCountry)),
                 true, AutoPilotEventKind.Info, tunnelId);
         _c.SaveSettings();
         var group = _c.Settings.Tunnels.Where(t => t.LastPublicIp == ip).Select(t => t.Name).ToList();
         if (group.Count < 2 || !_reportedDuplicates.Add(ip)) return; // je IP nur eine Meldung
-        var names = group.Count == 2 ? $"{group[0]} und {group[1]}" : string.Join(", ", group.Take(group.Count - 1)) + " und " + group[^1];
-        Raise($"{names} haben dieselbe öffentliche IP {ip} – werden nicht gleichzeitig für getrennte Programme genutzt",
+        var names = L.T("autopilot.and", string.Join(", ", group.Take(group.Count - 1)), group[^1]);
+        Raise(L.T("autopilot.sameIp", names, ip),
             true, AutoPilotEventKind.DuplicateIp, tunnelId);
     }
 
-    private string TunnelName(string id) => _c.GetTunnel(id)?.Name ?? "gelöschte Verbindung";
+    private string TunnelName(string id) => _c.GetTunnel(id)?.Name ?? L.T("autopilot.deletedTunnel");
 
     private static string Label(Inst i)
     {
         var title = i.Title.Length > 40 ? i.Title[..40] + "…" : i.Title;
-        return $"{title} (Prozess {i.Pid})";
+        return L.T("autopilot.processLabel", title, i.Pid);
     }
 
     /// <summary>Merkt sich den Zustand. true, wenn er neu ist (dann melden).</summary>

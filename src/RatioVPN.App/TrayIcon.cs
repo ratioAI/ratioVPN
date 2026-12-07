@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using Forms = System.Windows.Forms;
 using Drawing = System.Drawing;
+using RatioVPN.Core.L10n;
 
 namespace RatioVPN.App;
 
@@ -19,6 +20,8 @@ public sealed class TrayIcon : IDisposable
     private readonly Drawing.Icon _baseIcon;
     private readonly Dictionary<TrayStatus, Drawing.Icon> _icons = new();
     private readonly Forms.ToolStripMenuItem _autoItem;
+    private readonly Forms.ToolStripMenuItem _updateItem;
+    private Action? _updateClick;
     private TrayStatus? _status;
     private bool _hintShown;
 
@@ -32,14 +35,16 @@ public sealed class TrayIcon : IDisposable
             Icon = _baseIcon,
         };
         var menu = new Forms.ContextMenuStrip();
-        menu.Items.Add("Öffnen", null, (_, _) => open());
-        _autoItem = new Forms.ToolStripMenuItem("Automatik", null, (_, _) =>
+        menu.Items.Add(L.T("tray.open"), null, (_, _) => open());
+        _autoItem = new Forms.ToolStripMenuItem(L.T("nav.auto"), null, (_, _) =>
         {
             if (getAutoPilot != null && setAutoPilot != null) setAutoPilot(!getAutoPilot());
         }) { Visible = getAutoPilot != null };
         menu.Items.Add(_autoItem);
+        _updateItem = new Forms.ToolStripMenuItem("", null, (_, _) => _updateClick?.Invoke()) { Visible = false };
+        menu.Items.Add(_updateItem);
         menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add("Beenden", null, (_, _) => exit());
+        menu.Items.Add(L.T("tray.exit"), null, (_, _) => exit());
         menu.Opening += (_, _) => _autoItem.Checked = getAutoPilot?.Invoke() ?? false;
         _icon.ContextMenuStrip = menu;
         _icon.DoubleClick += (_, _) => open();
@@ -98,6 +103,14 @@ public sealed class TrayIcon : IDisposable
         finally { DestroyIcon(h); }
     }
 
+    /// <summary>Menüeintrag „Update verfügbar“ zeigen (Text) oder ausblenden (null).</summary>
+    public void SetUpdate(string? text, Action onClick)
+    {
+        _updateClick = onClick;
+        _updateItem.Text = text ?? "";
+        _updateItem.Visible = text != null;
+    }
+
     /// <summary>Hinweis-Blase (z. B. wichtiges Automatik-Ereignis).</summary>
     public void Notify(string title, string text) => _icon.ShowBalloonTip(5000, title, text, Forms.ToolTipIcon.Info);
 
@@ -105,8 +118,7 @@ public sealed class TrayIcon : IDisposable
     {
         if (_hintShown) return;
         _hintShown = true;
-        _icon.ShowBalloonTip(3000, "Ratio VPN läuft weiter",
-            "Die Verbindungen bleiben aktiv. Zum Beenden: Rechtsklick auf das Symbol → Beenden.", Forms.ToolTipIcon.Info);
+        _icon.ShowBalloonTip(3000, L.T("tray.hintTitle"), L.T("tray.hintText"), Forms.ToolTipIcon.Info);
     }
 
     public void Dispose()
