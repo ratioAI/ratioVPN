@@ -1,4 +1,6 @@
 using RatioVPN.Core.Countries;
+using RatioVPN.Core;
+using RatioVPN.Core.Settings;
 
 /// <summary>Tests für „Länder-Tipps von selbst vorschlagen“ (Variante B).</summary>
 static partial class SuggestTests
@@ -37,5 +39,50 @@ static partial class SuggestTests
                      ("www.netflix.com", "netflix-ausnehmen"), ("www.paypal.com", "banking-unterwegs"), ("store.steampowered.com", "steam-heimatregion"),
                      ("www.booking.com", "hotel-preise-pruefen"), ("tvthek.orf.at", "orf-on") })
             Check($"{name} → {id}", CountryTips.Match(name)?.Tip.Id == id, CountryTips.Match(name)?.Tip.Id);
+    }
+}
+
+static partial class SuggestTests
+{
+    public static void Settings(CheckFn Check)
+    {
+        Console.WriteLine("Tipp-Vorschläge: Einstellungen:");
+        var dir = Path.Combine(Path.GetTempPath(), "ratiovpn-test-" + Guid.NewGuid().ToString("N"));
+        var path = Path.Combine(dir, "settings.json");
+        var c = new VpnController(new SettingsStore(path), new PlainProtector(), new FakeLookup(), null);
+        c.Start();
+        Check("Standard: Vorschläge an, nichts weggeklickt", c.Settings.Suggestions.Enabled && c.Settings.Suggestions.DismissedTips.Count == 0);
+        c.SetSuggestionsEnabled(false);
+        c.DismissTip("orf-on");
+        c.DismissTip("orf-on");
+        Check("Weggeklickter Tipp nur einmal gemerkt", c.Settings.Suggestions.DismissedTips.Count == 1);
+        var c2 = new VpnController(new SettingsStore(path), new PlainProtector(), new FakeLookup(), null);
+        c2.Start();
+        Check("Schalter und weggeklickte Tipps überstehen einen Neustart",
+            !c2.Settings.Suggestions.Enabled && c2.Settings.Suggestions.DismissedTips.SequenceEqual(new[] { "orf-on" }));
+        c2.Dispose();
+
+        var node = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        node.Remove("Suggestions");
+        node["AutoRules"] = null;
+        File.WriteAllText(path, node.ToJsonString());
+        var c3 = new VpnController(new SettingsStore(path), new PlainProtector(), new FakeLookup(), null);
+        c3.Start();
+        Check("Nach einem Start von 1.0 aus settings.v2.json wiederhergestellt",
+            !c3.Settings.Suggestions.Enabled && c3.Settings.Suggestions.DismissedTips.Contains("orf-on"));
+        c3.Dispose();
+
+        c.ResetDismissedTips();
+        Check("Weggeklickte Tipps wieder zeigen", c.Settings.Suggestions.DismissedTips.Count == 0);
+        c.Dispose();
+
+        node = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        node["Suggestions"] = null;
+        File.WriteAllText(path, node.ToJsonString());
+        var c4 = new VpnController(new SettingsStore(path), new PlainProtector(), new FakeLookup(), null);
+        c4.Start();
+        Check("\"Suggestions\": null → Standard", c4.Settings.Suggestions != null && c4.Settings.Suggestions.Enabled);
+        c4.Dispose();
+        try { Directory.Delete(dir, true); } catch { }
     }
 }
