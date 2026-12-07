@@ -76,7 +76,18 @@ internal sealed class DemoData : IDisposable
         Stats = new StatsStore(Path.Combine(_dir, "statistik.jsonl"));
         FillStats(Stats);
 
-        Options = new ShellOptions(_ => Snapshot, QueryAutostart: false, EnableIpChecks: false, Stats: Stats);
+        // DNS über den niederländischen Server (fest gewählt, damit die Vorschau immer dasselbe zeigt)
+        Controller.SetDnsMode(tunnels.First(t => t.Name == "wg-NL-12").Id);
+
+        Options = new ShellOptions(_ => Snapshot, QueryAutostart: false, EnableIpChecks: false, Stats: Stats, DnsSystem: new DemoDnsSystem());
+    }
+
+    /// <summary>Vorschau: kein echter Windows-Dienst, nichts wird umgeleitet oder geleert.</summary>
+    private sealed class DemoDnsSystem : RatioVPN.Core.Dns.IDnsSystem
+    {
+        public int? DnscachePid() => null;
+        public void FlushCache() { }
+        public IReadOnlyCollection<string> AdapterSuffixes() => Array.Empty<string>();
     }
 
     /// <summary>Land jeder Verbindung als in dieser Sitzung geprüft eintragen (wie nach der IP-Prüfung).</summary>

@@ -66,6 +66,11 @@ public sealed class CockpitViewModel : ObservableObject
     public string Failures24h { get => _failures; private set => Set(ref _failures, value); }
     public bool HasTiles => Tiles.Count > 0;
 
+    private string _dnsStatus = "", _dnsCount = "";
+    /// <summary>Worüber die Namensauflösung gerade läuft.</summary>
+    public string DnsStatus { get => _dnsStatus; private set => Set(ref _dnsStatus, value); }
+    public string DnsCount { get => _dnsCount; private set => Set(ref _dnsCount, value); }
+
     public CockpitViewModel(MainViewModel vm) => _vm = vm;
 
     /// <summary>Jede Sekunde aus der Oberfläche: Kacheln abgleichen, Werte und Kurven fortschreiben.</summary>
@@ -124,6 +129,8 @@ public sealed class CockpitViewModel : ObservableObject
         AvgLatency = used.Count == 0 ? "–" : $"{used.Average(t => t!.LastHandshakeRtt!.Value.TotalMilliseconds):0} ms";
         DataSinceStart = FormatBytes(c.Tunnels.Sum(t => t.RxBytes + t.TxBytes));
         Failures24h = c.Tunnels.Sum(t => ap.FailuresLast24h(t.Id)).ToString();
+        DnsStatus = _vm.Dns.StatusText;
+        DnsCount = $"{_vm.Dns.Forwarded:N0} Anfragen über das VPN";
     }
 
     private void Sample(InstanceTile t, int[] pids)

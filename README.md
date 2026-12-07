@@ -93,11 +93,17 @@ Danach liegt alles in `publish-2.0\`: `RatioVPN.exe`, `WinDivert.dll` und `WinDi
 6. **Automatik**: Regeln für Programme, die automatisch eine Verbindung bekommen sollen (z. B. jedes Minecraft-Fenster eine eigene).
 7. **Cockpit** und **Statistik** zeigen, was gerade läuft und wie zuverlässig die Verbindungen sind.
 
-Einstellungen: Kill-Switch, Autostart mit Windows (über die Aufgabenplanung, ohne UAC), Weiterlaufen im Infobereich, Hinweise bei wichtigen Ereignissen.
+Einstellungen: Kill-Switch, DNS durch das VPN, Autostart mit Windows (über die Aufgabenplanung, ohne UAC), Weiterlaufen im Infobereich, Hinweise bei wichtigen Ereignissen.
 
 ## Wichtig zu wissen
 
-- **DNS**: Windows löst Namen über einen Systemdienst auf. Diese Anfragen gehen deshalb nicht durch den Tunnel. Schalte im Browser „Sicheres DNS“ (DoH) ein, dann läuft auch die Namensauflösung über das VPN.
+- **DNS durch das VPN**: Windows fragt Seitennamen über einen Systemdienst ab. Ratio VPN schickt diese Anfragen durch einen verbundenen Tunnel an dessen DNS-Server (ohne `DNS =` in der Datei: 1.1.1.1 durch den Tunnel). So sieht dein Internetanbieter nicht, welche Seiten du aufrufst, und DNS-Sperren greifen nicht.
+  - Das Cockpit zeigt, worüber DNS gerade läuft, z. B. „DNS: über wg-NL-12 (🇳🇱 Niederlande)“.
+  - Prüfen kannst du es auf dnsleaktest.com: Dort sollte der DNS-Server des VPN-Anbieters stehen.
+  - Lokale Namen (Router wie `fritz.box`, Drucker, Namen im Firmennetz) bleiben direkt.
+  - Ist kein Tunnel verbunden oder antwortet sein DNS-Server nicht, läuft DNS wie gewohnt direkt.
+  - Einstellbar unter Einstellungen: Automatisch, Aus oder ein bestimmter Tunnel. Nutzt du einen eigenen DNS-Filter im Heimnetz (z. B. Pi-hole), schalte es aus.
+  - Nicht betroffen: Programme, die selbst den Router als DNS-Server fragen, und verschlüsseltes DNS (DoH) von Windows oder Browser.
 - **Länderwahl nach dem Start**: Ein gemerktes Land gilt erst, wenn die IP-Prüfung es in dieser Sitzung bestätigt hat (Anbieter verlegen manchmal Server). Programme mit Länderwahl sind deshalb nach dem Start einige Sekunden blockiert („Indien wird geprüft …“). Von Hand gesetzte Länder gelten sofort.
 - **IPv6** wird für zugewiesene Programme blockiert. Sie weichen dann auf IPv4 aus, und das läuft durch den Tunnel. So sickert keine echte Adresse durch.
 - **Heimnetz** (192.168.x.x usw.) erreichen zugewiesene Programme weiter direkt.
