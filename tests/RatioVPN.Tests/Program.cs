@@ -1608,6 +1608,8 @@ else
     Console.WriteLine("  (nur unter Windows)");
 }
 
+DnsTests.Names((n, ok, d) => Check(n, ok, d));
+
 static Process StartSleeper()
 {
     var exe = Environment.ProcessPath!;
