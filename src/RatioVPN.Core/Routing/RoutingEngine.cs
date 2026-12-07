@@ -55,7 +55,12 @@ public sealed class RoutingEngine : IDisposable
         public long LastSeen;
         public byte Protocol;
         public PidTraffic? Traffic;
+        /// <summary>DNS über TCP: ursprüngliches Ziel (z. B. Router), wird auf dem Rückweg als Absender eingesetzt. 0 = normal.</summary>
+        public uint OrigDstV4;
     }
+
+    /// <summary>Gewählter DNS-Tunnel samt DNS-Server (unveränderlich, damit beides zusammen gelesen wird).</summary>
+    private sealed record DnsRouteInfo(string TunnelId, uint Server);
 
     /// <summary>NAT-Schlüssel ohne String-Hashing (Tunnel wird per Referenz verglichen).</summary>
     private readonly record struct NatKey(WgTunnel Tunnel, byte Protocol, ushort Port);
@@ -72,6 +77,26 @@ public sealed class RoutingEngine : IDisposable
     private volatile IReadOnlyDictionary<int, string> _pidRules = new Dictionary<int, string>();
     private int _ruleVersion;
     private readonly Timer _cleanup;
+    private readonly DnsForwarder _dns = new();
+    private volatile DnsRouteInfo? _dnsRoute;
+    private volatile IReadOnlyCollection<string> _dnsDirect = Array.Empty<string>();
+    private volatile HashSet<System.Net.IPAddress> _dnsDirectServers = new();
+    private volatile IReadOnlyDictionary<string, uint> _dnsServers = new Dictionary<string, uint>();
+
+    /// <summary>Zeitquelle für die DNS-Weiterleitung (Tests drehen sie weiter).</summary>
+    internal Func<long> Ticks = () => Environment.TickCount64;
+
+    /// <summary>Nur für Tests: bekommt jedes Paket, das in einen Tunnel ginge, statt es zu senden.</summary>
+    internal Action<WgTunnel, byte[]>? TunnelSendHook;
+
+    /// <summary>PID des Windows-Dienstes Dnscache (0 = unbekannt: seine Anfragen gelten dann wie die eines Programms ohne Regel).</summary>
+    public int DnsServicePid { get; set; }
+
+    /// <summary>Tunnel, durch den die Namensanfragen von Windows gehen (null = direkt).</summary>
+    public string? DnsRouteTunnel => _dnsRoute?.TunnelId;
+
+    /// <summary>Weitergeleitete DNS-Anfragen seit Start.</summary>
+    public long DnsForwarded => _dns.Forwarded;
 
     public int OwnPid { get; } = Environment.ProcessId;
 
@@ -115,6 +140,29 @@ public sealed class RoutingEngine : IDisposable
     /// <summary>Markiert in Prozess-Regeln "blockiert": kein Internet, nur LAN (nie die echte IP).</summary>
     public const string BlockRule = "!";
 
+    /// <summary>DNS-Anfragen von Windows durch diesen Tunnel an diesen DNS-Server leiten (null = direkt).</summary>
+    public void SetDnsRoute(string? tunnelId, uint dnsServerV4) =>
+        _dnsRoute = tunnelId == null ? null : new DnsRouteInfo(tunnelId, dnsServerV4);
+
+    /// <summary>
+    /// DNS-Server je Tunnel: Programme mit VPN-Regel, die selbst Namen auflösen (z. B. Chrome, Edge), fragen über
+    /// ihren eigenen Tunnel diesen Server. Fehlt ihr Tunnel hier, gehen ihre Anfragen durch den DNS-Tunnel.
+    /// </summary>
+    public void SetDnsServers(IReadOnlyDictionary<string, uint> servers) => _dnsServers = new Dictionary<string, uint>(servers);
+
+    internal IReadOnlyDictionary<string, uint> DnsServers => _dnsServers;
+
+    /// <summary>Namen bzw. Endungen, die immer direkt aufgelöst werden (Adapter-Suffixe, Servernamen der Tunnel).</summary>
+    public void SetDnsDirectNames(IReadOnlyCollection<string> suffixes) => _dnsDirect = suffixes.ToArray();
+
+    /// <summary>DNS-Server, deren Anfragen direkt bleiben (z. B. eines Firmen-VPN-Adapters).</summary>
+    public void SetDnsDirectServers(IReadOnlyCollection<System.Net.IPAddress> servers) => _dnsDirectServers = new HashSet<System.Net.IPAddress>(servers);
+
+    /// <summary>Unbeantwortete DNS-Anfragen in Folge über diesen Tunnel.</summary>
+    public int DnsUnansweredStreak(string tunnelId) => _dns.Streak(tunnelId, Ticks());
+
+    public void ResetDnsHealth(string tunnelId) => _dns.Reset(tunnelId);
+
     public void AddTunnel(WgTunnel t)
     {
         _tunnels[t.Id] = t;
@@ -129,6 +177,7 @@ public sealed class RoutingEngine : IDisposable
             t.Stop();
         }
         _disabled.TryRemove(id, out _);
+        _dns.RemoveTunnel(id);
         foreach (var k in _nat.Keys.Where(k => k.Tunnel.Id == id).ToList()) _nat.TryRemove(k, out _);
     }
 
@@ -164,6 +213,12 @@ public sealed class RoutingEngine : IDisposable
     private OutboundVerdict Decide(Span<byte> packet, uint ifIdx, uint subIfIdx, ref bool rewritten)
     {
         if (!IpPacket.TryParse(packet, out var info) || !info.HasPorts) return OutboundVerdict.Pass;
+
+        if (info.DstPort == 53 && (_dnsRoute != null || _dnsServers.Count > 0))
+        {
+            var dnsVerdict = TryRouteDns(packet, info, ifIdx, subIfIdx, ref rewritten);
+            if (dnsVerdict != null) return dnsVerdict.Value;
+        }
 
         var port = ResolvePort(info);
         var tunnelId = port?.TunnelId;
@@ -204,6 +259,14 @@ public sealed class RoutingEngine : IDisposable
             ThreadPool.QueueUserWorkItem(static t => { try { t.Start(); } catch { } }, tunnel, preferLocal: false);
         }
 
+        var traffic = port!.Traffic ??= _traffic.GetOrAdd(port.Pid, _ => new PidTraffic());
+        return SendThroughTunnel(packet, info, tunnel, ifIdx, subIfIdx, traffic, 0, ref rewritten);
+    }
+
+    /// <summary>NAT-Eintrag anlegen, Absender auf die Tunneladresse setzen und das Paket (ggf. segmentiert) senden.</summary>
+    private OutboundVerdict SendThroughTunnel(Span<byte> packet, in PacketInfo info, WgTunnel tunnel, uint ifIdx, uint subIfIdx,
+        PidTraffic? traffic, uint origDstV4, ref bool rewritten)
+    {
         var cfg = tunnel.Config;
         var now = Environment.TickCount64;
         var nat = _nat.GetOrAdd(new NatKey(tunnel, info.Protocol, info.SrcPort), _ => new NatEntry());
@@ -212,9 +275,9 @@ public sealed class RoutingEngine : IDisposable
         nat.SubIfIdx = subIfIdx;
         nat.LastSeen = now;
         nat.Protocol = info.Protocol;
-        var traffic = port!.Traffic ??= _traffic.GetOrAdd(port.Pid, _ => new PidTraffic());
+        nat.OrigDstV4 = origDstV4;
         nat.Traffic = traffic;
-        traffic.AddOut(info.TotalLength, now);
+        traffic?.AddOut(info.TotalLength, now);
 
         rewritten = true;
         IpPacket.SetSrcV4(packet, tunnel.AddressV4Raw);
@@ -227,7 +290,7 @@ public sealed class RoutingEngine : IDisposable
         {
             if (info.Protocol == IpProto.Tcp)
             {
-                foreach (var seg in IpPacket.SegmentTcpV4(pkt, cfg.Mtu)) tunnel.SendPacket(seg);
+                foreach (var seg in IpPacket.SegmentTcpV4(pkt, cfg.Mtu)) SendToTunnel(tunnel, seg);
                 return OutboundVerdict.Tunneled;
             }
             Interlocked.Increment(ref _dropped);
@@ -235,9 +298,79 @@ public sealed class RoutingEngine : IDisposable
         }
 
         IpPacket.FixChecksumsV4(pkt);
-        tunnel.SendPacket(pkt);
+        SendToTunnel(tunnel, pkt);
         return OutboundVerdict.Tunneled;
     }
+
+    private static System.Net.IPAddress DstAddress(ReadOnlySpan<byte> packet, in PacketInfo info) =>
+        info.Version == 4 ? new System.Net.IPAddress(packet.Slice(16, 4)) : new System.Net.IPAddress(packet.Slice(24, 16));
+
+    private void SendToTunnel(WgTunnel tunnel, ReadOnlySpan<byte> pkt)
+    {
+        var hook = TunnelSendHook;
+        if (hook != null) { hook(tunnel, pkt.ToArray()); return; }
+        tunnel.SendPacket(pkt);
+    }
+
+    /// <summary>
+    /// DNS-Anfragen (Port 53) umleiten: Programme mit VPN-Regel fragen über ihren Tunnel dessen DNS-Server, alle
+    /// anderen (auch der Windows-Dienst Dnscache) über den DNS-Tunnel. null = nicht umleiten (normale Regeln gelten),
+    /// sonst die Entscheidung.
+    /// </summary>
+    private OutboundVerdict? TryRouteDns(Span<byte> packet, in PacketInfo info, uint ifIdx, uint subIfIdx, ref bool rewritten)
+    {
+        int pid = _lookup.GetPid(info.Protocol, info.SrcPort, info.Version == 6, requireFresh: true) ?? 0;
+        if (pid == 0 || pid == OwnPid) return null;
+        var appTunnel = pid == DnsServicePid ? null : TunnelForPid(pid, _rules);
+        if (appTunnel == BlockRule) return null;
+
+        WgTunnel? tunnel = null;
+        uint server = 0;
+        if (appTunnel != null && _dnsServers.TryGetValue(appTunnel, out var own) && Usable(appTunnel, out var t))
+            (tunnel, server) = (t, own);
+        else if (_dnsRoute is { } route && Usable(route.TunnelId, out var rt))
+            (tunnel, server) = (rt, route.Server);
+        if (tunnel == null) return null;
+
+        var direct = _dnsDirectServers;
+        if (direct.Count > 0 && direct.Contains(DstAddress(packet, info))) return OutboundVerdict.Pass;
+
+        if (info.Protocol == IpProto.Tcp)
+        {
+            if (info.Version == 6 || info.IsFragment) { Interlocked.Increment(ref _dropped); return OutboundVerdict.Drop; }
+            bool syn = (info.TcpFlags & TcpFlags.Syn) != 0 && (info.TcpFlags & TcpFlags.Ack) == 0;
+            uint origDst = info.DstV4;
+            rewritten = true;
+            IpPacket.SetDstV4(packet, server);
+            var verdict = SendThroughTunnel(packet, info, tunnel, ifIdx, subIfIdx, null, origDst, ref rewritten);
+            if (syn && verdict == OutboundVerdict.Tunneled) _dns.CountForwarded();
+            return verdict;
+        }
+
+        if (info.IsFragment) return OutboundVerdict.Pass;
+        int udpStart = info.IpHeaderLength + 8;
+        if (info.TotalLength < udpStart) return OutboundVerdict.Pass;
+        var payload = packet[udpStart..info.TotalLength];
+        if (!DnsQuery.TryReadName(payload, out var name) || DnsQuery.IsLocal(name, _dnsDirect)) return OutboundVerdict.Pass;
+
+        var entry = new DnsForwarder.Pending
+        {
+            Request = packet[..info.TotalLength].ToArray(),
+            Server = server,
+            IfIdx = ifIdx,
+            SubIfIdx = subIfIdx,
+            SentAt = Ticks(),
+        };
+        if (!_dns.TryAdd(tunnel, p => _nat.ContainsKey(new NatKey(tunnel, IpProto.Udp, p)), entry, out var port))
+            return OutboundVerdict.Pass;
+        var fwd = IpPacket.BuildUdpV4(tunnel.AddressV4Raw, server, port, 53, payload);
+        SendToTunnel(tunnel, fwd);
+        _dns.CountForwarded();
+        return OutboundVerdict.Tunneled;
+    }
+
+    private bool Usable(string tunnelId, out WgTunnel tunnel) =>
+        _tunnels.TryGetValue(tunnelId, out tunnel!) && tunnel.IsRunning && IsTunnelEnabled(tunnelId);
 
     private PortEntry? ResolvePort(in PacketInfo info)
     {
@@ -306,6 +439,14 @@ public sealed class RoutingEngine : IDisposable
         if (!IpPacket.TryParse(span, out var info) || info.Version != 4 || !info.HasPorts) return;
         if (info.Protocol != IpProto.Tcp && info.Protocol != IpProto.Udp) return;
         if (info.DstV4 != t.AddressV4Raw) return;
+        if (info.Protocol == IpProto.Udp && info.SrcPort == 53 && _dns.TryTakeReply(t, info.DstPort, info.SrcV4, Ticks(), out var pending))
+        {
+            int start = info.IpHeaderLength + 8;
+            if (info.TotalLength < start) return;
+            var reply = IpPacket.BuildUdpReply(pending.Request, span[start..info.TotalLength]);
+            _injector.InjectInbound(reply, reply.Length, pending.IfIdx, pending.SubIfIdx);
+            return;
+        }
         if (!_nat.TryGetValue(new NatKey(t, info.Protocol, info.DstPort), out var nat)) return;
 
         long now = Environment.TickCount64;
@@ -314,6 +455,7 @@ public sealed class RoutingEngine : IDisposable
         // In-place im Empfangspuffer des Tunnels: das Einspeisen kopiert synchron, danach wird der Puffer wiederverwendet.
         var pkt = span[..info.TotalLength];
         IpPacket.SetDstV4(pkt, nat.LanAddr);
+        if (nat.OrigDstV4 != 0) IpPacket.SetSrcV4(pkt, nat.OrigDstV4);
         IpPacket.FixChecksumsV4(pkt);
         _injector.InjectInbound(buf, info.TotalLength, nat.IfIdx, nat.SubIfIdx);
     }
@@ -322,6 +464,7 @@ public sealed class RoutingEngine : IDisposable
 
     private void Cleanup()
     {
+        _dns.Sweep(Ticks());
         long now = Environment.TickCount64;
         foreach (var kv in _nat)
         {

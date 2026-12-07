@@ -1565,6 +1565,19 @@ if (OperatingSystem.IsWindows())
     var engine = new RoutingEngine(new FakeLookup(), new FakeInjector()); // ohne Regeln: alles „durchlassen“
     var junk = new byte[] { 1, 2, 3, 4 };
 
+    // Nur DNS → schmaler Filter; Umstellen öffnet erst das neue Handle, dann wird das alte beendet
+    var natS = new FakeDivert();
+    var svcS = new RatioVPN.Core.Windows.DivertService(natS);
+    svcS.SetScope(true);
+    svcS.Start(engine, 2);
+    var hDns = natS.LastOpened;
+    Check("Nur DNS: Filter auf Port 53", natS.LastFilter == RatioVPN.Core.Windows.DivertService.DnsFilter, natS.LastFilter);
+    svcS.SetScope(false);
+    Check("Umstellen auf alles: neues Handle mit vollem Filter, läuft durchgehend",
+        natS.LastOpened != hDns && natS.LastFilter.Contains("tcp or udp") && svcS.IsRunning, natS.LastFilter);
+    Check("Altes DNS-Handle wird danach geschlossen", WaitFor(() => natS.IsClosed(hDns), 5000));
+    svcS.Dispose();
+
     // Normalfall: wartende Pakete werden beim Beenden noch durchgereicht, dann erst geschlossen
     var nat = new FakeDivert();
     var svc = new RatioVPN.Core.Windows.DivertService(nat);
@@ -1607,6 +1620,12 @@ else
 {
     Console.WriteLine("  (nur unter Windows)");
 }
+
+DnsTests.Names((n, ok, d) => Check(n, ok, d));
+DnsTests.Packets((n, ok, d) => Check(n, ok, d));
+DnsTests.Engine((n, ok, d) => Check(n, ok, d));
+DnsTests.Route((n, ok, d) => Check(n, ok, d));
+DnsTests.Settings((n, ok, d) => Check(n, ok, d));
 
 static Process StartSleeper()
 {
@@ -1782,6 +1801,9 @@ sealed class FakeCapture : IPacketCapture
         IsRunning = true;
     }
     public void Stop() { Stops++; IsRunning = false; }
+    public bool DnsOnly { get; private set; }
+    public int ScopeSwitches;
+    public void SetScope(bool dnsOnly) { if (IsRunning && dnsOnly != DnsOnly) ScopeSwitches++; DnsOnly = dnsOnly; }
     public void InjectInbound(byte[] packet, int length, uint ifIdx, uint subIfIdx) { }
 }
 
@@ -1812,8 +1834,10 @@ sealed class FakeDivert : RatioVPN.Core.Windows.IDivertNative
     public bool IsClosed(IntPtr h) => _h[h].Closed;
     public int InSend(IntPtr h) => Volatile.Read(ref _h[h].InSend);
 
+    public string LastFilter = "";
     public IntPtr Open(string filter)
     {
+        LastFilter = filter;
         var h = new IntPtr(Interlocked.Increment(ref _next));
         _h[h] = new H();
         LastOpened = h;

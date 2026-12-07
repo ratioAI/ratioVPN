@@ -27,6 +27,27 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE774;" FontSize="18" Margin="0,0,14,0" VerticalAlignment="Top" Foreground="{StaticResource AccentHover}"/>
+                    <StackPanel Grid.Column="1" Margin="0,0,16,0">
+                        <TextBlock Text="{l:T settings.dnsTitle}" Style="{StaticResource H2}"/>
+                        <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="12.5"
+                                   Text="{l:T settings.dnsText}"/>
+                        <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="12.5"
+                                   Text="{l:T settings.dnsPihole}"/>
+                        <TextBlock Text="{Binding Cockpit.DnsStatus}" Style="{StaticResource MutedText}" Margin="0,6,0,0" FontSize="12"/>
+                    </StackPanel>
+                    <ComboBox Grid.Column="2" Style="{StaticResource DarkCombo}" Width="190" VerticalAlignment="Center"
+                              ItemsSource="{Binding DnsChoices}" DisplayMemberPath="Name" SelectedValuePath="Id"
+                              SelectedValue="{Binding DnsMode, Mode=TwoWay}"/>
+                </Grid>
+            </Border>
+            <Border Style="{StaticResource Card}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE7E8;" FontSize="18" Margin="0,0,14,0" VerticalAlignment="Top" Foreground="{StaticResource AccentHover}"/>
                     <StackPanel Grid.Column="1" Margin="0,0,16,0">
                         <TextBlock Text="{l:T settings.autostart}" Style="{StaticResource H2}"/>

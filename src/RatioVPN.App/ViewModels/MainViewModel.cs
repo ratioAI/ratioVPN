@@ -30,6 +30,7 @@ public sealed record ShellOptions(
     bool QueryAutostart = true,
     bool EnableIpChecks = true,
     RatioVPN.Core.Stats.StatsStore? Stats = null,
+    RatioVPN.Core.Dns.IDnsSystem? DnsSystem = null,
     RatioVPN.Core.Update.UpdateService? Updates = null)
 {
     public static ShellOptions Default => new(SystemScanner.Take);
@@ -101,6 +102,8 @@ public sealed partial class MainViewModel : ObservableObject
     public AutoPilot AutoPilot { get; }
     /// <summary>Löst die Länderwahl der Programme in konkrete Server auf.</summary>
     public CountryAssigner Countries { get; }
+    /// <summary>Wählt den Tunnel für die Namensauflösung von Windows.</summary>
+    public RatioVPN.Core.Dns.DnsRoute Dns { get; }
     public CockpitViewModel Cockpit { get; }
     public RulesViewModel Rules { get; }
 
@@ -236,6 +239,7 @@ public sealed partial class MainViewModel : ObservableObject
             _lastSnapshot = _options.Scan(AutoPilot.ProcessExeNames);
             Countries.Step(); // Länderwahl der Programme zuerst – die Automatik weicht deren Servern aus
             AutoPilot.Step(_lastSnapshot);
+            Dns.Step();
             IpChecks?.Tick();
             Rules.Refresh(_lastSnapshot);
         }
@@ -286,6 +290,7 @@ public sealed partial class MainViewModel : ObservableObject
         Controller = controller;
         AutoPilot = new AutoPilot(controller);
         Countries = new CountryAssigner(controller, AutoPilot);
+        Dns = new RatioVPN.Core.Dns.DnsRoute(controller, AutoPilot, _options.DnsSystem ?? new RatioVPN.Core.Windows.WindowsDnsSystem());
         Cockpit = new CockpitViewModel(this);
         Rules = new RulesViewModel(this);
         Stats = new StatsViewModel(_options.Stats);
@@ -335,6 +340,7 @@ public sealed partial class MainViewModel : ObservableObject
         foreach (var t in Controller.Tunnels) Tunnels.Add(new TunnelItem(this, t));
         Raise(nameof(HasNoTunnels));
         RefreshOptions();
+        RefreshDnsChoices();
     }
 
     /// <summary>Baut die Auswahlliste neu auf, ohne Zuordnungen zu verlieren.</summary>
@@ -532,6 +538,30 @@ public sealed partial class MainViewModel : ObservableObject
     public IReadOnlyList<TunnelOption> CountryChoices { get; } =
         new[] { new TunnelOption("", L.T("country.detectAuto")) }
             .Concat(CountryNames.All.Select(c => new TunnelOption(c, CountryNames.Label(c)))).ToList();
+
+    /// <summary>Auswahl „Namensauflösung (DNS) durch das VPN“: Automatisch, Aus oder ein bestimmter Tunnel.</summary>
+    public ObservableCollection<TunnelOption> DnsChoices { get; } = new();
+
+    public string DnsMode
+    {
+        get => Controller.Settings.DnsMode;
+        set
+        {
+            if (value == null || value == Controller.Settings.DnsMode) return;
+            Controller.SetDnsMode(value);
+            Raise();
+        }
+    }
+
+    private void RefreshDnsChoices()
+    {
+        var wanted = new List<(string Id, string Name)> { ("auto", L.T("dns.modeAuto")), ("off", L.T("dns.modeOff")) };
+        wanted.AddRange(Controller.Tunnels.Select(t => (t.Id, t.Name)));
+        if (DnsChoices.Select(o => (o.Id, o.Name)).SequenceEqual(wanted.Select(w => ((string?)w.Id, w.Name)))) return;
+        DnsChoices.Clear();
+        foreach (var (id, name) in wanted) DnsChoices.Add(new TunnelOption(id, name));
+        Raise(nameof(DnsMode));
+    }
 
     /// <summary>Auswahl „Land“ einer Automatik-Regel.</summary>
     public IReadOnlyList<TunnelOption> RuleCountryChoices { get; } =
