@@ -71,11 +71,12 @@ public sealed class DnsRoute
             if (t.Config.EndpointHost.Length > 0 && !IPAddress.TryParse(t.Config.EndpointHost, out _)) direct.Add(t.Config.EndpointHost);
         engine.SetDnsDirectNames(direct);
 
-        if (TunnelId != null && engine.DnsUnansweredStreak(TunnelId) >= MaxUnanswered)
-        {
-            _bad[TunnelId] = now + BadFor;
-            engine.ResetDnsHealth(TunnelId);
-        }
+        foreach (var t in tunnels)
+            if (engine.DnsUnansweredStreak(t.Id) >= MaxUnanswered)
+            {
+                _bad[t.Id] = now + BadFor;
+                engine.ResetDnsHealth(t.Id);
+            }
         foreach (var id in _bad.Where(kv => kv.Value <= now).Select(kv => kv.Key).ToList()) _bad.Remove(id);
 
         var mode = _c.Settings.DnsMode ?? "auto";
@@ -83,6 +84,12 @@ public sealed class DnsRoute
         bool auto = off || mode == "auto" || mode.Length == 0 || tunnels.All(t => t.Id != mode);
         var usable = tunnels.Where(t => (auto || t.Id == mode) && _ap.IsReady(t.Id) && ServerFor(t.Config) != null).ToList();
         var candidates = usable.Where(t => !_bad.ContainsKey(t.Id)).ToList();
+
+        // Programme mit VPN-Regel, die selbst Namen auflösen (Chrome, Edge), fragen über ihren eigenen Tunnel.
+        engine.SetDnsServers(off
+            ? new Dictionary<string, uint>()
+            : tunnels.Where(t => _ap.IsReady(t.Id) && !_bad.ContainsKey(t.Id) && ServerFor(t.Config) != null)
+                     .ToDictionary(t => t.Id, t => ServerFor(t.Config)!.Value));
 
         WgTunnel? pick = null;
         if (!off)
