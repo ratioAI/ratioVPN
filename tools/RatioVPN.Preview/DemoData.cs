@@ -13,12 +13,15 @@ using RatioVPN.Core.WireGuard;
 
 namespace RatioVPN.Preview;
 
+
 /// <summary>
 /// Demo-Zustand für die Vorschau: eigener Temp-Ordner, Verbindungen nur zu 127.0.0.1 (kein Netzverkehr),
 /// Hilfsprozesse als „Minecraft-Fenster“, erfundene IPs und Statistik.
 /// </summary>
 internal sealed class DemoData : IDisposable
 {
+    private static string T(string key, params object?[] args) => RatioVPN.Core.L10n.L.T(key, args);
+
     public static readonly string[] TunnelNames =
     {
         "ratioAI1-DE-571", "wg-DE-392", "wg-DE-792", "wg-DE-671", "wg-DE-820", "wg-DE-796",
@@ -118,12 +121,12 @@ internal sealed class DemoData : IDisposable
             n++;
         }
         var now = DateTime.Now;
-        vm.Cockpit.AddEvent(new AutoPilotEvent(now.AddMinutes(-94), "Minecraft* 26.2 (Prozess 18368): neu erkannt → ratioAI1-DE-571", false, AutoPilotEventKind.Assigned));
-        vm.Cockpit.AddEvent(new AutoPilotEvent(now.AddMinutes(-61), "Verbindung wg-DE-671 antwortet nicht mehr", false, AutoPilotEventKind.TunnelDown));
-        vm.Cockpit.AddEvent(new AutoPilotEvent(now.AddMinutes(-61), "Minecraft* 26.2 | NRC 26.2 (Prozess 26204): wg-DE-671 ausgefallen → gewechselt auf wg-DE-275", true, AutoPilotEventKind.Switched));
-        vm.Cockpit.AddEvent(new AutoPilotEvent(now.AddMinutes(-33), "wg-DE-820 und wg-DE-796 haben dieselbe öffentliche IP 185.107.56.77 – werden nicht gleichzeitig für getrennte Programme genutzt", true, AutoPilotEventKind.DuplicateIp));
-        vm.Cockpit.AddEvent(new AutoPilotEvent(now.AddMinutes(-7), "Minecraft* 26.2 - Multiplayer (Prozess 33348): keine Verbindung mehr zum Server (gekickt?)", true, AutoPilotEventKind.Kicked));
-        vm.Cockpit.AddEvent(new AutoPilotEvent(now.AddMinutes(-6), "Minecraft* 26.2 - Multiplayer (Prozess 33348): wieder verbunden", true, AutoPilotEventKind.Reconnected));
+        vm.Cockpit.AddEvent(new AutoPilotEvent(now.AddMinutes(-94), T("autopilot.found", T("autopilot.processLabel", "Minecraft* 26.2", 18368), "ratioAI1-DE-571"), false, AutoPilotEventKind.Assigned));
+        vm.Cockpit.AddEvent(new AutoPilotEvent(now.AddMinutes(-61), T("autopilot.tunnelDown", "wg-DE-671"), false, AutoPilotEventKind.TunnelDown));
+        vm.Cockpit.AddEvent(new AutoPilotEvent(now.AddMinutes(-61), T("autopilot.switched", T("autopilot.processLabel", "Minecraft* 26.2 | NRC 26.2", 26204), "wg-DE-671", "wg-DE-275"), true, AutoPilotEventKind.Switched));
+        vm.Cockpit.AddEvent(new AutoPilotEvent(now.AddMinutes(-33), T("autopilot.sameIp", T("autopilot.and", "wg-DE-820", "wg-DE-796"), "185.107.56.77"), true, AutoPilotEventKind.DuplicateIp));
+        vm.Cockpit.AddEvent(new AutoPilotEvent(now.AddMinutes(-7), T("autopilot.kicked", T("autopilot.processLabel", "Minecraft* 26.2 - Multiplayer", 33348)), true, AutoPilotEventKind.Kicked));
+        vm.Cockpit.AddEvent(new AutoPilotEvent(now.AddMinutes(-6), T("autopilot.reconnected", T("autopilot.processLabel", "Minecraft* 26.2 - Multiplayer", 33348)), true, AutoPilotEventKind.Reconnected));
     }
 
     private static void FillStats(StatsStore store)

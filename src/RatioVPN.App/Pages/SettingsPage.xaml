@@ -1,6 +1,7 @@
 <UserControl x:Class="RatioVPN.App.Pages.SettingsPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:RatioVPN.App">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
         <StackPanel Margin="0,0,0,16" MaxWidth="900" HorizontalAlignment="Left">
             <Border Style="{StaticResource Card}">
@@ -12,9 +13,9 @@
                     </Grid.ColumnDefinitions>
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE72E;" FontSize="18" Margin="0,0,14,0" VerticalAlignment="Top" Foreground="{StaticResource AccentHover}"/>
                     <StackPanel Grid.Column="1" Margin="0,0,16,0">
-                        <TextBlock Text="Kill-Switch" Style="{StaticResource H2}"/>
+                        <TextBlock Text="{l:T common.killswitch}" Style="{StaticResource H2}"/>
                         <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="12.5"
-                                   Text="Ist eine Verbindung getrennt, bekommen die zugewiesenen Programme gar kein Internet – statt unbemerkt mit deiner echten IP online zu gehen."/>
+                                   Text="{l:T settings.killswitchText}"/>
                     </StackPanel>
                     <CheckBox Grid.Column="2" Style="{StaticResource Switch}" IsChecked="{Binding KillSwitch}" VerticalAlignment="Center"/>
                 </Grid>
@@ -28,11 +29,11 @@
                     </Grid.ColumnDefinitions>
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE774;" FontSize="18" Margin="0,0,14,0" VerticalAlignment="Top" Foreground="{StaticResource AccentHover}"/>
                     <StackPanel Grid.Column="1" Margin="0,0,16,0">
-                        <TextBlock Text="Namensauflösung (DNS) durch das VPN" Style="{StaticResource H2}"/>
+                        <TextBlock Text="{l:T settings.dnsTitle}" Style="{StaticResource H2}"/>
                         <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="12.5"
-                                   Text="Windows fragt Seitennamen über einen Systemdienst ab. Ratio VPN schickt diese Anfragen durch einen verbundenen Tunnel, damit dein Internetanbieter sie nicht sieht und DNS-Sperren nicht greifen. Lokale Namen (Router, Drucker) bleiben direkt."/>
+                                   Text="{l:T settings.dnsText}"/>
                         <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="12.5"
-                                   Text="Nutzt du einen eigenen DNS-Filter im Heimnetz (z. B. Pi-hole), schalte das aus."/>
+                                   Text="{l:T settings.dnsPihole}"/>
                         <TextBlock Text="{Binding Cockpit.DnsStatus}" Style="{StaticResource MutedText}" Margin="0,6,0,0" FontSize="12"/>
                     </StackPanel>
                     <ComboBox Grid.Column="2" Style="{StaticResource DarkCombo}" Width="190" VerticalAlignment="Center"
@@ -49,9 +50,9 @@
                     </Grid.ColumnDefinitions>
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE7E8;" FontSize="18" Margin="0,0,14,0" VerticalAlignment="Top" Foreground="{StaticResource AccentHover}"/>
                     <StackPanel Grid.Column="1" Margin="0,0,16,0">
-                        <TextBlock Text="Mit Windows starten" Style="{StaticResource H2}"/>
+                        <TextBlock Text="{l:T settings.autostart}" Style="{StaticResource H2}"/>
                         <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="12.5"
-                                   Text="Startet Ratio VPN beim Anmelden minimiert im Infobereich (über die Aufgabenplanung, daher ohne UAC-Abfrage). Nach einem Update zeigt der Autostart automatisch auf die neue Version."/>
+                                   Text="{l:T settings.autostartText}"/>
                     </StackPanel>
                     <CheckBox Grid.Column="2" Style="{StaticResource Switch}" IsChecked="{Binding Autostart}" VerticalAlignment="Center"/>
                 </Grid>
@@ -65,9 +66,9 @@
                     </Grid.ColumnDefinitions>
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE737;" FontSize="18" Margin="0,0,14,0" VerticalAlignment="Top" Foreground="{StaticResource AccentHover}"/>
                     <StackPanel Grid.Column="1" Margin="0,0,16,0">
-                        <TextBlock Text="Beim Schließen im Infobereich weiterlaufen" Style="{StaticResource H2}"/>
+                        <TextBlock Text="{l:T settings.tray}" Style="{StaticResource H2}"/>
                         <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="12.5"
-                                   Text="Das X schließt nur das Fenster. Beenden über Rechtsklick auf das Symbol neben der Uhr."/>
+                                   Text="{l:T settings.trayText}"/>
                     </StackPanel>
                     <CheckBox Grid.Column="2" Style="{StaticResource Switch}" IsChecked="{Binding MinimizeToTray}" VerticalAlignment="Center"/>
                 </Grid>
@@ -81,9 +82,9 @@
                     </Grid.ColumnDefinitions>
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE7E7;" FontSize="18" Margin="0,0,14,0" VerticalAlignment="Top" Foreground="{StaticResource AccentHover}"/>
                     <StackPanel Grid.Column="1" Margin="0,0,16,0">
-                        <TextBlock Text="Hinweise bei wichtigen Ereignissen" Style="{StaticResource H2}"/>
+                        <TextBlock Text="{l:T settings.notify}" Style="{StaticResource H2}"/>
                         <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="12.5"
-                                   Text="Zeigt eine Meldung neben der Uhr, wenn die Automatik wechselt, blockiert, einen Kick erkennt oder das Internet weg ist – nur solange das Fenster geschlossen ist."/>
+                                   Text="{l:T settings.notifyText}"/>
                     </StackPanel>
                     <CheckBox Grid.Column="2" Style="{StaticResource Switch}" IsChecked="{Binding NotifyImportant}" VerticalAlignment="Center"/>
                 </Grid>
@@ -97,9 +98,9 @@
                     </Grid.ColumnDefinitions>
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE921;" FontSize="18" Margin="0,0,14,0" VerticalAlignment="Top" Foreground="{StaticResource AccentHover}"/>
                     <StackPanel Grid.Column="1" Margin="0,0,16,0">
-                        <TextBlock Text="Minimiert starten" Style="{StaticResource H2}"/>
+                        <TextBlock Text="{l:T settings.startMin}" Style="{StaticResource H2}"/>
                         <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="12.5"
-                                   Text="Ratio VPN startet direkt im Infobereich, ohne Fenster."/>
+                                   Text="{l:T settings.startMinText}"/>
                     </StackPanel>
                     <CheckBox Grid.Column="2" Style="{StaticResource Switch}" IsChecked="{Binding StartMinimized}" VerticalAlignment="Center"/>
                 </Grid>
@@ -108,38 +109,139 @@
                 <StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE946;" FontSize="16" Margin="0,0,10,0" Foreground="{StaticResource AccentHover}"/>
-                        <TextBlock Text="Gut zu wissen" Style="{StaticResource H2}"/>
+                        <TextBlock Text="{l:T settings.goodToKnow}" Style="{StaticResource H2}"/>
                     </StackPanel>
                     <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" LineHeight="20" FontSize="12.5">
-                        <Run Text="• DNS-Anfragen laufen in Windows über einen Systemdienst und damit nicht durch den Tunnel. Im Browser „Sicheres DNS“ (DNS über HTTPS) einschalten, dann gehen auch die Namensauflösungen durch das VPN."/>
+                        <Run Text="{l:T settings.gtkDns}"/>
                         <LineBreak/>
-                        <Run Text="• IPv6 wird für zugewiesene Programme blockiert, damit sie über IPv4 durch den Tunnel gehen und deine echte Adresse nicht durchsickert."/>
+                        <Run Text="{l:T settings.gtkIpv6}"/>
                         <LineBreak/>
-                        <Run Text="• Ziele im Heimnetz (Router, Drucker, NAS) erreichen zugewiesene Programme weiterhin direkt."/>
+                        <Run Text="{l:T settings.gtkLan}"/>
                         <LineBreak/>
-                        <Run Text="• Ohne Regeln leitet Ratio VPN gar nichts um – dann läuft der PC mit voller Geschwindigkeit."/>
+                        <Run Text="{l:T settings.gtkNoRules}"/>
                         <LineBreak/>
-                        <Run Text="• Die WireGuard-Schlüssel werden mit deinem Windows-Konto verschlüsselt gespeichert (%APPDATA%\RatioVPN)."/>
+                        <Run Text="{l:T settings.gtkKeys}"/>
                     </TextBlock>
                 </StackPanel>
+            </Border>
+            <!-- Updates -->
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE895;" FontSize="18" Margin="0,0,14,0" VerticalAlignment="Top" Foreground="{StaticResource AccentHover}"/>
+                        <StackPanel Grid.Column="1" Margin="0,0,16,0">
+                            <TextBlock Text="{l:T settings.updates}" Style="{StaticResource H2}"/>
+                            <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="12.5"
+                                       Text="{l:T settings.updatesText}"/>
+                        </StackPanel>
+                        <CheckBox Grid.Column="2" Style="{StaticResource Switch}" IsChecked="{Binding CheckUpdates}" VerticalAlignment="Center"/>
+                    </Grid>
+                    <Grid Margin="32,12,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{l:T settings.beta}" Style="{StaticResource MutedText}" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                        <CheckBox Grid.Column="1" Style="{StaticResource Switch}" IsChecked="{Binding BetaUpdates}" VerticalAlignment="Center"/>
+                    </Grid>
+                    <TextBlock Text="{Binding UpdateStatusText}" TextWrapping="Wrap" FontSize="13" Margin="32,14,0,0"/>
+                    <TextBlock Text="{Binding UpdateNotes}" Style="{StaticResource MutedText}" TextWrapping="Wrap" FontSize="12.5" Margin="32,4,0,0"
+                               Visibility="{Binding UpdateNotes, Converter={StaticResource EmptyToCollapsed}}"/>
+                    <StackPanel Orientation="Horizontal" Margin="32,12,0,0">
+                        <Button Style="{StaticResource PrimaryButton}" Command="{Binding InstallUpdateCommand}" Padding="12,6" Margin="0,0,8,0"
+                                Visibility="{Binding UpdateInstallable, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{l:T settings.updateInstall}" Foreground="White"/>
+                        </Button>
+                        <Button Style="{StaticResource BaseButton}" Command="{Binding OpenUpdatePageCommand}" Padding="12,6" Margin="0,0,8,0"
+                                Visibility="{Binding UpdateManual, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{l:T settings.updateOpenPage}"/>
+                        </Button>
+                        <Button Style="{StaticResource BaseButton}" Command="{Binding CheckUpdateCommand}" Padding="12,6">
+                            <TextBlock Text="{l:T settings.updateCheckNow}"/>
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            <!-- Sprache -->
+            <Border Style="{StaticResource Card}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE774;" FontSize="18" Margin="0,0,14,0" VerticalAlignment="Top" Foreground="{StaticResource AccentHover}"/>
+                    <StackPanel Grid.Column="1" Margin="0,0,16,0">
+                        <TextBlock Text="{l:T settings.language}" Style="{StaticResource H2}"/>
+                        <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="12.5"
+                                   Text="{l:T settings.languageText}"/>
+                    </StackPanel>
+                    <ComboBox Grid.Column="2" Style="{StaticResource DarkCombo}" MinWidth="170" VerticalAlignment="Center"
+                              ItemsSource="{Binding LanguageOptions}"
+                              DisplayMemberPath="Name" SelectedValuePath="Id"
+                              SelectedValue="{Binding LanguageSetting, Mode=TwoWay}"/>
+                </Grid>
             </Border>
             <StackPanel Orientation="Horizontal" Margin="2,4,0,0">
                 <Button Style="{StaticResource BaseButton}" Command="{Binding OpenLogCommand}" Padding="12,6">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE9F9;" FontSize="12" Foreground="{StaticResource Text}" Margin="0,0,8,0"/>
-                        <TextBlock Text="Protokoll öffnen"/>
+                        <TextBlock Text="{l:T settings.openLog}"/>
                     </StackPanel>
                 </Button>
                 <Button Style="{StaticResource BaseButton}" Command="{Binding OpenDataFolderCommand}" Padding="12,6" Margin="8,0,0,0">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE838;" FontSize="12" Foreground="{StaticResource Text}" Margin="0,0,8,0"/>
-                        <TextBlock Text="Datenordner öffnen"/>
+                        <TextBlock Text="{l:T settings.openData}"/>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource BaseButton}" Command="{Binding ExportDiagnosticsCommand}" Padding="12,6" Margin="8,0,0,0"
+                        ToolTip="{l:T settings.diagnosticsTip}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE9D9;" FontSize="12" Foreground="{StaticResource Text}" Margin="0,0,8,0"/>
+                        <TextBlock Text="{l:T settings.diagnostics}"/>
                     </StackPanel>
                 </Button>
             </StackPanel>
-            <TextBlock Style="{StaticResource MutedText}" Margin="4,12,0,0" TextWrapping="Wrap">
-                <Run Text="{Binding VersionText, Mode=OneWay}"/><Run Text=" · WireGuard® ist eine eingetragene Marke von Jason A. Donenfeld · Paketumleitung: WinDivert (LGPL)"/>
-            </TextBlock>
+            <!-- Über -->
+            <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE946;" FontSize="16" Margin="0,0,10,0" Foreground="{StaticResource AccentHover}"/>
+                        <TextBlock Text="{l:T about.title}" Style="{StaticResource H2}"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding VersionText, Mode=OneWay}" FontSize="13.5" FontWeight="SemiBold"/>
+                    <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" LineHeight="20" FontSize="12.5" Margin="0,4,0,0">
+                        <Run Text="{l:T about.free}"/>
+                        <LineBreak/>
+                        <Run Text="{l:T about.license}"/>
+                        <LineBreak/>
+                        <Run Text="{l:T about.windivert}"/>
+                        <LineBreak/>
+                        <Run Text="{l:T about.trademark}"/>
+                    </TextBlock>
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <Button Style="{StaticResource BaseButton}" Command="{Binding OpenLicensesCommand}" Padding="12,6">
+                            <TextBlock Text="{l:T about.showLicenses}"/>
+                        </Button>
+                        <Button Style="{StaticResource BaseButton}" Command="{Binding OpenProjectCommand}" Padding="12,6" Margin="8,0,0,0">
+                            <TextBlock Text="{l:T about.project}"/>
+                        </Button>
+                        <Button Style="{StaticResource BaseButton}" Command="{Binding SupportCommand}" Padding="12,6" Margin="8,0,0,0"
+                                Visibility="{Binding SupportVisible, Converter={StaticResource BoolToVis}}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xEB51;" FontSize="12" Foreground="{StaticResource Text}" Margin="0,0,8,0"/>
+                                <TextBlock Text="{l:T about.support}"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

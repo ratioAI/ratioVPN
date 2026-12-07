@@ -5,3 +5,7 @@ publish-2.0/
 .vs/
 *.user
 *.conf
+update-signing-key.private.txt
+dist/
+publish-3.0/
+vorschau/

@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using RatioVPN.Core.L10n;
 
 namespace RatioVPN.App.Pages;
 
@@ -11,8 +12,8 @@ public partial class ProgramsPage : UserControl
     {
         var dlg = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "Programm auswählen",
-            Filter = "Programme (*.exe)|*.exe",
+            Title = L.T("programs.pickTitle"),
+            Filter = L.T("programs.pickFilter") + " (*.exe)|*.exe",
         };
         if (dlg.ShowDialog(Window.GetWindow(this)) == true) PageHelpers.Vm(this)?.AddProgramManually(dlg.FileName);
     }

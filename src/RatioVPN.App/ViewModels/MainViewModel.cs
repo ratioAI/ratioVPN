@@ -14,6 +14,7 @@ using System.Windows.Threading;
 using RatioVPN.Core;
 using RatioVPN.Core.Countries;
 using RatioVPN.Core.WireGuard;
+using RatioVPN.Core.L10n;
 
 namespace RatioVPN.App;
 
@@ -29,12 +30,13 @@ public sealed record ShellOptions(
     bool QueryAutostart = true,
     bool EnableIpChecks = true,
     RatioVPN.Core.Stats.StatsStore? Stats = null,
-    RatioVPN.Core.Dns.IDnsSystem? DnsSystem = null)
+    RatioVPN.Core.Dns.IDnsSystem? DnsSystem = null,
+    RatioVPN.Core.Update.UpdateService? Updates = null)
 {
     public static ShellOptions Default => new(SystemScanner.Take);
 }
 
-public sealed class MainViewModel : ObservableObject
+public sealed partial class MainViewModel : ObservableObject
 {
     private readonly ShellOptions _options;
 
@@ -123,7 +125,10 @@ public sealed class MainViewModel : ObservableObject
         set { Controller.Settings.StartMinimized = value; Controller.SaveSettings(); Raise(); }
     }
 
-    public string VersionText => $"Ratio VPN {typeof(MainViewModel).Assembly.GetName().Version?.ToString(3)}";
+    public string VersionText => $"Ratio VPN {AppVersion}";
+    /// <summary>Freiwillige Unterstützung: nur dieser eine Knopf unter Einstellungen → Über.</summary>
+    public bool SupportVisible => ProjectLinks.SupportConfigured;
+    public ICommand SupportCommand { get; } = new RelayCommand(_ => OpenUrl(ProjectLinks.SupportUrl));
     public ICommand OpenLogCommand { get; } = new RelayCommand(_ => OpenPath(App.LogPath));
     public ICommand OpenDataFolderCommand { get; } = new RelayCommand(_ => OpenPath(Path.GetDirectoryName(App.LogPath)!));
 
@@ -161,7 +166,7 @@ public sealed class MainViewModel : ObservableObject
     public ICommand CheckAllIpsCommand { get; }
     private bool _checkingAll;
     public bool CheckingAll { get => _checkingAll; private set { if (Set(ref _checkingAll, value)) Raise(nameof(CheckAllText)); } }
-    public string CheckAllText => CheckingAll ? "Prüfe alle …" : "Alle IPs prüfen";
+    public string CheckAllText => CheckingAll ? L.T("tunnels.checkingAll") : L.T("tunnels.checkAll");
 
     private async Task CheckAllIps()
     {
@@ -209,7 +214,7 @@ public sealed class MainViewModel : ObservableObject
             var url = (value ?? "").Trim();
             Controller.Settings.AutoPilot.DiscordWebhookUrl = url;
             Controller.SaveSettings();
-            DiscordStatus = url.Length == 0 || DiscordNotifier.IsValidUrl(url) ? "" : "Das sieht nicht wie eine Discord-Webhook-URL aus.";
+            DiscordStatus = url.Length == 0 || DiscordNotifier.IsValidUrl(url) ? "" : L.T("auto.webhookInvalid");
             Raise();
         }
     }
@@ -219,9 +224,9 @@ public sealed class MainViewModel : ObservableObject
 
     private async Task TestDiscord()
     {
-        DiscordStatus = "Sende …";
-        DiscordStatus = await _discord.SendNowAsync($"✅ Test von Ratio VPN ({Environment.MachineName}) – Benachrichtigungen funktionieren.")
-                        ?? "Testnachricht gesendet – schau in Discord nach.";
+        DiscordStatus = L.T("auto.webhookSending");
+        DiscordStatus = await _discord.SendNowAsync("✅ " + L.T("auto.webhookTestMessage", Environment.MachineName))
+                        ?? L.T("auto.webhookSent");
     }
 
     /// <summary>Ein Durchlauf: aufräumen, scannen, Automatik, Programmliste.</summary>
@@ -253,7 +258,7 @@ public sealed class MainViewModel : ObservableObject
             History.Insert(0, $"{e.Time:dd.MM. HH:mm:ss}   {e.Message}");
             Cockpit.AddEvent(e);
             _options.Stats?.Add(new RatioVPN.Core.Stats.StatEvent(e.Time, e.Kind, e.TunnelName, null, e.Message));
-            if (e.Important && NotifyImportant) NotifyRequested?.Invoke("Ratio VPN – Automatik", e.Message);
+            if (e.Important && NotifyImportant) NotifyRequested?.Invoke(L.T("notify.autoTitle"), e.Message);
             while (History.Count > 40) History.RemoveAt(History.Count - 1);
             Raise(nameof(HasHistory));
         }));
@@ -274,7 +279,7 @@ public sealed class MainViewModel : ObservableObject
         {
             if (_autostart == value) return;
             if (AutostartTask.Set(value)) { _autostart = value; }
-            else MessageBox.Show("Autostart konnte nicht geändert werden.", "Ratio VPN", MessageBoxButton.OK, MessageBoxImage.Warning);
+            else MessageBox.Show(L.T("settings.autostartFailed"), "Ratio VPN", MessageBoxButton.OK, MessageBoxImage.Warning);
             Raise();
         }
     }
@@ -324,6 +329,7 @@ public sealed class MainViewModel : ObservableObject
         _scanTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(2) };
         _scanTimer.Tick += (_, _) => RunAutoPilot();
         _scanTimer.Start();
+        InitShell();
     }
 
     // ---------------- Verbindungen ----------------
@@ -343,7 +349,7 @@ public sealed class MainViewModel : ObservableObject
         SuppressAssign = true;
         try
         {
-            var wanted = new List<(string? Id, string Name)> { ("", "Ohne VPN (direkt)") };
+            var wanted = new List<(string? Id, string Name)> { ("", L.T("option.direct")) };
             wanted.AddRange(CountryOptionList());
             wanted.AddRange(Controller.Tunnels.Select(t => ((string?)t.Id, t.Name)));
 
@@ -357,9 +363,9 @@ public sealed class MainViewModel : ObservableObject
             }
             var wantedW = new List<(string? Id, string Name)>
             {
-                (WindowItem.Inherit, "Wie das Programm"),
-                ("", "Ohne VPN (direkt)"),
-                (RatioVPN.Core.Routing.RoutingEngine.BlockRule, "Blockiert (kein Internet)"),
+                (WindowItem.Inherit, L.T("option.inherit")),
+                ("", L.T("option.direct")),
+                (RatioVPN.Core.Routing.RoutingEngine.BlockRule, L.T("option.blocked")),
             };
             wantedW.AddRange(Controller.Tunnels.Select(t => ((string?)t.Id, t.Name)));
             for (int i = WindowOptions.Count - 1; i >= 0; i--)
@@ -388,7 +394,7 @@ public sealed class MainViewModel : ObservableObject
         {
             try
             {
-                if (new FileInfo(path).Length > 64 * 1024) throw new FormatException("Datei ist zu groß für eine WireGuard-Konfiguration.");
+                if (new FileInfo(path).Length > 64 * 1024) throw new FormatException(L.T("tunnels.fileTooBig"));
                 Controller.ImportConfig(Path.GetFileName(path), File.ReadAllText(path));
                 ok++;
             }
@@ -399,14 +405,14 @@ public sealed class MainViewModel : ObservableObject
         }
         RebuildTunnels();
         if (errors.Count > 0)
-            MessageBox.Show((ok > 0 ? $"{ok} Verbindung(en) importiert.\n\n" : "") + "Nicht importiert:\n" + string.Join("\n", errors),
+            MessageBox.Show((ok > 0 ? L.T("tunnels.imported", ok) + "\n\n" : "") + L.T("tunnels.notImported") + "\n" + string.Join("\n", errors),
                 "Ratio VPN", MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
     private void RemoveTunnel(TunnelItem? t)
     {
         if (t == null) return;
-        var r = MessageBox.Show($"Verbindung „{t.Name}“ entfernen?\nZugewiesene Programme gehen danach wieder direkt ins Internet.",
+        var r = MessageBox.Show(L.T("tunnels.removeConfirm", t.Name),
             "Ratio VPN", MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (r != MessageBoxResult.Yes) return;
         Controller.RemoveTunnel(t.Id);
@@ -449,18 +455,18 @@ public sealed class MainViewModel : ObservableObject
 
     public (Brush, string) StatusFor(string? tunnelId)
     {
-        if (tunnelId == null) return (Palette.Gray, "Direkt");
-        if (tunnelId == RatioVPN.Core.Routing.RoutingEngine.BlockRule) return (Palette.Red, "Blockiert – wartet");
+        if (tunnelId == null) return (Palette.Gray, L.T("status.direct"));
+        if (tunnelId == RatioVPN.Core.Routing.RoutingEngine.BlockRule) return (Palette.Red, L.T("status.blockedWaiting"));
         var t = Controller.GetTunnel(tunnelId);
-        if (t == null) return (Palette.Gray, "Direkt");
+        if (t == null) return (Palette.Gray, L.T("status.direct"));
         if (!Controller.IsEnabled(tunnelId))
-            return (Palette.Red, Controller.KillSwitch ? "Blockiert" : "Direkt (getrennt)");
+            return (Palette.Red, Controller.KillSwitch ? L.T("status.blocked") : L.T("status.directOff"));
         return t.State switch
         {
-            TunnelState.Connected => (Palette.Green, "Geschützt"),
-            TunnelState.Connecting => (Palette.Amber, "Verbinde…"),
-            TunnelState.Error => (Palette.Red, "Fehler"),
-            _ => (Palette.Amber, "Startet…"),
+            TunnelState.Connected => (Palette.Green, L.T("status.protected")),
+            TunnelState.Connecting => (Palette.Amber, L.T("status.connecting")),
+            TunnelState.Error => (Palette.Red, L.T("status.error")),
+            _ => (Palette.Amber, L.T("status.starting")),
         };
     }
 
@@ -508,8 +514,9 @@ public sealed class MainViewModel : ObservableObject
             .Select(kv =>
             {
                 int ready = kv.Value.Count(t => book.IsUsable(t.Id, kv.Key) && AutoPilot.IsReady(t.Id));
-                var count = kv.Value.Count == 0 ? "kein Server" : ready == 1 ? "1 bereit" : $"{ready} bereit";
-                return ((string?)(CountryPrefix + kv.Key), $"{CountryNames.Label(kv.Key)} · {count}");
+                return ((string?)(CountryPrefix + kv.Key), kv.Value.Count == 0
+                    ? L.T("country.optionNone", CountryNames.Label(kv.Key))
+                    : L.T("country.optionReady", CountryNames.Label(kv.Key), ready));
             })
             .ToList();
     }
@@ -529,7 +536,7 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>Auswahl „Land“ einer Verbindung: automatisch oder ein bestimmtes Land.</summary>
     public IReadOnlyList<TunnelOption> CountryChoices { get; } =
-        new[] { new TunnelOption("", "Automatisch erkennen") }
+        new[] { new TunnelOption("", L.T("country.detectAuto")) }
             .Concat(CountryNames.All.Select(c => new TunnelOption(c, CountryNames.Label(c)))).ToList();
 
     /// <summary>Auswahl „Namensauflösung (DNS) durch das VPN“: Automatisch, Aus oder ein bestimmter Tunnel.</summary>
@@ -548,7 +555,7 @@ public sealed class MainViewModel : ObservableObject
 
     private void RefreshDnsChoices()
     {
-        var wanted = new List<(string Id, string Name)> { ("auto", "Automatisch"), ("off", "Aus") };
+        var wanted = new List<(string Id, string Name)> { ("auto", L.T("dns.modeAuto")), ("off", L.T("dns.modeOff")) };
         wanted.AddRange(Controller.Tunnels.Select(t => (t.Id, t.Name)));
         if (DnsChoices.Select(o => (o.Id, o.Name)).SequenceEqual(wanted.Select(w => ((string?)w.Id, w.Name)))) return;
         DnsChoices.Clear();
@@ -558,7 +565,7 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>Auswahl „Land“ einer Automatik-Regel.</summary>
     public IReadOnlyList<TunnelOption> RuleCountryChoices { get; } =
-        new[] { new TunnelOption("", "Alle Länder") }
+        new[] { new TunnelOption("", L.T("country.all")) }
             .Concat(CountryNames.All.Select(c => new TunnelOption(c, CountryNames.Label(c)))).ToList();
 
     public void AddProgramManually(string exePath)
@@ -579,7 +586,7 @@ public sealed class MainViewModel : ObservableObject
 
         // Pro Programm (exe) ein Eintrag; Fenstertitel des ersten Fensters anzeigen
         var byExe = windows.GroupBy(w => w.ExePath, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.Count() > 1 ? $"{g.First().Title}  (+{g.Count() - 1} Fenster)" : g.First().Title, StringComparer.OrdinalIgnoreCase);
+            .ToDictionary(g => g.Key, g => g.Count() > 1 ? L.T("programs.moreWindows", g.First().Title, g.Count() - 1) : g.First().Title, StringComparer.OrdinalIgnoreCase);
 
         var ruled = Controller.Settings.Rules.ToDictionary(r => r.ExePath, r => r, StringComparer.OrdinalIgnoreCase);
         var wantedPaths = new HashSet<string>(byExe.Keys, StringComparer.OrdinalIgnoreCase);
@@ -682,8 +689,8 @@ public sealed class MainViewModel : ObservableObject
         int connected = Tunnels.Count(t => t.Enabled && t.Tunnel.State == TunnelState.Connected);
         int assigned = Controller.Settings.Rules.Count;
         Summary = Tunnels.Count == 0
-            ? "Noch keine Verbindung – importiere eine WireGuard-Datei"
-            : $"{connected} von {Tunnels.Count} Verbindungen aktiv · {assigned} Programm(e) über VPN";
+            ? L.T("shell.noTunnels")
+            : L.T("shell.summary", connected, Tunnels.Count, assigned);
         UpdateShellStatus(connected);
         Cockpit.Refresh(_lastSnapshot);
 
@@ -713,26 +720,26 @@ public sealed class MainViewModel : ObservableObject
     public int ProtectedCount { get => _protectedCount; private set => Set(ref _protectedCount, value); }
     public int ConnectedCount { get => _connectedCount; private set => Set(ref _connectedCount, value); }
 
-    public string PageTitle => CurrentPage switch
+    public string PageTitle => ShowWelcome ? L.T("welcome.title") : CurrentPage switch
     {
-        Page.Cockpit => "Cockpit",
-        Page.Programs => "Programme",
-        Page.Automatik => "Automatik",
-        Page.Tunnels => "Verbindungen",
-        Page.Stats => "Statistik",
-        Page.Tips => "Länder-Tipps",
-        _ => "Einstellungen",
+        Page.Cockpit => L.T("nav.cockpit"),
+        Page.Programs => L.T("nav.programs"),
+        Page.Automatik => L.T("nav.auto"),
+        Page.Tunnels => L.T("nav.tunnels"),
+        Page.Stats => L.T("nav.stats"),
+        Page.Tips => L.T("nav.tips"),
+        _ => L.T("nav.settings"),
     };
 
-    public string PageSubtitle => CurrentPage switch
+    public string PageSubtitle => ShowWelcome ? L.T("welcome.intro") : CurrentPage switch
     {
-        Page.Cockpit => "Alles auf einen Blick",
-        Page.Programs => "Wähle pro Programm, über welche Verbindung es ins Internet geht",
-        Page.Automatik => "Programme bekommen automatisch eine eigene Verbindung",
-        Page.Tunnels => $"{Tunnels.Count} WireGuard-Verbindungen · {ConnectedCount} verbunden",
-        Page.Stats => "Ausfälle, Wechsel und Datenmenge",
-        Page.Tips => "Welches Land wofür nützlich ist",
-        _ => "Verhalten von Ratio VPN",
+        Page.Cockpit => L.T("page.cockpit"),
+        Page.Programs => L.T("page.programs"),
+        Page.Automatik => L.T("page.auto"),
+        Page.Tunnels => L.T("page.tunnels", Tunnels.Count, ConnectedCount),
+        Page.Stats => L.T("page.stats"),
+        Page.Tips => L.T("page.tips"),
+        _ => L.T("page.settings"),
     };
 
     private void UpdateShellStatus(int connected)
@@ -753,34 +760,28 @@ public sealed class MainViewModel : ObservableObject
             _reportedCaptureError = captureError;
             App.Log(captureError);
             _discord.Post("⚠️ " + captureError);
-            NotifyRequested?.Invoke("Ratio VPN – nicht geschützt", captureError);
+            NotifyRequested?.Invoke(L.T("notify.unprotectedTitle"), captureError);
         }
         else if (captureError == null) _reportedCaptureError = null;
 
-        (StatusTitle, StatusBrush, StatusSoftBrush) =
-            Tunnels.Count == 0 ? ("Einrichten", Palette.Gray, Palette.GraySoft)
-            : captureError != null && (ProtectedCount > 0 || instances.Count > 0) ? ("Nicht geschützt", Palette.Red, Palette.RedSoft)
-            : AutoPilot.InternetDown ? ("Internet weg", Palette.Red, Palette.RedSoft)
-            : blocked + failing > 0 ? ("Achtung", Palette.Amber, Palette.AmberSoft)
-            : ProtectedCount > 0 ? ("Geschützt", Palette.Green, Palette.GreenSoft)
-            : ("Bereit", Palette.Accent, Palette.AccentSoft);
+        TrayStatus trayStatus;
+        (StatusTitle, StatusBrush, StatusSoftBrush, trayStatus) =
+            Tunnels.Count == 0 ? (L.T("status.setup"), Palette.Gray, Palette.GraySoft, TrayStatus.Idle)
+            : captureError != null && (ProtectedCount > 0 || instances.Count > 0) ? (L.T("status.unprotected"), Palette.Red, Palette.RedSoft, TrayStatus.Error)
+            : AutoPilot.InternetDown ? (L.T("status.internetDown"), Palette.Red, Palette.RedSoft, TrayStatus.Error)
+            : blocked + failing > 0 ? (L.T("status.attention"), Palette.Amber, Palette.AmberSoft, TrayStatus.Warning)
+            : ProtectedCount > 0 ? (L.T("status.protected"), Palette.Green, Palette.GreenSoft, TrayStatus.Ok)
+            : (L.T("status.ready"), Palette.Accent, Palette.AccentSoft, TrayStatus.Idle);
         StatusPulsing = connecting || blocked > 0;
-        var tray = (StatusTitle switch
-        {
-            "Geschützt" => TrayStatus.Ok,
-            "Achtung" => TrayStatus.Warning,
-            "Internet weg" => TrayStatus.Error,
-            "Nicht geschützt" => TrayStatus.Error,
-            _ => TrayStatus.Idle,
-        }, $"Ratio VPN – {StatusTitle}\n{ProtectedCount} geschützt · {connected}/{Tunnels.Count} Verbindungen");
+        var tray = (trayStatus, L.T("tray.tooltip", StatusTitle, ProtectedCount, connected, Tunnels.Count));
         if (_lastTray != tray)
         {
             _lastTray = tray;
             TrayStatusChanged?.Invoke(tray.Item1, tray.Item2);
         }
         StatusSubtitle = Tunnels.Count == 0
-            ? "Importiere eine WireGuard-Datei"
-            : $"{ProtectedCount} geschützt · {reserves} {(reserves == 1 ? "Reserve" : "Reserven")} bereit";
+            ? L.T("shell.importHint")
+            : reserves == 1 ? L.T("shell.protectedSpare", ProtectedCount) : L.T("shell.protectedSpares", ProtectedCount, reserves);
         Raise(nameof(PageSubtitle));
     }
 
@@ -789,6 +790,7 @@ public sealed class MainViewModel : ObservableObject
         _fastTimer.Stop();
         _scanTimer.Stop();
         _trafficTimer.Stop();
+        StopShell();
         SampleTraffic();
         _discord.Dispose();
     }

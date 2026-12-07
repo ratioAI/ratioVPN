@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 using RatioVPN.Core.Crypto;
 using RatioVPN.Core.Net;
+using RatioVPN.Core.L10n;
 
 namespace RatioVPN.Core.WireGuard;
 
@@ -49,13 +50,13 @@ public sealed class WgConfig
                 if (section == "peer")
                 {
                     peerCount++;
-                    if (peerCount > 1) throw new FormatException("Die Datei enthält mehrere [Peer]-Abschnitte. Bitte pro Verbindung eine Datei mit genau einem Peer verwenden.");
+                    if (peerCount > 1) throw new FormatException(L.T("wg.multiPeer"));
                 }
                 continue;
             }
 
             int eq = line.IndexOf('=');
-            if (eq < 0) throw new FormatException($"Zeile {lineNo}: '=' fehlt.");
+            if (eq < 0) throw new FormatException(L.T("wg.noEquals", lineNo));
             var key = line[..eq].Trim().ToLowerInvariant();
             var value = line[(eq + 1)..].Trim();
 
@@ -109,14 +110,14 @@ public sealed class WgConfig
             }
             catch (FormatException ex) when (!ex.Message.StartsWith("Zeile"))
             {
-                throw new FormatException($"Zeile {lineNo} ({key}): {ex.Message}");
+                throw new FormatException(L.T("wg.line", lineNo, key, ex.Message));
             }
         }
 
-        if (cfg.PrivateKey.Length != 32) throw new FormatException("PrivateKey fehlt im [Interface]-Abschnitt.");
-        if (cfg.PeerPublicKey.Length != 32) throw new FormatException("PublicKey fehlt im [Peer]-Abschnitt.");
-        if (cfg.EndpointPort == 0) throw new FormatException("Endpoint fehlt im [Peer]-Abschnitt.");
-        if (cfg.AddressV4 == null) throw new FormatException("Die Verbindung braucht eine IPv4-Adresse (Address = …/32).");
+        if (cfg.PrivateKey.Length != 32) throw new FormatException(L.T("wg.noPrivateKey"));
+        if (cfg.PeerPublicKey.Length != 32) throw new FormatException(L.T("wg.noPublicKey"));
+        if (cfg.EndpointPort == 0) throw new FormatException(L.T("wg.noEndpoint"));
+        if (cfg.AddressV4 == null) throw new FormatException(L.T("wg.noAddress"));
         if (cfg.AllowedIps.IsEmpty) cfg.AllowedIps.Add("0.0.0.0/0");
 
         var priv = (byte[])cfg.PrivateKey.Clone();
@@ -133,8 +134,8 @@ public sealed class WgConfig
     {
         byte[] k;
         try { k = Convert.FromBase64String(b64); }
-        catch (FormatException) { throw new FormatException("Schlüssel ist kein gültiges Base64."); }
-        if (k.Length != 32) throw new FormatException("Schlüssel muss 32 Byte lang sein.");
+        catch (FormatException) { throw new FormatException(L.T("wg.keyBase64")); }
+        if (k.Length != 32) throw new FormatException(L.T("wg.keyLength"));
         return k;
     }
 
@@ -145,14 +146,14 @@ public sealed class WgConfig
         if (value.StartsWith('['))
         {
             int close = value.IndexOf(']');
-            if (close < 0 || close + 2 > value.Length || value[close + 1] != ':') throw new FormatException("Endpoint ungültig.");
+            if (close < 0 || close + 2 > value.Length || value[close + 1] != ':') throw new FormatException(L.T("wg.endpointInvalid"));
             host = value[1..close];
             port = value[(close + 2)..];
         }
         else
         {
             int colon = value.LastIndexOf(':');
-            if (colon < 0) throw new FormatException("Endpoint braucht einen Port (host:port).");
+            if (colon < 0) throw new FormatException(L.T("wg.endpointPort"));
             host = value[..colon];
             port = value[(colon + 1)..];
         }
