@@ -129,6 +129,69 @@ public static class IpPacket
         BinaryPrimitives.WriteUInt16BigEndian(l4[csOff..], cs);
     }
 
+    /// <summary>Neues IPv4-UDP-Paket (TTL 64) mit gültigen Prüfsummen.</summary>
+    public static byte[] BuildUdpV4(uint src, uint dst, ushort srcPort, ushort dstPort, ReadOnlySpan<byte> payload)
+    {
+        var p = new byte[28 + payload.Length];
+        p[0] = 0x45;
+        BinaryPrimitives.WriteUInt16BigEndian(p.AsSpan(2), (ushort)p.Length);
+        p[8] = 64;
+        p[9] = IpProto.Udp;
+        BinaryPrimitives.WriteUInt32BigEndian(p.AsSpan(12), src);
+        BinaryPrimitives.WriteUInt32BigEndian(p.AsSpan(16), dst);
+        BinaryPrimitives.WriteUInt16BigEndian(p.AsSpan(20), srcPort);
+        BinaryPrimitives.WriteUInt16BigEndian(p.AsSpan(22), dstPort);
+        BinaryPrimitives.WriteUInt16BigEndian(p.AsSpan(24), (ushort)(8 + payload.Length));
+        payload.CopyTo(p.AsSpan(28));
+        FixChecksumsV4(p);
+        return p;
+    }
+
+    /// <summary>
+    /// Antwort auf eine UDP-Anfrage (IPv4 oder IPv6) in derselben Adressfamilie: Absender = Ziel der Anfrage,
+    /// Empfänger = Absender der Anfrage, mit gültigen Prüfsummen.
+    /// </summary>
+    public static byte[] BuildUdpReply(ReadOnlySpan<byte> request, ReadOnlySpan<byte> payload)
+    {
+        if (!TryParse(request, out var info) || info.Protocol != IpProto.Udp || !info.HasPorts)
+            throw new ArgumentException("Keine UDP-Anfrage", nameof(request));
+        if (info.Version == 4) return BuildUdpV4(info.DstV4, info.SrcV4, info.DstPort, info.SrcPort, payload);
+
+        var p = new byte[48 + payload.Length];
+        p[0] = 0x60;
+        BinaryPrimitives.WriteUInt16BigEndian(p.AsSpan(4), (ushort)(8 + payload.Length));
+        p[6] = IpProto.Udp;
+        p[7] = 64;
+        request.Slice(24, 16).CopyTo(p.AsSpan(8));   // Absender = Ziel der Anfrage
+        request.Slice(8, 16).CopyTo(p.AsSpan(24));   // Empfänger = Absender der Anfrage
+        BinaryPrimitives.WriteUInt16BigEndian(p.AsSpan(40), info.DstPort);
+        BinaryPrimitives.WriteUInt16BigEndian(p.AsSpan(42), info.SrcPort);
+        BinaryPrimitives.WriteUInt16BigEndian(p.AsSpan(44), (ushort)(8 + payload.Length));
+        payload.CopyTo(p.AsSpan(48));
+        ushort cs = Fold(UdpV6Sum(p));
+        if (cs == 0) cs = 0xFFFF;
+        BinaryPrimitives.WriteUInt16BigEndian(p.AsSpan(46), cs);
+        return p;
+    }
+
+    /// <summary>Prüft die UDP-Prüfsumme eines IPv6-Pakets (Pseudoheader nach RFC 8200).</summary>
+    public static bool VerifyUdpChecksumV6(ReadOnlySpan<byte> p)
+    {
+        if (p.Length < 48 || p[0] >> 4 != 6 || p[6] != IpProto.Udp) return false;
+        if (40 + BinaryPrimitives.ReadUInt16BigEndian(p[4..]) > p.Length) return false;
+        return Fold(UdpV6Sum(p)) == 0;
+    }
+
+    /// <summary>Summe über v6-Pseudoheader und UDP-Teil (samt eingetragener Prüfsumme).</summary>
+    private static uint UdpV6Sum(ReadOnlySpan<byte> p)
+    {
+        int len = BinaryPrimitives.ReadUInt16BigEndian(p[4..]);
+        uint sum = Sum(p.Slice(8, 32), 0);
+        sum += (uint)len;
+        sum += IpProto.Udp;
+        return Sum(p.Slice(40, len), sum);
+    }
+
     /// <summary>Prüft (für Tests), ob alle Prüfsummen eines IPv4-Pakets stimmen.</summary>
     public static bool VerifyChecksumsV4(ReadOnlySpan<byte> p)
     {
