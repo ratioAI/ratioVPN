@@ -186,7 +186,16 @@ public sealed class VpnController : IDisposable
         foreach (var r in Settings.Rules.Where(r => r.TunnelId == id && r.Country.Length > 0)) r.TunnelId = RoutingEngine.BlockRule;
         Settings.Rules.RemoveAll(r => r.TunnelId == id);
         Settings.WindowRules.RemoveAll(r => r.TunnelId == id);
+        if (Settings.DnsMode == id) Settings.DnsMode = "auto";
         ApplyRules();
+        Save();
+        RaiseChanged();
+    }
+
+    /// <summary>Namensauflösung durch das VPN: "auto", "off" oder eine vorhandene Tunnel-ID (sonst "auto"). Wird gespeichert.</summary>
+    public void SetDnsMode(string mode)
+    {
+        Settings.DnsMode = mode == "off" || Settings.Tunnels.Any(t => t.Id == mode) ? mode : "auto";
         Save();
         RaiseChanged();
     }
