@@ -67,8 +67,19 @@ public sealed class AppSettings
     public bool KillSwitch { get; set; } = true;
     /// <summary>Namensauflösung durch das VPN: "auto", "off" oder eine Tunnel-ID.</summary>
     public string DnsMode { get; set; } = "auto";
+    /// <summary>Passende Länder-Tipps von selbst vorschlagen.</summary>
+    public SuggestionSettings Suggestions { get; set; } = new();
     public bool StartMinimized { get; set; }
     public bool MinimizeToTray { get; set; } = true;
+}
+
+/// <summary>Tipp-Vorschläge: Hauptschalter und dauerhaft weggeklickte Tipps (nur deren IDs, keine Seitennamen).</summary>
+public sealed class SuggestionSettings
+{
+    public bool Enabled { get; set; } = true;
+    public List<string> DismissedTips { get; set; } = new();
+
+    internal bool IsDefault => Enabled && DismissedTips.Count == 0;
 }
 
 /// <summary>Schützt die privaten Schlüssel auf der Platte (unter Windows per DPAPI).</summary>
@@ -119,6 +130,7 @@ public sealed class SettingsStore
         public Dictionary<string, TunnelCountry>? TunnelCountries { get; set; }
         /// <summary>Namensauflösung durch das VPN ("auto", "off" oder Tunnel-ID).</summary>
         public string? DnsMode { get; set; }
+        public SuggestionSettings? Suggestions { get; set; }
     }
 
     private sealed class TunnelCountry
@@ -158,6 +170,8 @@ public sealed class SettingsStore
             try { File.Copy(FilePath, FilePath + ".defekt", true); } catch { }
         }
         s ??= new AppSettings();
+        s.Suggestions ??= new SuggestionSettings();
+        s.Suggestions.DismissedTips ??= new List<string>();
         if (s.AutoRules == null) RestoreExtras(s); // zuletzt von 1.0 gespeichert (oder erster Start von 2.0)
         return s;
     }
@@ -191,6 +205,8 @@ public sealed class SettingsStore
                     if (t.CountryOverride.Length == 0) t.CountryOverride = tc.Override;
                 }
             if (!string.IsNullOrEmpty(x.DnsMode) && s.DnsMode == "auto") s.DnsMode = x.DnsMode;
+            if (x.Suggestions != null && s.Suggestions.IsDefault)
+                s.Suggestions = new SuggestionSettings { Enabled = x.Suggestions.Enabled, DismissedTips = x.Suggestions.DismissedTips ?? new() };
             if (x.AutoWindowRules != null)
                 foreach (var r in s.WindowRules)
                     if (x.AutoWindowRules.Any(m => m.Pid == r.Pid && m.StartTimeTicks == r.StartTimeTicks)) r.Auto = true;
@@ -220,6 +236,7 @@ public sealed class SettingsStore
             TunnelCountries = s.Tunnels.Where(t => t.DetectedCountry.Length > 0 || t.CountryOverride.Length > 0).GroupBy(t => t.Id)
                 .ToDictionary(g => g.Key, g => new TunnelCountry { Detected = g.First().DetectedCountry, At = g.First().DetectedCountryAt, Override = g.First().CountryOverride }),
             DnsMode = s.DnsMode,
+            Suggestions = s.Suggestions,
         };
         var xtmp = ExtrasPath + ".tmp";
         File.WriteAllText(xtmp, JsonSerializer.Serialize(extras, Options));

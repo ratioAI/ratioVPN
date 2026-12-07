@@ -1627,6 +1627,7 @@ DnsTests.Engine((n, ok, d) => Check(n, ok, d));
 DnsTests.Route((n, ok, d) => Check(n, ok, d));
 DnsTests.Settings((n, ok, d) => Check(n, ok, d));
 SuggestTests.Triggers((n, ok, d) => Check(n, ok, d));
+SuggestTests.Settings((n, ok, d) => Check(n, ok, d));
 
 static Process StartSleeper()
 {

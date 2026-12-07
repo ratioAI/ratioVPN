@@ -204,6 +204,30 @@ public sealed class VpnController : IDisposable
         RaiseChanged();
     }
 
+    /// <summary>Hauptschalter der Tipp-Vorschläge.</summary>
+    public void SetSuggestionsEnabled(bool enabled)
+    {
+        Settings.Suggestions.Enabled = enabled;
+        Save();
+        RaiseChanged();
+    }
+
+    /// <summary>Tipp dauerhaft nicht mehr vorschlagen.</summary>
+    public void DismissTip(string tipId)
+    {
+        if (!Settings.Suggestions.DismissedTips.Contains(tipId)) Settings.Suggestions.DismissedTips.Add(tipId);
+        Save();
+        RaiseChanged();
+    }
+
+    /// <summary>Alle weggeklickten Tipps wieder vorschlagen.</summary>
+    public void ResetDismissedTips()
+    {
+        Settings.Suggestions.DismissedTips.Clear();
+        Save();
+        RaiseChanged();
+    }
+
     /// <summary>Land einer Verbindung von Hand setzen ("" = automatisch erkennen). Ungültige Codes werden ignoriert.</summary>
     public void SetCountryOverride(string tunnelId, string country)
     {
