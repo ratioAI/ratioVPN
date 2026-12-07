@@ -2,6 +2,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:RatioVPN.App"
+             xmlns:l="clr-namespace:RatioVPN.App"
              ShutdownMode="OnExplicitShutdown">
     <Application.Resources>
 
@@ -496,6 +497,30 @@
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="Padding" Value="8,5"/>
         </Style>
+
+        <!-- ============================ Vorschlagskarte (Cockpit und Länder-Tipps) ============================ -->
+        <DataTemplate x:Key="SuggestionCard" DataType="{x:Type local:SuggestionItem}">
+            <Border Style="{StaticResource Card}" BorderBrush="{StaticResource AccentSoft}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xEA80;" FontSize="20" Margin="0,0,14,0" VerticalAlignment="Top"
+                               Foreground="{StaticResource AccentHover}"/>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="{Binding Title}" FontSize="14.5" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Visits}" Style="{StaticResource MutedText}" FontSize="12.5" Margin="0,2,0,0"/>
+                        <TextBlock Text="{Binding Why}" Style="{StaticResource MutedText}" FontSize="12.5" TextWrapping="Wrap" Margin="0,6,0,10"/>
+                        <WrapPanel>
+                            <Button Content="{Binding ApplyLabel}" Style="{StaticResource PrimaryButton}" Command="{Binding ApplyCommand}" Margin="0,0,8,0"/>
+                            <Button Content="{l:T suggest.later}" Style="{StaticResource GhostButton}" Command="{Binding LaterCommand}" Margin="0,0,8,0"/>
+                            <Button Content="{l:T suggest.never}" Style="{StaticResource GhostButton}" Command="{Binding NeverCommand}"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
 
     </Application.Resources>
 </Application>

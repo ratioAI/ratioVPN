@@ -75,6 +75,7 @@ internal static class Program
         var vm = new MainViewModel(demo.Controller, demo.Options);
         demo.ConfirmCountries(vm.AutoPilot);
         if (problems) vm.StartupBanner = "Verbindung „wg-DE-999“ konnte nicht geladen werden: Schlüssel gehört zu einem anderen Windows-Konto.";
+        demo.SendDemoQueries();
         vm.RunAutoPilot();
         vm.RefreshPrograms();
         vm.RefreshFast();
