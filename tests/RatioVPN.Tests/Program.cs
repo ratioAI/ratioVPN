@@ -1629,6 +1629,7 @@ DnsTests.Settings((n, ok, d) => Check(n, ok, d));
 SuggestTests.Triggers((n, ok, d) => Check(n, ok, d));
 SuggestTests.Settings((n, ok, d) => Check(n, ok, d));
 SuggestTests.Suggester((n, ok, d) => Check(n, ok, d));
+SuggestTests.Payload((n, ok, d) => Check(n, ok, d));
 
 static Process StartSleeper()
 {

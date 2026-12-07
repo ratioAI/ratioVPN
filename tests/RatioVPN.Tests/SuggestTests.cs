@@ -241,3 +241,21 @@ static partial class SuggestTests
         try { Directory.Delete(dir, true); } catch { }
     }
 }
+
+static partial class SuggestTests
+{
+    public static void Payload(CheckFn Check)
+    {
+        Console.WriteLine("Tipp-Vorschläge: DNS-Ereignis lesen:");
+        var block = System.Text.Encoding.Unicode.GetBytes("lufthansa.com\0").Concat(new byte[8] { 1, 0, 0, 0, 0, 0, 0, 0 }).ToArray();
+        Check("Name aus dem Ereignis (UTF-16 bis zur Null)", RatioVPN.Core.Dns.DnsEventPayload.ReadQueryName(block) == "lufthansa.com");
+        Check("Leerer Block → null", RatioVPN.Core.Dns.DnsEventPayload.ReadQueryName(Array.Empty<byte>()) == null);
+        Check("Nur Null → null", RatioVPN.Core.Dns.DnsEventPayload.ReadQueryName(new byte[] { 0, 0 }) == null);
+        Check("Ohne Null → null", RatioVPN.Core.Dns.DnsEventPayload.ReadQueryName(System.Text.Encoding.Unicode.GetBytes("abc")) == null);
+        Check("Ungerade Länge ohne Null → null", RatioVPN.Core.Dns.DnsEventPayload.ReadQueryName(new byte[] { 0x61, 0, 0x62 }) == null);
+        var tooLong = System.Text.Encoding.Unicode.GetBytes(new string('a', 300) + "\0");
+        Check("Über 255 Zeichen → null", RatioVPN.Core.Dns.DnsEventPayload.ReadQueryName(tooLong) == null);
+        var sizes = RatioVPN.Core.Windows.DnsQueryWatcher.LayoutSizes;
+        Check("ETW-Strukturen haben die Windows-Größen (x64)", !Environment.Is64BitProcess || sizes == (120, 448), sizes.ToString());
+    }
+}
