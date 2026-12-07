@@ -1,0 +1,135 @@
+name: Release
+
+# Ein Tag v3.* baut, prüft und veröffentlicht ein Release. Tags mit Bindestrich (v3.0.0-beta.1) werden Pre-Releases.
+# Ablauf und Voraussetzungen: docs/RELEASE.md
+on:
+  push:
+    tags: ["v3.*"]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    name: Release bauen und veröffentlichen
+    runs-on: windows-latest
+    env:
+      SIGNPATH: ${{ vars.SIGNPATH_ENABLED == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Version aus dem Tag
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart("v")
+          if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { Write-Error "Tag '${{ github.ref_name }}' ist keine Version (erwartet z. B. v3.0.0 oder v3.0.0-beta.1)"; exit 1 }
+          "VERSION=$version" >> $env:GITHUB_ENV
+          "PRERELEASE=$($version.Contains('-').ToString().ToLower())" >> $env:GITHUB_ENV
+
+      - name: Tests
+        run: dotnet run --project tests/RatioVPN.Tests -c Release
+
+      - name: Voraussetzungen prüfen (Update-Schlüssel, Spendenlink, Secret)
+        shell: pwsh
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          if (-not $env:UPDATE_SIGNING_KEY) { Write-Error "Das Secret UPDATE_SIGNING_KEY fehlt (siehe docs/RELEASE.md)."; exit 1 }
+          dotnet run --project tools/RatioVPN.ReleaseTool -c Release -- check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: App veröffentlichen (eigenständig, win-x64)
+        run: dotnet publish src/RatioVPN.App/RatioVPN.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:Version=${{ env.VERSION }} -o publish
+
+      # ---- Code-Signatur der exe (nur wenn die Repo-Variable SIGNPATH_ENABLED = true ist)
+      - name: Unsignierte exe hochladen
+        if: env.SIGNPATH == 'true'
+        id: unsigned_app
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-app
+          path: publish/RatioVPN.exe
+      - name: exe über SignPath signieren
+        if: env.SIGNPATH == 'true'
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: app
+          github-artifact-id: ${{ steps.unsigned_app.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed-app
+      - name: Signierte exe übernehmen
+        if: env.SIGNPATH == 'true'
+        shell: pwsh
+        run: Copy-Item signed-app/RatioVPN.exe publish/RatioVPN.exe -Force
+
+      - name: Installer bauen
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          $support = (dotnet run --project tools/RatioVPN.ReleaseTool -c Release -- print support | Select-Object -Last 1).Trim()
+          & $iscc "/DAppVersion=$env:VERSION" "/DSupportUrl=$support" /DSourceDir=..\publish installer\RatioVPN.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # ---- Code-Signatur des Installers
+      - name: Unsignierten Installer hochladen
+        if: env.SIGNPATH == 'true'
+        id: unsigned_installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-installer
+          path: dist/RatioVPN-Setup-${{ env.VERSION }}.exe
+      - name: Installer über SignPath signieren
+        if: env.SIGNPATH == 'true'
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.unsigned_installer.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed-installer
+      - name: Signierten Installer übernehmen
+        if: env.SIGNPATH == 'true'
+        shell: pwsh
+        run: Copy-Item "signed-installer/RatioVPN-Setup-$env:VERSION.exe" "dist/RatioVPN-Setup-$env:VERSION.exe" -Force
+
+      - name: latest.json schreiben, signieren und gegenprüfen
+        shell: pwsh
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          dotnet run --project tools/RatioVPN.ReleaseTool -c Release -- manifest "dist/RatioVPN-Setup-$env:VERSION.exe" --version $env:VERSION --changelog CHANGELOG.md
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet run --project tools/RatioVPN.ReleaseTool -c Release -- verify dist
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $hash = (Get-FileHash "dist/RatioVPN-Setup-$env:VERSION.exe" -Algorithm SHA256).Hash.ToLower()
+          "$hash  RatioVPN-Setup-$env:VERSION.exe" | Out-File -Encoding ascii "dist/SHA256SUMS.txt"
+
+      - name: GitHub Release anlegen
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $signed = if ($env:SIGNPATH -eq 'true') { 'Der Installer ist signiert (SignPath Foundation).' } else { 'Dieser Installer ist noch **nicht signiert**: Windows SmartScreen zeigt "Unbekannter Herausgeber". Über "Weitere Informationen → Trotzdem ausführen" geht es weiter. Prüfe vorher den SHA-256 aus SHA256SUMS.txt. / This installer is **not signed yet**: Windows SmartScreen shows "Unknown publisher". Choose "More info → Run anyway", and check the SHA-256 from SHA256SUMS.txt first.' }
+          @"
+          **Download:** ``RatioVPN-Setup-$env:VERSION.exe`` (Windows 10 22H2 oder Windows 11, x64)
+
+          $signed
+
+          Änderungen / Changes: [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/CHANGELOG.md)
+          "@ | Out-File -Encoding utf8 notes.md
+          $extra = @()
+          if ($env:PRERELEASE -eq 'true') { $extra += '--prerelease' }
+          gh release create "${{ github.ref_name }}" (Get-ChildItem dist -File | ForEach-Object FullName) --title "Ratio VPN $env:VERSION" --notes-file notes.md --verify-tag @extra
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

@@ -9,37 +9,51 @@
 ![C#](https://img.shields.io/badge/C%23-WPF-239120)
 ![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078D6?logo=windows&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-green)
+<!-- SUPPORT-BADGE -->
+
+**[⬇ Neueste Version herunterladen](https://github.com/ratioAI/ratioVPN/releases/latest)** · [English summary](#english-summary)
 
 </div>
 
 ---
 
-## Highlights
+Ratio VPN ist **kostenlos und Open Source (MIT)**: alle Funktionen für alle, ohne Konto, ohne Lizenzschlüssel, ohne Telemetrie. Du entscheidest **pro Programm**, über welche VPN-Verbindung es ins Internet geht. Chrome kann über Frankfurt laufen, Discord über Amsterdam und alles andere direkt. Bis zu 10 Verbindungen (oder mehr) laufen gleichzeitig, jede mit eigener IP. Du brauchst dafür WireGuard-Dateien (`.conf`) eines VPN-Anbieters oder eines eigenen Servers.
 
-- **Eigene WireGuard-Implementierung in C#**, ohne Fremdbibliotheken: Noise-IKpsk2-Handshake, X25519, BLAKE2s, ChaCha20-Poly1305, Rekeying, Keepalive und Replay-Schutz. Kein WireGuard-Client und kein virtueller Netzwerkadapter nötig.
-- **Paketumleitung mit WinDivert**: ausgehende TCP/UDP-Pakete werden über die Windows-Verbindungstabelle dem Prozess zugeordnet und per NAT in den passenden Tunnel geschickt.
+## Installieren
+
+1. Unter [Releases](https://github.com/ratioAI/ratioVPN/releases/latest) `RatioVPN-Setup-<Version>.exe` herunterladen und starten.
+2. Beim ersten Start führt dich die Ersteinrichtung durch den Import deiner WireGuard-Dateien und die erste Zuweisung.
+
+**Systemanforderungen:** Windows 10 22H2 oder Windows 11, 64 Bit (x64), Administratorrechte. .NET muss nicht installiert sein – es steckt im Programm.
+
+**Updates:** Ratio VPN fragt beim Start und alle 24 Stunden bei GitHub nach einer neuen Version (abschaltbar). Geladen und installiert wird erst nach deinem Klick. Die Update-Beschreibung ist signiert, der Installer wird gegen seine Prüfsumme geprüft.
+
+**Deinstallieren:** über *Apps & Features*. Dabei werden Autostart und der WinDivert-Dienst entfernt, und du wirst gefragt, ob deine Einstellungen gelöscht werden sollen.
+
+## Bevor du installierst: zwei ehrliche Hinweise
+
+- **DNS läuft nicht durch den Tunnel.** Windows löst Namen über einen Systemdienst auf; diese Anfragen kann Ratio VPN nicht pro Programm umleiten. Dein Internetanbieter sieht also weiterhin, *welche Namen* du auflöst – nicht aber die Inhalte. Abhilfe: im Browser „Sicheres DNS“ (DNS über HTTPS) einschalten, dann geht auch die Namensauflösung durch das VPN.
+- **Manche Virenscanner schlagen an.** Ratio VPN leitet Pakete mit dem signierten Open-Source-Treiber [WinDivert](https://reqrypt.org/windivert.html) um. Weil auch Schadsoftware solche Treiber nutzen kann, stufen ihn einige Virenscanner vorsorglich als verdächtig ein. In dem Fall hilft eine Ausnahme für den Installationsordner.
+- Solange ein Release noch nicht signiert ist, zeigt Windows SmartScreen „Unbekannter Herausgeber“. Das steht dann ausdrücklich in den Release-Notizen, zusammen mit dem SHA-256 des Installers.
+
+## Was es kann
+
 - **Regeln pro Programm und pro Fenster**: zwei Instanzen desselben Programms (z. B. zwei Java-Fenster) bekommen eigene Verbindungen.
+- **Automatik**: Regeln mit Programmdatei und/oder Fenstertitel geben passenden Programmen automatisch eine Verbindung, wechseln bei Ausfall auf eine Reserve und blockieren, statt mit deiner echten IP zu verbinden.
+- **Cockpit und Statistik**: Live-Kacheln je geschütztem Programm, Ausfälle, Wechsel, Kicks und Datenmenge.
 - **Kill-Switch, IPv6-Leckschutz, MSS-Clamping**, Schlüssel DPAPI-verschlüsselt, Autostart ohne UAC-Abfrage.
-- **Getestet** mit Referenzvektoren (RFC 7748, RFC 8439) und Routing-Tests; End-to-End-Test gegen einen echten WireGuard-Server optional.
+- **Kompatibel mit WireGuard®** durch eine eigene Implementierung in C# ohne Fremdbibliotheken (Noise-IKpsk2, X25519, BLAKE2s, ChaCha20-Poly1305). Kein weiteres Programm und kein virtueller Netzwerkadapter nötig.
+- **Deutsch und Englisch**, Auswahl nach Windows-Sprache oder in den Einstellungen.
+- **Diagnose-Export** für Fehlermeldungen: ein Zip mit Protokollen, Version und Windows-Version – ohne Schlüssel und ohne Konfigurationsdateien.
 
-Eigenes Split-Tunneling-VPN für Windows: Du entscheidest **pro Programm**, über welche VPN-Verbindung es ins Internet geht. Chrome kann über Frankfurt laufen, Discord über Amsterdam und alles andere direkt. Bis zu 10 Verbindungen (oder mehr) laufen gleichzeitig, jede mit eigener IP.
+## Länderwahl und Länder-Tipps
 
-## Neu: Länderwahl und Länder-Tipps
-
-- **Land statt Server wählen**: In *Programme* gibt es neben den einzelnen Verbindungen jetzt Länder, z. B. „🇮🇳 Indien · 2 bereit“. Ratio VPN nimmt einen freien Server dieses Landes und wechselt bei einem Ausfall nur innerhalb des Landes. Ist keiner frei, wird das Programm blockiert (nur Heimnetz) – es läuft nie heimlich über ein anderes Land. Das funktioniert auch bei ausgeschalteter Automatik.
+- **Land statt Server wählen**: In *Programme* gibt es neben den einzelnen Verbindungen auch Länder, z. B. „🇮🇳 Indien · 2 bereit“. Ratio VPN nimmt einen freien Server dieses Landes und wechselt bei einem Ausfall nur innerhalb des Landes. Ist keiner frei, wird das Programm blockiert (nur Heimnetz) – es läuft nie heimlich über ein anderes Land. Das funktioniert auch bei ausgeschalteter Automatik.
 - **Automatik-Regeln mit Land**: Im Regel-Editor lässt sich festlegen, dass nur Server eines Landes vergeben werden. Laufende Kopien behalten ihren Server; ein Programm mit Länderwahl nimmt ihnen nie einen weg.
-- **Land wird erkannt**: Die IP-Prüfung fragt jetzt `cloudflare.com/cdn-cgi/trace` durch den Tunnel ab und erhält IP und Land in einer Antwort. Verbindungen ohne bekanntes Land werden einmal kurz nacheinander verbunden, geprüft und wieder getrennt. Unter *Verbindungen* lässt sich das Land von Hand korrigieren.
-- **Länder-Tipps**: Eine neue Seite zeigt, wofür welches Land nützlich sein kann (Reisen, Einkaufen & Abos, Streaming & Medien, Freiheit & Zensur, Sicherheit unterwegs) – jeweils mit Begründung, Quelle, Prüfdatum und Warnhinweis, wo ein Dienst VPNs verbietet. Ein Klick auf ein Land schickt ein Programm darüber. Die Tipps liegen in der App und werden nicht aus dem Internet geladen.
+- **Land wird erkannt**: Die IP-Prüfung fragt `cloudflare.com/cdn-cgi/trace` durch den Tunnel ab und erhält IP und Land in einer Antwort. Verbindungen ohne bekanntes Land werden einmal kurz nacheinander verbunden, geprüft und wieder getrennt. Unter *Verbindungen* lässt sich das Land von Hand korrigieren.
+- **Länder-Tipps**: Eine eigene Seite zeigt, wofür welches Land nützlich sein kann (Reisen, Einkaufen & Abos, Streaming & Medien, Freiheit & Zensur, Sicherheit unterwegs) – jeweils mit Begründung, Quelle, Prüfdatum und Warnhinweis, wo ein Dienst VPNs verbietet. Ein Klick auf ein Land schickt ein Programm darüber. Die Tipps liegen in der App und werden nicht aus dem Internet geladen.
 
-## Neu in 2.0
-
-- **Cockpit**: Startseite mit Gesamtstatus und einer Live-Kachel je geschütztem Programm (Verbindung, Latenz, öffentliche IP, Laufzeit, Verkehrskurve) und den letzten Ereignissen.
-- **Automatik für jedes Programm**: Regeln mit Programmdatei und/oder Fenstertitel. Ohne Titel erkennt die Automatik Programme auch ohne Fenster (Skripte, Bots, Dienste). Pro Regel wählbar: *jede Kopie eine eigene Verbindung* oder *alle Kopien eine gemeinsame*. Die alte Minecraft-Einstellung wird automatisch übernommen; sie prüft jetzt zusätzlich `javaw.exe`/`java.exe`, damit z. B. ein YouTube-Video mit „Minecraft 26.2“ im Titel keine Verbindung mehr belegt.
-- **Schlauere Automatik**: erkennt, wenn das eigene Internet weg ist (dann keine unnötigen Wechsel und nur eine Meldung), vergibt unzuverlässige Server als Reserve zuletzt, meldet Kicks (kein Verkehr mehr zum Server) und erkennt Verbindungen mit derselben öffentlichen IP – die werden nie gleichzeitig für getrennte Programme genutzt.
-- **Statistik**: Ausfälle pro Tag, Ranking der Verbindungen, Wechsel, Kicks und Datenmenge – beim ersten Start rückwirkend aus `fehler.log` gefüllt.
-- **Schneller**: Ohne Regeln leitet Ratio VPN gar nichts um. Der Paketweg arbeitet ohne Speicheranforderung pro Paket, die Windows-Verbindungstabelle wird zuerst nur für die Adressfamilie des Pakets gelesen und der Puffer wiederverwendet (≈ 60 % schneller). Messwerte: `docs/superpowers/bench/`.
-- **Neue Oberfläche**: Navigation links, eigener Fensterrahmen, Mica-Hintergrund ab Windows 11 22H2, Symbol im Infobereich mit Statusfarbe und Automatik-Schalter.
-- **Umstieg**: Die neue `RatioVPN.exe` einfach starten – sie beendet die alte Version automatisch, übernimmt alle Einstellungen und stellt den Autostart auf sich um. Wer zwischendurch noch einmal 1.0 startet, verliert die 2.0-Einstellungen nicht: Regeln, Hinweis-Einstellung, geprüfte IPs und die Kennzeichnung der Automatik-Blockaden liegen zusätzlich in `settings.v2.json` und werden beim nächsten Start von 2.0 wiederhergestellt. Änderungen, die man in 1.0 an der Minecraft-Automatik macht, übernimmt 2.0 dabei nicht.
+Was sich mit 3.0 geändert hat, steht im [CHANGELOG](CHANGELOG.md).
 
 ## So funktioniert es
 
@@ -72,19 +86,19 @@ Getestet mit **Proton VPN Plus**, das 10 gleichzeitige Verbindungen erlaubt. Wir
 
 Die App funktioniert genauso mit Mullvad, Surfshark, AirVPN oder einem eigenen WireGuard-Server.
 
-## Bauen
+## Aus dem Quellcode bauen
 
-Voraussetzung: [.NET SDK 8](https://dotnet.microsoft.com/download/dotnet/8.0) oder neuer.
+Voraussetzung: [.NET SDK 8](https://dotnet.microsoft.com/download/dotnet/8.0) oder neuer, Windows.
 
 ```
 build.bat
 ```
 
-Danach liegt alles in `publish-2.0\`: `RatioVPN.exe`, `WinDivert.dll` und `WinDivert64.sys`. Die drei Dateien müssen zusammenbleiben. Alternativ öffnest du `RatioVPN.sln` in Visual Studio 2022 und startest `RatioVPN.App`.
+Danach liegt alles in `publish-3.0\`: `RatioVPN.exe`, `WinDivert.dll`, `WinDivert64.sys` und die Lizenztexte. Die Dateien müssen zusammenbleiben. Alternativ öffnest du `RatioVPN.sln` in Visual Studio 2022 und startest `RatioVPN.App`. Den Installer baut `iscc installer\RatioVPN.iss` (Inno Setup 6); wie ein Release entsteht, steht in [docs/RELEASE.md](docs/RELEASE.md).
 
 ## Benutzung
 
-1. `RatioVPN.exe` starten und die UAC-Abfrage bestätigen.
+1. Ratio VPN über das Startmenü starten und die UAC-Abfrage bestätigen.
 2. **Verbindungen** → *WireGuard-Dateien importieren* (Mehrfachauswahl oder Drag & Drop). Ein Klick auf den Namen benennt eine Verbindung um.
 3. **Programme**: Die Liste zeigt alle offenen Fenster. Im Auswahlfeld rechts wählst du die Verbindung – oder ein Land, dann sucht Ratio VPN selbst einen Server dort aus. Die Änderung wirkt sofort und bleibt gespeichert.
 4. Mit *IP prüfen* siehst du die öffentliche IP einer Verbindung.
@@ -93,7 +107,7 @@ Danach liegt alles in `publish-2.0\`: `RatioVPN.exe`, `WinDivert.dll` und `WinDi
 6. **Automatik**: Regeln für Programme, die automatisch eine Verbindung bekommen sollen (z. B. jedes Minecraft-Fenster eine eigene).
 7. **Cockpit** und **Statistik** zeigen, was gerade läuft und wie zuverlässig die Verbindungen sind.
 
-Einstellungen: Kill-Switch, Autostart mit Windows (über die Aufgabenplanung, ohne UAC), Weiterlaufen im Infobereich, Hinweise bei wichtigen Ereignissen.
+Einstellungen: Kill-Switch, Autostart mit Windows (über die Aufgabenplanung, ohne UAC), Weiterlaufen im Infobereich, Hinweise bei wichtigen Ereignissen, Updates, Sprache, Diagnose-Export.
 
 ## Wichtig zu wissen
 
@@ -105,13 +119,14 @@ Einstellungen: Kill-Switch, Autostart mit Windows (über die Aufgabenplanung, oh
 - Manche Spiele mit Kernel-Anti-Cheat mögen Paket-Umleitung nicht. Weise diesen Spielen im Zweifel keine Verbindung zu.
 - **Mehrere Fenster desselben Programms:** Läuft ein Programm mehrfach als eigener Prozess (z. B. zwei Minecraft-/Java-Instanzen, „Zulu Platform x64 Architecture“), zeigt die App unter dem Programm jedes Fenster einzeln. Dort wählst du pro Fenster eine eigene Verbindung, „Ohne VPN“ oder „Wie das Programm“. Diese Fenster-Regeln gelten, solange der Prozess läuft. Nach einem Neustart des Programms stellst du sie neu ein.
 - Mehrere Fenster, die sich **einen** Prozess teilen (z. B. alle Chrome-Fenster), lassen sich technisch nicht trennen. Für zwei IPs im Browser nimmst du zwei Browser (z. B. Chrome und Firefox).
-- Die Schlüssel liegen DPAPI-verschlüsselt in `%APPDATA%\RatioVPN\settings.json`. Fehlerprotokoll: `%APPDATA%\RatioVPN\fehler.log`.
+- Die Schlüssel liegen DPAPI-verschlüsselt in `%APPDATA%\RatioVPN\settings.json`. Fehlerprotokoll: `%APPDATA%\RatioVPN\fehler.log`, Abstürze: `absturz.log`.
+- **Umstieg von 2.0:** Installer ausführen und Ratio VPN starten. Die neue Version beendet die alte, übernimmt alle Einstellungen und stellt den Autostart auf sich um. Die alte lose `RatioVPN.exe` kannst du danach löschen.
 
 ## Fehlerbehebung
 
 | Meldung | Lösung |
 |---|---|
-| WinDivert-Treiber nicht gefunden | `WinDivert64.sys` muss neben der `.exe` liegen |
+| WinDivert-Treiber nicht gefunden | `WinDivert64.sys` muss neben der `.exe` liegen – Ratio VPN neu installieren |
 | Zugriff verweigert | Als Administrator starten (passiert normalerweise automatisch) |
 | Treiber blockiert | Antivirus-Ausnahme für den Ordner anlegen. Manche Virenscanner stufen WinDivert vorsorglich als verdächtig ein |
 | Verbindung „Fehler“ / Handshake-Zeitüberschreitung | Server offline, Datei abgelaufen oder Gerätelimit beim Anbieter erreicht. Neue Datei erzeugen |
@@ -129,11 +144,27 @@ src/RatioVPN.Core/      Plattformunabhängiger Kern
   Windows/              WinDivert-Anbindung, Port→Prozess-Zuordnung
   VpnController.cs      Verbindet alles, speichert Einstellungen
 src/RatioVPN.App/       WPF-Oberfläche, Infobereich-Symbol, DPAPI, Autostart
-tests/RatioVPN.Tests/   Testläufer (Krypto-Vektoren, Pakete, End-to-End gegen echten WireGuard-Server)
+  Update/               Update-Prüfung über GitHub Releases, signiertes latest.json
+  L10n/                 Texte Deutsch/Englisch
+tests/RatioVPN.Tests/   Testläufer (Krypto-Vektoren, Pakete, Updates, End-to-End gegen echten WireGuard-Server)
+tools/                  Vorschau-Werkzeug (PNG der Oberfläche), ReleaseTool (Schlüssel, latest.json)
+installer/              Inno-Setup-Skript
 lib/WinDivert/          WinDivert 2.2.2 (LGPL v3), x64
 ```
 
 Tests ausführen: `dotnet run --project tests/RatioVPN.Tests` (mit einer `client.conf` als Argument zusätzlich End-to-End).
 
+## Mitmachen und unterstützen
+
+Fehler und Wünsche bitte als [Issue](https://github.com/ratioAI/ratioVPN/issues) melden – am besten mit dem Diagnose-Export aus den Einstellungen. Ratio VPN bleibt kostenlos; wer das Projekt freiwillig unterstützen möchte, findet den Link in der App unter *Einstellungen → Über*.
+
+## English summary
+
+Ratio VPN is a free, open-source (MIT) split-tunneling VPN client for Windows 10 22H2 / Windows 11 (x64). You choose **per program, and even per window**, which VPN connection it uses; everything else goes online directly. It is compatible with WireGuard® through its own C# implementation, so you only need the `.conf` files from your VPN provider or your own server. No account, no license key, no telemetry.
+
+- **Install:** download `RatioVPN-Setup-<version>.exe` from [Releases](https://github.com/ratioAI/ratioVPN/releases/latest). The UI is available in English and German.
+- **Know before you install:** DNS lookups made through the Windows system resolver do **not** go through the tunnel (enable DNS over HTTPS in your browser), and some antivirus products flag the WinDivert driver that Ratio VPN uses for packet redirection.
+- **Updates:** the app asks GitHub for a newer release at startup and every 24 hours (can be turned off). Nothing is downloaded or installed without your click; the update description is signed and the installer is checked against its hash.
+
 ---
-WireGuard® ist eine eingetragene Marke von Jason A. Donenfeld. WinDivert © basil00, LGPL v3.
+WireGuard® ist eine eingetragene Marke von Jason A. Donenfeld; Ratio VPN ist ein unabhängiges Projekt und nicht mit dem WireGuard-Projekt verbunden. WinDivert © basil00, LGPL v3.

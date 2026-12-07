@@ -1,0 +1,45 @@
+# Changelog
+
+Alle nennenswerten Änderungen an Ratio VPN. Versionen folgen [SemVer](https://semver.org/lang/de/).
+Die Zeilen nach „EN:“ sind die englische Kurzfassung; beide erscheinen in der App als Update-Hinweis.
+
+## [3.0.0] – noch nicht veröffentlicht
+
+- Ratio VPN ist jetzt für alle da: kostenlos, alle Funktionen, kein Konto, keine Telemetrie.
+- Installer mit sauberer Deinstallation; .NET muss nicht mehr installiert sein.
+- Updates über GitHub Releases: signierte Update-Beschreibung, geprüfter Installer, nichts ohne Klick.
+- Oberfläche auf Deutsch und Englisch.
+- Ersteinrichtung beim ersten Start, Diagnose-Export, Absturzprotokoll mit Version.
+- Abschnitt „Über“ mit Lizenzen und einem freiwilligen Link zum Unterstützen.
+- Länderwahl: ein Land statt eines Servers wählen (Programme und Automatik-Regeln); neue Seite „Länder-Tipps“ mit Quellen.
+
+EN: Ratio VPN is now for everyone: free, all features, no account, no telemetry.
+EN: Installer with clean uninstall; .NET no longer needs to be installed.
+EN: Updates via GitHub Releases: signed update description, verified installer, nothing without a click.
+EN: UI in English and German; first-run setup, diagnostics export, crash log with version.
+EN: Country selection: pick a country instead of a server (programs and autopilot rules); new “Country tips” page with sources.
+
+### Details
+
+- Einstellungen von 2.0 werden vollständig übernommen (`settings.json`, `settings.v2.json`); der Autostart stellt sich auf die installierte Version um.
+- Update-Prüfung beim Start und alle 24 Stunden, abschaltbar; Beta-Updates wahlweise. Offline oder GitHub-Ratenlimit führen zu keiner Meldung.
+- Abgelehnt werden: manipuliertes `latest.json`, Installer mit falschem SHA-256, Downloads außerhalb des Repos und – bei signierter App – Installer eines anderen Herausgebers.
+- Mindestversion: Windows 10 22H2 (Build 19045). Mica-Hintergrund weiterhin nur ab Windows 11 22H2.
+- Im Produkt heißt es durchgehend „kompatibel mit WireGuard®“.
+
+## [2.0.0] – 2026-11-24
+
+- **Cockpit**: Startseite mit Gesamtstatus und einer Live-Kachel je geschütztem Programm (Verbindung, Latenz, öffentliche IP, Laufzeit, Verkehrskurve) und den letzten Ereignissen.
+- **Automatik für jedes Programm**: Regeln mit Programmdatei und/oder Fenstertitel; pro Regel wählbar, ob jede Kopie eine eigene oder alle Kopien eine gemeinsame Verbindung bekommen.
+- **Schlauere Automatik**: erkennt Internet-Ausfälle, nutzt unzuverlässige Server als Reserve zuletzt, meldet Kicks und erkennt Verbindungen mit derselben öffentlichen IP.
+- **Statistik**: Ausfälle pro Tag, Ranking der Verbindungen, Wechsel, Kicks und Datenmenge.
+- **Schneller**: ohne Regeln wird nichts umgeleitet; Paketweg ohne Speicheranforderung pro Paket (≈ 60 % schneller, Messwerte in `docs/superpowers/bench/`).
+- **Neue Oberfläche**: Navigation links, eigener Fensterrahmen, Mica ab Windows 11 22H2, Symbol im Infobereich mit Statusfarbe.
+
+EN: Cockpit, autopilot rules for any program, statistics, faster packet path and a new UI.
+
+## [1.0.0]
+
+- Erste Version: Split-Tunneling pro Programm und pro Fenster mit eigener WireGuard-kompatibler Implementierung.
+
+EN: First version.

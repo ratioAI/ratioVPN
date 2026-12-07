@@ -4,6 +4,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
+using RatioVPN.Core.L10n;
 
 namespace RatioVPN.Core.WireGuard;
 
@@ -84,7 +85,7 @@ public sealed class WgTunnel : IDisposable
             }
             catch (Exception ex)
             {
-                SetState(TunnelState.Error, $"Server-Adresse nicht auflösbar: {ex.Message}");
+                SetState(TunnelState.Error, L.T("wg.resolveFailed", ex.Message));
                 _errorSince = DateTime.UtcNow;
                 return;
             }
@@ -310,7 +311,7 @@ public sealed class WgTunnel : IDisposable
         }
         catch (SocketException ex)
         {
-            LastError = $"Senden fehlgeschlagen: {ex.SocketErrorCode}";
+            LastError = L.T("wg.sendFailed", ex.SocketErrorCode);
         }
         catch (ObjectDisposedException) { }
     }
@@ -345,7 +346,7 @@ public sealed class WgTunnel : IDisposable
                         _noise.ClearPending();
                         while (_queue.TryDequeue(out _)) { }
                         _errorSince = now;
-                        SetState(TunnelState.Error, "Server antwortet nicht (Handshake-Zeitüberschreitung).");
+                        SetState(TunnelState.Error, L.T("wg.handshakeTimeout"));
                     }
                     else if (now - _lastInitiationSent > WgMsg.RekeyTimeout + TimeSpan.FromMilliseconds(Random.Shared.Next(0, 333)))
                     {

@@ -1,3 +1,4 @@
+using RatioVPN.Core.L10n;
 using RatioVPN.Core.Routing;
 using RatioVPN.Core.Settings;
 
@@ -52,13 +53,13 @@ public sealed class CountryAssigner
 
             if (_ap.InternetDown)
             {
-                SetStatus(rule.ExePath, hadServer ? $"über {TunnelName(cur)} · Internet weg" : $"blockiert – Internet weg");
+                SetStatus(rule.ExePath, hadServer ? L.T("country.viaOffline", TunnelName(cur)) : L.T("country.blockedOffline"));
                 continue;
             }
 
             if (hadServer && _ap.Countries.IsUsable(cur, country) && !_ap.IsFailed(cur) && !byWindows.ContainsKey(cur))
             {
-                SetStatus(rule.ExePath, $"über {TunnelName(cur)}");
+                SetStatus(rule.ExePath, L.T("country.via", TunnelName(cur)));
                 Notice(rule, "ok:" + cur, null);
                 continue;
             }
@@ -80,12 +81,12 @@ public sealed class CountryAssigner
             if (pick != null)
             {
                 _c.SetProgramTunnel(rule.ExePath, pick.Id);
-                SetStatus(rule.ExePath, $"über {pick.Name}");
+                SetStatus(rule.ExePath, L.T("country.via", pick.Name));
                 if (curFailed)
-                    Notice(rule, "ok:" + pick.Id, () => _ap.Raise($"{rule.DisplayName}: {TunnelName(cur)} ausgefallen → {pick.Name} ({land})",
+                    Notice(rule, "ok:" + pick.Id, () => _ap.Raise(L.T("country.eventSwitched", rule.DisplayName, TunnelName(cur), pick.Name, land),
                         true, AutoPilotEventKind.Switched, pick.Id));
                 else
-                    Notice(rule, "ok:" + pick.Id, () => _ap.Raise($"{rule.DisplayName}: {land} → {pick.Name}",
+                    Notice(rule, "ok:" + pick.Id, () => _ap.Raise(L.T("country.eventAssigned", rule.DisplayName, land, pick.Name),
                         false, AutoPilotEventKind.Assigned, pick.Id));
                 continue;
             }
@@ -93,7 +94,7 @@ public sealed class CountryAssigner
             if (curFailed)
             {
                 // Ausgefallenen Server behalten (kein Internet, keine echte IP), bis ein anderer des Landes antwortet.
-                SetStatus(rule.ExePath, $"{TunnelName(cur)} antwortet nicht – wartet auf einen Server in {land}");
+                SetStatus(rule.ExePath, L.T("country.waiting", TunnelName(cur), land));
                 continue;
             }
 
@@ -106,15 +107,16 @@ public sealed class CountryAssigner
             bool pending = _c.Tunnels.Any(t => _ap.Countries.EffectiveCountry(t.Id) == country && !_ap.Countries.IsUsable(t.Id, country));
             string status;
             if (holders.Count > 0)
-                status = $"blockiert – kein Server in {land} frei (belegt von {string.Join(", ", holders)})";
+                status = L.T("country.blockedHeld", land, string.Join(", ", holders));
             else if (pending)
-                status = $"blockiert – {land} wird geprüft …";
+                status = L.T("country.blockedChecking", land);
             else
-                status = $"blockiert – kein Server in {land} bereit";
+                status = L.T("country.blockedNone", land);
             SetStatus(rule.ExePath, status);
             if (!pending || holders.Count > 0)
-                Notice(rule, "blocked", () => _ap.Raise($"{rule.DisplayName}: kein Server in {land} frei – blockiert" +
-                    (holders.Count > 0 ? $" (belegt von {string.Join(", ", holders)})" : ""), true, AutoPilotEventKind.Blocked));
+                Notice(rule, "blocked", () => _ap.Raise(holders.Count > 0
+                        ? L.T("country.eventBlockedHeld", rule.DisplayName, land, string.Join(", ", holders))
+                        : L.T("country.eventBlocked", rule.DisplayName, land), true, AutoPilotEventKind.Blocked));
         }
     }
 
@@ -137,7 +139,7 @@ public sealed class CountryAssigner
         return result;
     }
 
-    private string TunnelName(string id) => _c.GetTunnel(id)?.Name ?? "gelöschte Verbindung";
+    private string TunnelName(string id) => _c.GetTunnel(id)?.Name ?? L.T("autopilot.deletedTunnel");
 
     private void SetStatus(string exePath, string status)
     {

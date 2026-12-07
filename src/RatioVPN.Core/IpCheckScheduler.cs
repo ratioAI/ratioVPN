@@ -1,5 +1,6 @@
 using RatioVPN.Core.Countries;
 using RatioVPN.Core.WireGuard;
+using RatioVPN.Core.L10n;
 
 namespace RatioVPN.Core;
 
@@ -123,10 +124,10 @@ public sealed class IpCheckScheduler
     /// <summary>Eine Verbindung jetzt prüfen (Knopf). null = Erfolg, sonst Fehlertext. Läuft schon eine Prüfung, keine zweite.</summary>
     public async Task<string?> CheckOneAsync(string id)
     {
-        if (!_canCheck()) return "Paketumleitung läuft nicht – die Prüfung würde deine echte IP zeigen.";
+        if (!_canCheck()) return L.T("controller.captureOff");
         lock (_lock)
         {
-            if (_running.Contains(id)) return "Prüfung läuft bereits …";
+            if (_running.Contains(id)) return L.T("ipcheck.running");
             _running.Add(id);
         }
         return await RunAsync(id);
@@ -161,7 +162,7 @@ public sealed class IpCheckScheduler
         {
             var info = await _check(id, CancellationToken.None);
             var ip = info.Ip.Trim();
-            if (ip.Length == 0) throw new InvalidOperationException("leere Antwort");
+            if (ip.Length == 0) throw new InvalidOperationException(L.T("controller.noReply"));
             lock (_lock)
             {
                 _checked.Add(id);
