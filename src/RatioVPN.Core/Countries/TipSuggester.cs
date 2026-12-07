@@ -63,7 +63,8 @@ public sealed class TipSuggester
 
     private void OnQuery(int pid, string name)
     {
-        if (!_c.Settings.Suggestions.Enabled || _queue.Count >= MaxQueue) return;
+        // Nur Treffer einreihen: hält die Warteschlange frei und keine fremden Namen im Speicher.
+        if (!_c.Settings.Suggestions.Enabled || _queue.Count >= MaxQueue || CountryTips.Match(name) == null) return;
         _queue.Enqueue((pid, name));
     }
 
@@ -75,7 +76,7 @@ public sealed class TipSuggester
         foreach (var k in _recent.Where(kv => now - kv.Value >= Repeat).Select(kv => kv.Key).ToList()) _recent.Remove(k);
 
         var notify = new List<Suggestion>();
-        bool changed = false;
+        bool changed = Recheck(now);
         int budget = MaxQueue;
         while (budget-- > 0 && _queue.TryDequeue(out var q))
         {
@@ -108,6 +109,41 @@ public sealed class TipSuggester
         _applied.Clear();
     }
 
+    /// <summary>
+    /// Offene Karten an die aktuelle Lage anpassen: Hauptschalter aus → alle weg; Karten, die nichts mehr ändern,
+    /// verschwinden; ein geändertes Ziel (z. B. anderes Land) wird übernommen.
+    /// </summary>
+    private bool Recheck(DateTime now)
+    {
+        bool changed = false;
+        lock (_lock)
+        {
+            for (int i = _cards.Count - 1; i >= 0; i--)
+            {
+                var card = _cards[i];
+                var fresh = Current(card);
+                if (fresh == card) continue;
+                if (fresh == null) _cards.RemoveAt(i);
+                else _cards[i] = fresh;
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+    /// <summary>Wie die Karte jetzt aussehen müsste (null = sie ändert nichts mehr oder ist nicht mehr erlaubt).</summary>
+    private Suggestion? Current(Suggestion card)
+    {
+        var settings = _c.Settings.Suggestions;
+        if (!settings.Enabled || settings.DismissedTips.Contains(card.TipId) || _later.Contains(card.TipId) || _applied.Contains(card.ExePath))
+            return null;
+        var tip = CountryTips.All.FirstOrDefault(t => t.Id == card.TipId);
+        if (tip?.Trigger == null) return null;
+        var fresh = Evaluate(tip, tip.Trigger, card.Domain, card.ExePath, card.Time);
+        return fresh != null && fresh.Action == card.Action && fresh.Country == card.Country && fresh.ProgramName == card.ProgramName
+            ? card : fresh;
+    }
+
     private Suggestion? Decide(int pid, string name, DateTime now)
     {
         var settings = _c.Settings.Suggestions;
@@ -122,6 +158,12 @@ public sealed class TipSuggester
         if (string.Equals(FileName(exe), "svchost.exe", StringComparison.OrdinalIgnoreCase)) return null;
         if (_c.Settings.WindowRules.Any(r => r.Pid == pid)) return null;
         if (_applied.Contains(exe)) return null;
+        return Evaluate(tip, trigger, match.Domain, exe, now);
+    }
+
+    /// <summary>Regel der Aktion für dieses Programm prüfen (Ausgangsland, Server im Land). null = ändert nichts.</summary>
+    private Suggestion? Evaluate(CountryTip tip, TipTrigger trigger, string domain, string exe, DateTime now)
+    {
 
         var rule = _c.Settings.Rules.FirstOrDefault(r => string.Equals(r.ExePath, exe, StringComparison.OrdinalIgnoreCase));
         string exit;
@@ -138,7 +180,9 @@ public sealed class TipSuggester
             case TipAction.Abroad:
             case TipAction.Country:
                 if (trigger.Action == TipAction.Country && tip.Countries.Contains(exit, StringComparer.OrdinalIgnoreCase)) return null;
-                var have = _c.Tunnels.Select(t => _ap.Countries.EffectiveCountry(t.Id)).Where(x => x.Length > 0)
+                // Nur eingeschaltete Server mit bestätigtem Land: sonst bliebe das Programm nach dem Klick blockiert.
+                var have = _c.Tunnels.Where(t => _c.IsEnabled(t.Id) && _ap.Countries.IsConfirmed(t.Id))
+                    .Select(t => _ap.Countries.EffectiveCountry(t.Id)).Where(x => x.Length > 0)
                     .ToHashSet(StringComparer.OrdinalIgnoreCase);
                 country = tip.Countries.FirstOrDefault(x => have.Contains(x) && !string.Equals(x, exit, StringComparison.OrdinalIgnoreCase));
                 if (country == null) return null;
@@ -150,7 +194,7 @@ public sealed class TipSuggester
                 if (!viaTunnel) return null;
                 break;
         }
-        return new Suggestion(tip.Id, tip.LocalTitle, exe, ProgramName(exe, rule?.DisplayName), match.Domain, trigger.Action,
+        return new Suggestion(tip.Id, tip.LocalTitle, exe, ProgramName(exe, rule?.DisplayName), domain, trigger.Action,
             country?.ToUpperInvariant(), now);
     }
 
@@ -177,6 +221,16 @@ public sealed class TipSuggester
     /// <summary>Vorschlag umsetzen: Länderwahl setzen bzw. ohne VPN.</summary>
     public void Apply(Suggestion s)
     {
+        NewDay(_clock());
+        var current = Current(s);
+        if (current == null || current.Country != s.Country || current.Action != s.Action)
+        {
+            // Lage hat sich geändert (z. B. von Hand umgestellt): nichts überschreiben, Karte anpassen.
+            RemoveCards(x => x.TipId == s.TipId);
+            if (current != null) lock (_lock) _cards.Insert(0, current);
+            if (current != null) CardsChanged?.Invoke();
+            return;
+        }
         if (s.Country != null) _c.AssignProgramCountry(s.ExePath, s.ProgramName, s.Country);
         else _c.AssignProgram(s.ExePath, s.ProgramName, null);
         NewDay(_clock());

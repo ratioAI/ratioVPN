@@ -117,7 +117,7 @@ public sealed partial class MainViewModel : ObservableObject
     public bool SuggestionsEnabled
     {
         get => Controller.Settings.Suggestions.Enabled;
-        set { Controller.SetSuggestionsEnabled(value); Raise(); }
+        set { Controller.SetSuggestionsEnabled(value); Raise(); StepSuggestions(); }
     }
 
     private string _suggestionsUnavailable = "";
@@ -277,7 +277,8 @@ public sealed partial class MainViewModel : ObservableObject
     private void StepSuggestions()
     {
         if (Suggester == null) return;
-        foreach (var s in Suggester.Step())
+        // Mehrere Treffer in einem Durchlauf: nur die neueste Meldung zeigen (Sprechblasen ersetzen sich sonst).
+        if (Suggester.Step().LastOrDefault() is { } s)
             SuggestionNotify?.Invoke(TipSuggester.NotifyTitle(s), TipSuggester.NotifyText(s));
     }
 
@@ -291,11 +292,22 @@ public sealed partial class MainViewModel : ObservableObject
         Raise(nameof(HasSuggestions));
     }
 
+    /// <summary>Heimatland: Windows-Einstellung „Land oder Region“, sonst die Region des Formats.</summary>
     private static string HomeCountry()
     {
+        try
+        {
+            var sb = new System.Text.StringBuilder(16);
+            if (GetUserDefaultGeoName(sb, sb.Capacity) > 0 && sb.Length == 2 && char.IsLetter(sb[0]) && char.IsLetter(sb[1]))
+                return sb.ToString().ToUpperInvariant();
+        }
+        catch { /* älteres Windows: Funktion fehlt */ }
         try { return System.Globalization.RegionInfo.CurrentRegion.TwoLetterISORegionName; }
         catch { return ""; }
     }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern int GetUserDefaultGeoName(System.Text.StringBuilder geoName, int geoNameCount);
 
     private void OnAutoPilotEvent(AutoPilotEvent e)
     {

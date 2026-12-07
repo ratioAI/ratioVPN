@@ -16,6 +16,9 @@ public sealed unsafe class DnsQueryWatcher : IDnsQuerySource, IDisposable
 
     public event Action<int, string>? Query;
 
+    /// <summary>Die Sitzung endete von selbst (nicht durch <see cref="Dispose"/>); Text = Grund.</summary>
+    public event Action<string>? Stopped;
+
     private ulong _session;
     private ulong _trace = InvalidTrace;
     private Thread? _thread;
@@ -39,7 +42,9 @@ public sealed unsafe class DnsQueryWatcher : IDnsQuerySource, IDisposable
             finally { Marshal.FreeHGlobal(props); }
 
             var provider = Provider;
-            uint en = EnableTraceEx2(_session, ref provider, EVENT_CONTROL_CODE_ENABLE_PROVIDER, TRACE_LEVEL_INFORMATION, 0, 0, 0, IntPtr.Zero);
+            // Alle Schlüsselwörter: 3006 trägt Kanal-Bits; MatchAny = 0 ließe nur Ereignisse ohne Schlüsselwort durch.
+            uint en = EnableTraceEx2(_session, ref provider, EVENT_CONTROL_CODE_ENABLE_PROVIDER, TRACE_LEVEL_INFORMATION,
+                ulong.MaxValue, 0, 0, IntPtr.Zero);
             if (en != 0) { Stop(SessionName); return $"EnableTraceEx2 {en}"; }
 
             _callback = OnEvent;
@@ -55,7 +60,10 @@ public sealed unsafe class DnsQueryWatcher : IDnsQuerySource, IDisposable
 
             _thread = new Thread(() =>
             {
-                try { ProcessTrace(new[] { _trace }, 1, IntPtr.Zero, IntPtr.Zero); } catch { }
+                string reason;
+                try { reason = $"ProcessTrace {ProcessTrace(new[] { _trace }, 1, IntPtr.Zero, IntPtr.Zero)}"; }
+                catch (Exception ex) { reason = ex.Message; }
+                if (Volatile.Read(ref _disposed) == 0) { try { Stopped?.Invoke(reason); } catch { } }
             }) { IsBackground = true, Name = "DNS-Ereignisse" };
             _thread.Start();
             return null;

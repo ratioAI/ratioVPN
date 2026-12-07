@@ -185,10 +185,32 @@ static partial class SuggestTests
         c.Settings.WindowRules.Clear();
         Check("Unbekannter Name → still", Silent(500, "example.org"));
 
+        // Nur eingeschaltete Server mit bestätigtem Land zählen
+        Clear();
+        c.SetTunnelEnabled(gb1.Id, false);
+        Check("Ausgeschalteter Server im Land → kein Vorschlag (sonst bliebe das Programm blockiert)", Silent(600, "bbc.co.uk"));
+        c.SetTunnelEnabled(gb1.Id, true);
+        var gb2 = c.ImportConfig("GB-2.conf", DnsTests.DnsConf());
+        c.SetTunnelEnabled(gb1.Id, false);
+        c.Settings.Tunnels.First(t => t.Id == gb2.Id).DetectedCountry = "GB"; // gemerkt, in dieser Sitzung unbestätigt
+        Check("Server mit nur gemerktem Land → kein Vorschlag", Silent(600, "bbc.co.uk"));
+        c.SetTunnelEnabled(gb1.Id, true);
+        c.RemoveTunnel(gb2.Id);
+
         // Grenzen
+        Clear();
+        src.Send(600, "www.bbc.co.uk");
+        c.SetSuggestionsEnabled(false);
+        Check("Hauptschalter aus: auch schon eingereihte Anfragen → still", sug.Step().Count == 0 && sug.Cards.Count == 0);
+        c.SetSuggestionsEnabled(true);
+        Ask(600, "bbc.co.uk");
+        c.SetSuggestionsEnabled(false);
+        sug.Step();
+        Check("Hauptschalter aus: offene Karten verschwinden", sug.Cards.Count == 0);
         c.SetSuggestionsEnabled(false);
         Check("Hauptschalter aus → still", Silent(500, "bbc.co.uk"));
         c.SetSuggestionsEnabled(true);
+        Clear();
         sug.Dismiss("bbc-iplayer");
         Check("Weggeklickt → gemerkt und still", c.Settings.Suggestions.DismissedTips.Contains("bbc-iplayer") && Silent(500, "bbc.co.uk"));
         sug.ResetDismissed();
@@ -219,6 +241,7 @@ static partial class SuggestTests
         sug.CardsChanged += () => changed++;
         var card = sug.Cards.First(x => x.TipId == "flug-verkaufsland");
         sug.Apply(card);
+        Check("Karte ist vor dem Umsetzen noch da", card.TipId == "flug-verkaufsland");
         Check("Umsetzen setzt die Länderwahl", c.CountryFor(firefox) == "CO" && sug.Cards.All(x => x.TipId != "flug-verkaufsland") && changed > 0);
         Check("Umsetzen steht im Verlauf", ap.History.Any(e => e.Message.Contains("Firefox") && e.Message.Contains("Kolumbien")), ap.History.FirstOrDefault()?.Message);
         Check("Danach heute kein Gegenvorschlag für dasselbe Programm", Silent(600, "paypal.com") && Silent(600, "bbc.co.uk"));
@@ -228,11 +251,35 @@ static partial class SuggestTests
         sug.Apply(dn[0]);
         Check("Umsetzen „ohne VPN“ entfernt die Regel", c.TunnelFor(chrome) == null);
 
+        // Veraltete Karten
+        Clear();
+        c.AssignProgram(chrome, "Chrome", gb1.Id);
+        Ask(500, "netflix.com");
+        c.AssignProgram(chrome, "Chrome", null); // von Hand schon „ohne VPN“
+        sug.Step();
+        Check("Karte, die nichts mehr ändert, verschwindet", sug.Cards.All(x => x.TipId != "netflix-ausnehmen"));
+        c.AssignProgram(chrome, "Chrome", gb1.Id);
+        Ask(500, "netflix.com");
+        var stale = sug.Cards.First(x => x.TipId == "netflix-ausnehmen");
+        c.AssignProgram(chrome, "Chrome", null);
+        sug.Apply(stale);
+        Check("Veraltete Karte umsetzen ändert nichts", c.TunnelFor(chrome) == null && sug.Cards.Count == 0);
+        Clear();
+        c.AssignProgram(chrome, "Chrome", null);
+        Ask(500, "lufthansa.com"); // direkt (DE) → CO
+        c.AssignProgram(chrome, "Chrome", co1.Id);
+        sug.Step();
+        Check("Karte wird an die neue Lage angepasst (jetzt über CO → DE)", sug.Cards.FirstOrDefault()?.Country == "DE", sug.Cards.FirstOrDefault()?.Country);
+        c.AssignProgram(chrome, "Chrome", null);
+
         // Last
         Clear();
         int p0 = sug.Processed;
         for (int i = 0; i < 600; i++) src.Send(1000 + i, $"host{i}.example.org");
-        Check("600 Ereignisse auf einmal: höchstens 512 verarbeitet", sug.Step().Count == 0 && sug.Processed - p0 == 512, $"{sug.Processed - p0}");
+        Check("Namen ohne Tipp werden gar nicht erst eingereiht", sug.Step().Count == 0 && sug.Processed == p0, $"{sug.Processed - p0}");
+        for (int i = 0; i < 600; i++) src.Send(2000 + i, "bbc.co.uk");
+        sug.Step();
+        Check("600 Treffer auf einmal: höchstens 512 verarbeitet", sug.Processed - p0 == TipSuggester.MaxQueue, $"{sug.Processed - p0}");
         int before = sug.Processed;
         src.Send(600, "bbc.co.uk"); src.Send(600, "bbc.co.uk");
         sug.Step();

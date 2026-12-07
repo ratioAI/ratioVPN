@@ -50,7 +50,6 @@ public sealed class TrayIcon : IDisposable
         _icon.ContextMenuStrip = menu;
         _icon.DoubleClick += (_, _) => open();
         _icon.BalloonTipClicked += (_, _) => (_balloonClick ?? open)();
-        _icon.BalloonTipClosed += (_, _) => _balloonClick = null;
         _icon.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) open(); };
     }
 
