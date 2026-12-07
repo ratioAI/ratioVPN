@@ -24,6 +24,11 @@ Länderseite vergleichen – Chrome über 🇨🇴 Kolumbien?“. Ein Klick dara
   - Die Meldung ist die Sprechblase des vorhandenen Infobereich-Symbols (`TrayIcon.Notify`).
   - Ein Klick öffnet die App. Die Knöpfe sind in der Vorschlagskarte, nicht in der Meldung.
 
+- **Kein Mitlesen von DNS-Paketen** für die Vorschläge (Entscheidung vom 07.12.). Einzige Quelle sind die
+  DNS-Ereignisse von Windows. Folge: Chrome und Edge lösen Namen seit Chrome 109 meist mit einem eigenen Resolver auf
+  und tauchen dann in diesen Ereignissen nicht auf. Firefox (ohne DoH), Steam, Spotify, Mail-Programme und die meisten
+  anderen Programme nutzen Windows und sind sichtbar. Die README sagt das offen.
+
 ## Ziele
 
 - Erkennen, welches Programm (PID → .exe) welchen Namen auflöst. Unabhängig davon, ob Teil 3 aktiv ist oder Programme Regeln haben.
@@ -33,8 +38,8 @@ Länderseite vergleichen – Chrome über 🇨🇴 Kolumbien?“. Ein Klick dara
 
 ## Nicht-Ziele
 
-- Seiten, die ein Programm selbst und verschlüsselt auflöst, bleiben unsichtbar. Beispiele: Firefox mit eigenem DoH,
-  Chrome mit „Sicheres DNS“. Das gehört in die README.
+- Seiten, die ein Programm selbst auflöst, bleiben unsichtbar: Chrome/Edge mit eigenem Resolver (Standard),
+  Firefox mit DoH, jeder Browser mit „Sicheres DNS“. Das gehört in die README.
 - Knöpfe direkt in der Windows-Meldung (Weg 2, verworfen).
 - Unterwegs im Ausland erkennen, wo man gerade ist. Für Programme ohne VPN gilt das **Heimatland** (siehe unten).
 - Ein Verlauf besuchter Seiten.
