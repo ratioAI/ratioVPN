@@ -26,6 +26,7 @@ public sealed class DnsRoute
     private IReadOnlyCollection<string> _suffixes = Array.Empty<string>();
     private DateTime _suffixesAt = DateTime.MinValue;
     private bool _first = true;
+    private int _networkVersion;
 
     public string? TunnelId { get; private set; }
     public string StatusText { get; private set; } = "DNS: direkt – kein Tunnel verbunden";
@@ -54,10 +55,14 @@ public sealed class DnsRoute
         var engine = _c.Engine;
         engine.DnsServicePid = _sys.DnscachePid() ?? 0;
 
-        if (now - _suffixesAt >= SuffixRefresh)
+        int version = _sys.NetworkVersion;
+        bool networkChanged = version != _networkVersion;
+        if (networkChanged || now - _suffixesAt >= SuffixRefresh)
         {
+            _networkVersion = version;
             _suffixes = _sys.AdapterSuffixes();
             _suffixesAt = now;
+            engine.SetDnsDirectServers(_sys.DirectDnsServers());
         }
         var tunnels = _c.Tunnels;
         var direct = new List<string>(_suffixes);
@@ -95,6 +100,11 @@ public sealed class DnsRoute
             _c.SetDnsRoute(pick?.Id, pick != null ? ServerFor(pick.Config)!.Value : 0);
             try { _sys.FlushCache(); } catch { }
         }
+        else if (networkChanged && TunnelId != null)
+        {
+            // Neues Netz: alte, evtl. vom Netz davor stammende Antworten verwerfen.
+            try { _sys.FlushCache(); } catch { }
+        }
 
         StatusText = Status(off, auto, mode, pick, usable, tunnels);
     }
@@ -102,6 +112,7 @@ public sealed class DnsRoute
     private string Status(bool off, bool auto, string mode, WgTunnel? pick, List<WgTunnel> usable, IReadOnlyList<WgTunnel> tunnels)
     {
         if (off) return "DNS: direkt – ausgeschaltet";
+        if (pick != null && _c.CaptureError != null) return "DNS: direkt – Umleitung nicht verfügbar";
         if (pick != null)
         {
             var land = _ap.Countries.IsConfirmed(pick.Id) ? _ap.Countries.EffectiveCountry(pick.Id) : "";

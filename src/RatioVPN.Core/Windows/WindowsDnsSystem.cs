@@ -1,4 +1,7 @@
+using System.Net;
 using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using Microsoft.Win32;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using RatioVPN.Core.Dns;
@@ -32,6 +35,23 @@ public sealed class WindowsDnsSystem : IDnsSystem
     [DllImport("advapi32.dll", SetLastError = true)]
     private static extern bool CloseServiceHandle(IntPtr handle);
 
+    [DllImport("iphlpapi.dll")]
+    private static extern int GetBestInterface(uint destAddr, out uint bestIfIndex);
+
+    private int _networkVersion;
+
+    public WindowsDnsSystem()
+    {
+        try
+        {
+            NetworkChange.NetworkAddressChanged += (_, _) => Interlocked.Increment(ref _networkVersion);
+            NetworkChange.NetworkAvailabilityChanged += (_, _) => Interlocked.Increment(ref _networkVersion);
+        }
+        catch { }
+    }
+
+    public int NetworkVersion => Volatile.Read(ref _networkVersion);
+
     [DllImport("dnsapi.dll", EntryPoint = "DnsFlushResolverCache")]
     private static extern bool DnsFlushResolverCacheNative();
 
@@ -63,19 +83,65 @@ public sealed class WindowsDnsSystem : IDnsSystem
         try { DnsFlushResolverCacheNative(); } catch { }
     }
 
+    /// <summary>Verbindungsspezifische Suffixe aller Adapter, primäres DNS-Suffix (Domäne) und die Suffix-Suchliste.</summary>
     public IReadOnlyCollection<string> AdapterSuffixes()
+    {
+        var list = new List<string>();
+        try
+        {
+            foreach (var n in NetworkInterface.GetAllNetworkInterfaces())
+            {
+                try { list.Add(n.GetIPProperties().DnsSuffix); } catch { }
+            }
+        }
+        catch { }
+        try { list.Add(IPGlobalProperties.GetIPGlobalProperties().DomainName); } catch { }
+        list.AddRange(SearchList(@"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters"));
+        list.AddRange(SearchList(@"SOFTWARE\Policies\Microsoft\Windows NT\DNSClient"));
+        return list.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    private static IEnumerable<string> SearchList(string key)
     {
         try
         {
-            return NetworkInterface.GetAllNetworkInterfaces()
-                .Select(n => { try { return n.GetIPProperties().DnsSuffix; } catch { return ""; } })
-                .Where(s => !string.IsNullOrWhiteSpace(s))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
+            using var k = Registry.LocalMachine.OpenSubKey(key);
+            if (k?.GetValue("SearchList") is string v) return v.Split(new[] { ',', ' ', ';' }, StringSplitOptions.RemoveEmptyEntries);
+        }
+        catch { }
+        return Array.Empty<string>();
+    }
+
+    /// <summary>
+    /// DNS-Server aller Adapter außer dem mit der Standardroute (z. B. Firmen-VPN). Adressen, die auch der Standard-Adapter
+    /// nutzt (derselbe Router), zählen nicht. Unbekannte Standardroute → keine.
+    /// </summary>
+    public IReadOnlyCollection<IPAddress> DirectDnsServers()
+    {
+        try
+        {
+            // 8.8.8.8 steht nur für "irgendein Ziel im Internet" (Netzwerk-Byte-Reihenfolge, keine Verbindung).
+            if (GetBestInterface(BitConverter.ToUInt32(new byte[] { 8, 8, 8, 8 }, 0), out uint best) != 0) return Array.Empty<IPAddress>();
+            var main = new HashSet<IPAddress>();
+            var others = new HashSet<IPAddress>();
+            foreach (var n in NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (n.OperationalStatus != OperationalStatus.Up || n.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+                IPInterfaceProperties props;
+                try { props = n.GetIPProperties(); } catch { continue; }
+                int index = -1;
+                try { index = props.GetIPv4Properties()?.Index ?? -1; } catch { }
+                var target = index == (int)best ? main : others;
+                foreach (var a in props.DnsAddresses)
+                    if (a.AddressFamily is AddressFamily.InterNetwork or AddressFamily.InterNetworkV6) target.Add(a.ScopeId != 0 ? new IPAddress(a.GetAddressBytes()) : a);
+            }
+            others.ExceptWith(main);
+            return others.ToList();
         }
         catch
         {
-            return Array.Empty<string>();
+            return Array.Empty<IPAddress>();
         }
     }
 }

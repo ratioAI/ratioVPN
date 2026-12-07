@@ -80,6 +80,7 @@ public sealed class RoutingEngine : IDisposable
     private readonly DnsForwarder _dns = new();
     private volatile DnsRouteInfo? _dnsRoute;
     private volatile IReadOnlyCollection<string> _dnsDirect = Array.Empty<string>();
+    private volatile HashSet<System.Net.IPAddress> _dnsDirectServers = new();
 
     /// <summary>Zeitquelle für die DNS-Weiterleitung (Tests drehen sie weiter).</summary>
     internal Func<long> Ticks = () => Environment.TickCount64;
@@ -144,6 +145,9 @@ public sealed class RoutingEngine : IDisposable
 
     /// <summary>Namen bzw. Endungen, die immer direkt aufgelöst werden (Adapter-Suffixe, Servernamen der Tunnel).</summary>
     public void SetDnsDirectNames(IReadOnlyCollection<string> suffixes) => _dnsDirect = suffixes.ToArray();
+
+    /// <summary>DNS-Server, deren Anfragen direkt bleiben (z. B. eines Firmen-VPN-Adapters).</summary>
+    public void SetDnsDirectServers(IReadOnlyCollection<System.Net.IPAddress> servers) => _dnsDirectServers = new HashSet<System.Net.IPAddress>(servers);
 
     /// <summary>Unbeantwortete DNS-Anfragen in Folge über diesen Tunnel.</summary>
     public int DnsUnansweredStreak(string tunnelId) => _dns.Streak(tunnelId, Ticks());
@@ -289,6 +293,9 @@ public sealed class RoutingEngine : IDisposable
         return OutboundVerdict.Tunneled;
     }
 
+    private static System.Net.IPAddress DstAddress(ReadOnlySpan<byte> packet, in PacketInfo info) =>
+        info.Version == 4 ? new System.Net.IPAddress(packet.Slice(16, 4)) : new System.Net.IPAddress(packet.Slice(24, 16));
+
     private void SendToTunnel(WgTunnel tunnel, ReadOnlySpan<byte> pkt)
     {
         var hook = TunnelSendHook;
@@ -306,6 +313,8 @@ public sealed class RoutingEngine : IDisposable
         if (pid == 0 || pid != DnsServicePid) return null;
         if (!_tunnels.TryGetValue(route.TunnelId, out var tunnel) || !tunnel.IsRunning || !IsTunnelEnabled(route.TunnelId))
             return OutboundVerdict.Pass;
+        var direct = _dnsDirectServers;
+        if (direct.Count > 0 && direct.Contains(DstAddress(packet, info))) return OutboundVerdict.Pass;
 
         if (info.Protocol == IpProto.Tcp)
         {

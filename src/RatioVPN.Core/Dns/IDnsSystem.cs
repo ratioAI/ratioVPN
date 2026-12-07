@@ -9,4 +9,8 @@ public interface IDnsSystem
     void FlushCache();
     /// <summary>DNS-Suffixe der Netzwerkadapter (z. B. Firmennetz).</summary>
     IReadOnlyCollection<string> AdapterSuffixes();
+    /// <summary>DNS-Server von Adaptern ohne Standardroute (z. B. Firmen-VPN): Anfragen an sie bleiben direkt.</summary>
+    IReadOnlyCollection<System.Net.IPAddress> DirectDnsServers();
+    /// <summary>Zählt Netzwerkwechsel (Adressen geändert); bei Änderung sofort neu einlesen.</summary>
+    int NetworkVersion { get; }
 }

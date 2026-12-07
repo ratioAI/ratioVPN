@@ -88,6 +88,8 @@ internal sealed class DemoData : IDisposable
         public int? DnscachePid() => null;
         public void FlushCache() { }
         public IReadOnlyCollection<string> AdapterSuffixes() => Array.Empty<string>();
+        public IReadOnlyCollection<System.Net.IPAddress> DirectDnsServers() => Array.Empty<System.Net.IPAddress>();
+        public int NetworkVersion => 0;
     }
 
     /// <summary>Land jeder Verbindung als in dieser Sitzung geprüft eintragen (wie nach der IP-Prüfung).</summary>
