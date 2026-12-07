@@ -356,7 +356,14 @@ public sealed class VpnController : IDisposable
         lock (_tempRules) all.AddRange(_tempRules);
         Engine.SetRules(all);
         Engine.SetPidRules(Settings.WindowRules.Select(r => new KeyValuePair<int, string>(r.Pid, r.TunnelId)));
-        UpdateCapture(all.Count > 0 || Settings.WindowRules.Any(r => r.TunnelId.Length > 0));
+        UpdateCapture(all.Count > 0 || Settings.WindowRules.Any(r => r.TunnelId.Length > 0) || Engine.DnsRouteTunnel != null);
+    }
+
+    /// <summary>DNS-Anfragen von Windows durch diesen Tunnel leiten (null = direkt); schaltet die Umleitung bei Bedarf ein oder aus.</summary>
+    public void SetDnsRoute(string? tunnelId, uint dnsServerV4)
+    {
+        Engine.SetDnsRoute(tunnelId, dnsServerV4);
+        ApplyRules();
     }
 
     /// <summary>
