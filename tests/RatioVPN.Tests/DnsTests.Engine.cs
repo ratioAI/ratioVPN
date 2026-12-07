@@ -88,16 +88,43 @@ static partial class DnsTests
         eng.SetDnsDirectNames(new[] { "firma.example" });
         Check("Name mit Adapter-Suffix bleibt direkt", eng.HandleOutbound(IpPacket.BuildUdpV4(lan, router, 51003, 53, DnsQ("pc.firma.example")), 7, 3) == OutboundVerdict.Pass);
 
-        // Andere Prozesse, ausgeschaltet
+        // Andere Programme (z. B. Chrome mit eigenem Resolver) fragen den Router selbst
         lookup.Ports[(IpProto.Udp, 51002)] = 901;
-        Check("DNS anderer Programme bleibt wie bisher", eng.HandleOutbound(IpPacket.BuildUdpV4(lan, router, 51002, 53, q), 7, 3) == OutboundVerdict.Pass);
-        lookup.Exe[901] = @"C:\Tools\nslookup.exe";
-        eng.SetRules(new[] { new KeyValuePair<string, string>(@"C:\Tools\nslookup.exe", "dns1") });
-        Check("Programm mit VPN-Regel fragt den Router weiter direkt (LAN)", eng.HandleOutbound(IpPacket.BuildUdpV4(lan, router, 51002, 53, q), 7, 3) == OutboundVerdict.Pass);
-        int before = SentCount();
+        lookup.Exe[901] = @"C:\Chrome\chrome.exe";
+        v = eng.HandleOutbound(IpPacket.BuildUdpV4(lan, router, 51002, 53, q), 7, 3);
+        Check("Eigene DNS-Anfrage eines Programms ohne Regel geht über den DNS-Tunnel",
+            v == OutboundVerdict.Tunneled && IpPacket.TryParse(Last(), out fi) && fi.DstV4 == dnsSrv, $"{v}");
+        IpPacket.TryParse(Last(), out fi);
+        Drain();
+        Rx(t, IpPacket.BuildUdpV4(dnsSrv, tunAddr, 53, fi.SrcPort, answer));
+        got = inj.Packets.TryTake(out back, 1000);
+        Check("… und die Antwort kommt beim Programm an", got && IpPacket.TryParse(back.Packet, out bi) && bi.DstPort == 51002 && bi.SrcV4 == router);
+
+        var t2 = new WgTunnel("dns2", "IN", WgConfig.Parse(DnsConf("DNS = 10.64.0.1\n")));
+        eng.AddTunnel(t2);
+        t2.Start();
+        eng.SetRules(new[] { new KeyValuePair<string, string>(@"C:\Chrome\chrome.exe", "dns2") });
+        eng.SetDnsServers(new Dictionary<string, uint> { ["dns1"] = dnsSrv, ["dns2"] = Ip("10.64.0.1") });
+        WgTunnel? sentVia = null;
+        eng.TunnelSendHook = (tt, p) => { sentVia = tt; lock (sent) sent.Add(p); };
+        v = eng.HandleOutbound(IpPacket.BuildUdpV4(lan, router, 51002, 53, q), 7, 3);
+        Check("Programm mit VPN-Regel fragt über seinen eigenen Tunnel und dessen DNS-Server",
+            v == OutboundVerdict.Tunneled && sentVia == t2 && IpPacket.TryParse(Last(), out fi) && fi.DstV4 == Ip("10.64.0.1"), $"{v} {sentVia?.Id}");
+        eng.SetDnsServers(new Dictionary<string, uint> { ["dns1"] = dnsSrv });
+        v = eng.HandleOutbound(IpPacket.BuildUdpV4(lan, router, 51002, 53, q), 7, 3);
+        Check("Tunnel des Programms ohne geeigneten DNS-Server → DNS-Tunnel", v == OutboundVerdict.Tunneled && sentVia == t, sentVia?.Id);
+        eng.SetDnsServers(new Dictionary<string, uint> { ["dns1"] = dnsSrv, ["dns2"] = Ip("10.64.0.1") });
+        eng.SetRules(new[] { new KeyValuePair<string, string>(@"C:\Chrome\chrome.exe", RoutingEngine.BlockRule) });
+        Check("Blockiertes Programm: DNS wird nicht umgeleitet", eng.HandleOutbound(IpPacket.BuildUdpV4(lan, Ip("8.8.8.8"), 51002, 53, q), 7, 3) == OutboundVerdict.Drop);
+        eng.SetRules(Array.Empty<KeyValuePair<string, string>>());
+        lookup.Ports[(IpProto.Udp, 51004)] = eng.OwnPid;
+        Check("Eigene Anfragen der App bleiben direkt", eng.HandleOutbound(IpPacket.BuildUdpV4(lan, router, 51004, 53, q), 7, 3) == OutboundVerdict.Pass);
+        t2.Stop();
+        eng.TunnelSendHook = (_, p) => { lock (sent) sent.Add(p); };
         eng.DnsServicePid = 0;
-        Check("Unbekannte Dnscache-PID → nichts umleiten", eng.HandleOutbound(IpPacket.BuildUdpV4(lan, router, 51000, 53, q), 7, 3) == OutboundVerdict.Pass);
+        Check("Dnscache-PID unbekannt → Anfrage wird wie jede andere umgeleitet", eng.HandleOutbound(IpPacket.BuildUdpV4(lan, router, 51000, 53, q), 7, 3) == OutboundVerdict.Tunneled);
         eng.DnsServicePid = 900;
+        int before = SentCount();
         eng.SetDnsRoute(null, 0);
         Check("Kein DNS-Tunnel → direkt", eng.HandleOutbound(IpPacket.BuildUdpV4(lan, router, 51000, 53, q), 7, 3) == OutboundVerdict.Pass && eng.DnsRouteTunnel == null);
         eng.SetDnsRoute("dns1", dnsSrv);
@@ -130,6 +157,9 @@ static partial class DnsTests
         Check("Fremde DNS-Antwort wird nicht eingespeist", !inj.Packets.TryTake(out _, 200));
 
         // Gesundheit
+        now += 10_100; // offene Anfragen aus den Tests oben verfallen lassen
+        eng.DnsUnansweredStreak("dns1");
+        eng.ResetDnsHealth("dns1");
         for (ushort p = 51020; p < 51023; p++)
         {
             lookup.Ports[(IpProto.Udp, p)] = 900;

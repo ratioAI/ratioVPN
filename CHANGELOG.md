@@ -12,14 +12,14 @@ Die Zeilen nach „EN:“ sind die englische Kurzfassung; beide erscheinen in de
 - Ersteinrichtung beim ersten Start, Diagnose-Export, Absturzprotokoll mit Version.
 - Abschnitt „Über“ mit Lizenzen und einem freiwilligen Link zum Unterstützen.
 - Länderwahl: ein Land statt eines Servers wählen (Programme und Automatik-Regeln); neue Seite „Länder-Tipps“ mit Quellen.
-- DNS durch das VPN: die Namensauflösung von Windows läuft durch einen verbundenen Tunnel; lokale Namen bleiben direkt.
+- DNS durch das VPN: Namensanfragen von Windows und von Browsern mit eigener Namensauflösung (Chrome, Edge) laufen durch einen verbundenen Tunnel; Programme mit VPN-Regel fragen über ihren eigenen Tunnel; lokale Namen bleiben direkt.
 
 EN: Ratio VPN is now for everyone: free, all features, no account, no telemetry.
 EN: Installer with clean uninstall; .NET no longer needs to be installed.
 EN: Updates via GitHub Releases: signed update description, verified installer, nothing without a click.
 EN: UI in English and German; first-run setup, diagnostics export, crash log with version.
 EN: Country selection: pick a country instead of a server (programs and autopilot rules); new “Country tips” page with sources.
-EN: DNS through the VPN: Windows name lookups go through a connected tunnel; local names stay direct.
+EN: DNS through the VPN: name lookups from Windows and from browsers with their own resolver (Chrome, Edge) go through a connected tunnel; programs with a VPN rule use their own tunnel; local names stay direct.
 
 ### Details
 

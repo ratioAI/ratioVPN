@@ -52,6 +52,9 @@ static partial class DnsTests
         Check("Automatisch: Tunnel in Benutzung wird gewählt", dns.TunnelId == b.Id && c.Engine.DnsRouteTunnel == b.Id, dns.TunnelId);
         Check("Zwischenspeicher wird beim Wechsel geleert", sys.Flushes == 1, $"{sys.Flushes}");
         Check("Dnscache-PID wird übernommen", c.Engine.DnsServicePid == 900);
+        Check("Jeder verbundene Tunnel meldet seinen DNS-Server (für Programme mit Regel)",
+            c.Engine.DnsServers.Count == 2 && c.Engine.DnsServers[a.Id] == Ip("10.2.0.1") && c.Engine.DnsServers[b.Id] == Ip("10.64.0.1"),
+            string.Join(",", c.Engine.DnsServers.Keys));
         dns.Step();
         Check("Ohne Änderung kein erneutes Leeren", sys.Flushes == 1);
         Check("Status nennt den Tunnel", dns.StatusText == "DNS: über B", dns.StatusText);
@@ -112,6 +115,7 @@ static partial class DnsTests
         c.Settings.DnsMode = "off";
         dns.Step();
         Check("Aus → direkt", dns.TunnelId == null && c.Engine.DnsRouteTunnel == null && dns.StatusText == "DNS: direkt – ausgeschaltet", dns.StatusText);
+        Check("Aus → auch Programme mit Regel fragen direkt", c.Engine.DnsServers.Count == 0);
         c.AssignProgram(chrome, "Chrome", null);
         Check("Ohne Regeln und ohne DNS-Tunnel ist die Umleitung aus", !cap.IsRunning);
         c.Settings.DnsMode = "auto";
