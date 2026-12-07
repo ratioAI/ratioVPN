@@ -33,7 +33,7 @@ jobs:
       - name: Tests
         run: dotnet run --project tests/RatioVPN.Tests -c Release
 
-      - name: Voraussetzungen prüfen (Update-Schlüssel, Spendenlink, Secret)
+      - name: Voraussetzungen prüfen (Update-Schlüssel, Secret)
         shell: pwsh
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}

@@ -117,11 +117,9 @@ int CheckAll()
         problems++;
         Console.Error.WriteLine("FEHLT: öffentlicher Update-Schlüssel. Einmalig „dotnet run --project tools/RatioVPN.ReleaseTool -- keygen“ ausführen und committen.");
     }
+    // Der Spendenlink ist freiwillig: ohne ihn fehlen der Knopf unter „Über“, das README-Abzeichen und das Installer-Kästchen.
     if (!ProjectLinks.SupportConfigured)
-    {
-        problems++;
-        Console.Error.WriteLine("FEHLT: Spendenlink. „dotnet run --project tools/RatioVPN.ReleaseTool -- set-support https://ko-fi.com/…“ ausführen und committen.");
-    }
+        Console.WriteLine("HINWEIS: Kein Spendenlink eingetragen – das Release erscheint ohne. Nachtragen mit „dotnet run --project tools/RatioVPN.ReleaseTool -- set-support https://ko-fi.com/…“.");
     var key = Environment.GetEnvironmentVariable(KeyEnv);
     if (!string.IsNullOrWhiteSpace(key) && !string.IsNullOrWhiteSpace(UpdateKey.PublicKey) && UpdateSigner.PublicKeyOf(key) != UpdateKey.PublicKey)
     {
