@@ -138,6 +138,11 @@ public partial class App : Application
         _dnsWatcher = new RatioVPN.Core.Windows.DnsQueryWatcher();
         var vm = new MainViewModel(_controller, ShellOptions.Default with { Stats = stats, Updates = updates, DnsQueries = _dnsWatcher })
             { StartupBanner = banner ?? "" };
+        _dnsWatcher.Stopped += reason =>
+        {
+            Log("Tipp-Vorschläge aus: DNS-Ereignisse beendet (" + reason + ")");
+            Dispatcher.BeginInvoke(new Action(() => vm.SuggestionsUnavailable = L.T("settings.suggestUnavailable", reason)));
+        };
         var watchError = _dnsWatcher.Start();
         if (watchError != null)
         {
