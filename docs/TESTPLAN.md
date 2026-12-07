@@ -58,7 +58,7 @@ Trag bei jedem Schritt ✔ oder ✘ ein. Ein ✘ in den Abschnitten 1–6 blocki
 | 4.3 | Sprache „Wie Windows“, neu starten | Sprache der VM | |
 | 4.4 | Einstellungen → Über | Version 3.0.0…, MIT, WinDivert LGPL v3, „kompatibel mit WireGuard®“ | |
 | 4.5 | „Lizenzen anzeigen“ | Beide Lizenztexte öffnen sich | |
-| 4.6 | „Ratio VPN unterstützen“ | Öffnet die Ko-fi-Seite im Browser. Der Link erscheint in der App **nur hier** | |
+| 4.6 | „Ratio VPN unterstützen“ (nur wenn ein Spendenlink eingetragen ist) | Öffnet die Ko-fi-Seite im Browser. Der Link erscheint in der App **nur hier**. Ohne Spendenlink fehlt der Knopf | |
 | 4.7 | „Diagnose exportieren“ | Zip mit `info.txt`, `fehler.log` (ggf. `absturz.log`). **Kein** `settings.json`, keine `.conf`, kein Schlüssel im Text | |
 | 4.8 | „Mit Windows starten“ einschalten, ab- und anmelden | Ratio VPN läuft minimiert, ohne UAC-Abfrage | |
 

@@ -5,10 +5,13 @@ alles; von Hand lädst du nichts hoch.
 
 ## Einmalig einrichten
 
-Diese Punkte kann nur der Inhaber des Repos erledigen. Solange einer fehlt, bricht der Release-Workflow im Schritt
-„Voraussetzungen prüfen“ mit einer klaren Meldung ab.
+Diese Punkte kann nur der Inhaber des Repos erledigen. Solange der Update-Schlüssel (Punkt 2) fehlt, bricht der
+Release-Workflow im Schritt „Voraussetzungen prüfen“ mit einer klaren Meldung ab.
 
-1. **Spendenlink eintragen**
+1. **Spendenlink eintragen** (freiwillig, geht auch nach dem ersten Release)
+
+   Ohne Spendenlink erscheint das Release trotzdem; dann fehlen der Knopf „Ratio VPN unterstützen“, das Abzeichen in
+   der README und das Kästchen auf der letzten Installer-Seite. Der Link kommt mit dem nächsten Release nach.
 
    ```
    dotnet run --project tools/RatioVPN.ReleaseTool -- set-support https://ko-fi.com/DEINNAME
@@ -32,7 +35,8 @@ Diese Punkte kann nur der Inhaber des Repos erledigen. Solange einer fehlt, bric
 
 3. **Zwei-Faktor-Anmeldung** für das GitHub-Konto einschalten (Voraussetzung für SignPath).
 
-4. **Prüfen:** `dotnet run --project tools/RatioVPN.ReleaseTool -- check` meldet „Alles eingetragen.“
+4. **Prüfen:** `dotnet run --project tools/RatioVPN.ReleaseTool -- check` meldet „Alles eingetragen.“ (ohne
+   Spendenlink zusätzlich einen Hinweis).
 
 ## Release veröffentlichen
 
