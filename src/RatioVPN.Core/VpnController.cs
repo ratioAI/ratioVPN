@@ -53,11 +53,15 @@ public sealed class VpnController : IDisposable
     /// <summary>Etwas hat sich geändert (Tunnelstatus, Regeln …). Kann aus beliebigem Thread kommen.</summary>
     public event Action? Changed;
 
+    /// <summary>PID → Programm (auch für die Tipp-Vorschläge).</summary>
+    public IProcessLookup Lookup { get; }
+
     public VpnController(SettingsStore store, ISecretProtector protector, IProcessLookup lookup, IPacketCapture? capture)
     {
         _store = store;
         _protector = protector;
         _capture = capture;
+        Lookup = lookup;
         Engine = new RoutingEngine(lookup, capture ?? (IPacketInjector)new NullInjector());
     }
 

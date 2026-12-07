@@ -58,6 +58,12 @@
                 </Grid>
             </Border>
 
+            <!-- ============ Vorschläge ============ -->
+            <StackPanel Visibility="{Binding HasSuggestions, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="{l:T suggest.cardTitle}" Style="{StaticResource SectionTitle}"/>
+                <ItemsControl ItemsSource="{Binding Suggestions}" ItemTemplate="{StaticResource SuggestionCard}"/>
+            </StackPanel>
+
             <!-- ============ Kacheln ============ -->
             <TextBlock Text="{l:T cockpit.protected}" Style="{StaticResource SectionTitle}"/>
 
