@@ -15,7 +15,22 @@
       "https://www.verbraucherzentrale.de/wissen/digitale-welt/onlinedienste/kein-geoblocking-mehr-beim-onlineshopping-32025",
       "https://commission.europa.eu/publications/consumer-market-study-online-market-segmentation-through-personalised-pricing-offers-european-union_en"
     ],
-    "checked": "2026-12-06"
+    "checked": "2026-12-06",
+    "trigger": {
+      "domains": [
+        "lufthansa.com",
+        "eurowings.com",
+        "ryanair.com",
+        "easyjet.com",
+        "avianca.com",
+        "latamairlines.com",
+        "skyscanner.de",
+        "skyscanner.net",
+        "kayak.de",
+        "momondo.de"
+      ],
+      "action": "abroad"
+    }
   },
   {
     "id": "hotel-preise-pruefen",
@@ -33,7 +48,17 @@
       "https://wien.arbeiterkammer.at/beratung/konsumentenschutz/reise/Preisdifferenzierung_bei_Onlinebuchungsplattformen_2025.pdf",
       "https://www.derstandard.at/story/3000000271600/was-es-wirklich-bringt-flug-hotel-oder-mietauto-ueber-vpn-zu-buchen"
     ],
-    "checked": "2026-12-06"
+    "checked": "2026-12-06",
+    "trigger": {
+      "domains": [
+        "booking.com",
+        "hotels.com",
+        "agoda.com",
+        "expedia.de",
+        "trivago.de"
+      ],
+      "action": "abroad"
+    }
   },
   {
     "id": "flug-direkt-airline",
@@ -119,7 +144,14 @@
       "https://help.steampowered.com/faqs/view/58D3-B80D-2943-3CC6",
       "https://www.pcgamer.com/steam-has-been-making-it-tougher-to-use-vpns-to-get-cheap-games"
     ],
-    "checked": "2026-12-06"
+    "checked": "2026-12-06",
+    "trigger": {
+      "domains": [
+        "store.steampowered.com",
+        "steamcommunity.com"
+      ],
+      "action": "home"
+    }
   },
   {
     "id": "youtube-premium-heimat",
@@ -152,7 +184,13 @@
     "sources": [
       "https://www.spotify.com/de/legal/end-user-agreement/"
     ],
-    "checked": "2026-12-06"
+    "checked": "2026-12-06",
+    "trigger": {
+      "domains": [
+        "spotify.com"
+      ],
+      "action": "home"
+    }
   },
   {
     "id": "ard-zdf-mediathek",
@@ -167,7 +205,14 @@
       "https://netzpolitik.org/2019/neues-aus-dem-fernsehrat-35-login-hilft-gegen-altersbeschraenkung-nicht-gegen-geoblocking/",
       "https://www.heise.de/tipps-tricks/ZDF-Livestream-im-Ausland-schauen-so-geht-s-6154025.html"
     ],
-    "checked": "2026-12-06"
+    "checked": "2026-12-06",
+    "trigger": {
+      "domains": [
+        "ardmediathek.de",
+        "zdf.de"
+      ],
+      "action": "country"
+    }
   },
   {
     "id": "orf-on",
@@ -181,7 +226,14 @@
     "sources": [
       "https://futurezone.at/netzpolitik/aus-fuer-geoblocking-inhalte-von-mediatheken-bleiben-gesperrt/400014262"
     ],
-    "checked": "2026-12-06"
+    "checked": "2026-12-06",
+    "trigger": {
+      "domains": [
+        "on.orf.at",
+        "tvthek.orf.at"
+      ],
+      "action": "country"
+    }
   },
   {
     "id": "play-srf",
@@ -196,7 +248,13 @@
       "https://www.srf.ch/play/tv/hilfe/geoblock",
       "https://www.srf.ch/sendungen/hallosrf/hallo-srf-srf-fast-grenzenlos"
     ],
-    "checked": "2026-12-06"
+    "checked": "2026-12-06",
+    "trigger": {
+      "domains": [
+        "play.srf.ch"
+      ],
+      "action": "country"
+    }
   },
   {
     "id": "bbc-iplayer",
@@ -211,7 +269,13 @@
       "https://www.ispreview.co.uk/index.php/2023/10/bbc-iplayer-users-in-the-uk-face-ip-based-geo-blocking-woes.html",
       "https://www.ispreview.co.uk/index.php/2026/01/bbc-considers-linking-online-iplayer-tv-accounts-to-uk-home-addresses.html"
     ],
-    "checked": "2026-12-06"
+    "checked": "2026-12-06",
+    "trigger": {
+      "domains": [
+        "bbc.co.uk"
+      ],
+      "action": "country"
+    }
   },
   {
     "id": "netflix-ausnehmen",
@@ -228,7 +292,13 @@
       "https://help.netflix.com/en/node/114701",
       "https://help.netflix.com/en/node/24853"
     ],
-    "checked": "2026-12-06"
+    "checked": "2026-12-06",
+    "trigger": {
+      "domains": [
+        "netflix.com"
+      ],
+      "action": "direct"
+    }
   },
   {
     "id": "eu-portabilitaet",
@@ -381,7 +451,18 @@
       "https://www.telekom.de/hilfe/internet-telefonie/sicherheit/wlan",
       "https://support.n26.com/de-de/sicherheit/kontosicherheit/login-beschraenkungen-in-sanktionslaendern"
     ],
-    "checked": "2026-12-06"
+    "checked": "2026-12-06",
+    "trigger": {
+      "domains": [
+        "paypal.com",
+        "sparkasse.de",
+        "comdirect.de",
+        "dkb.de",
+        "ing.de",
+        "n26.com"
+      ],
+      "action": "home"
+    }
   },
   {
     "id": "ungewohnte-anmeldung",

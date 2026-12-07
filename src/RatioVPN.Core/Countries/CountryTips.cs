@@ -3,11 +3,27 @@ using RatioVPN.Core.L10n;
 
 namespace RatioVPN.Core.Countries;
 
+/// <summary>Was ein Vorschlag bei einem Treffer tun würde (siehe Spec „Tipp-Vorschläge“).</summary>
+public enum TipAction
+{
+    /// <summary>Ein anderes Land ausprobieren (Preise).</summary>
+    Abroad,
+    /// <summary>Dienst braucht ein bestimmtes Land.</summary>
+    Country,
+    /// <summary>Dienst im Heimatland nutzen.</summary>
+    Home,
+    /// <summary>Dienst besser ohne VPN.</summary>
+    Direct,
+}
+
+/// <summary>Auslöser eines Tipps: Seitennamen (samt Unterdomains) und die Aktion.</summary>
+public sealed record TipTrigger(IReadOnlyList<string> Domains, TipAction Action);
+
 /// <summary>Ein Tipp: wofür welches Land nützlich ist – mit Begründung, Quelle und Prüfdatum.</summary>
 public sealed record CountryTip(
     string Id, string Category, string Title, IReadOnlyList<string> Countries, string Why, string? Caution,
     IReadOnlyList<string> Sources, DateOnly Checked,
-    string? TitleEn = null, string? WhyEn = null, string? CautionEn = null)
+    string? TitleEn = null, string? WhyEn = null, string? CautionEn = null, TipTrigger? Trigger = null)
 {
     private static bool English => L.Language != L.German;
 
@@ -40,6 +56,33 @@ public static class CountryTips
 
     public static IReadOnlyList<CountryTip> All => Loaded.Value;
 
+    private static readonly Lazy<Dictionary<string, CountryTip>> ByDomain = new(() =>
+    {
+        var d = new Dictionary<string, CountryTip>(StringComparer.Ordinal);
+        foreach (var t in All)
+            if (t.Trigger != null)
+                foreach (var name in t.Trigger.Domains) d.TryAdd(name, t);
+        return d;
+    });
+
+    /// <summary>
+    /// Tipp, dessen Auslöser diesen Namen trifft (der Name selbst oder eine Unterdomain eines Eintrags), samt dem
+    /// getroffenen Eintrag. null = kein Treffer.
+    /// </summary>
+    public static (CountryTip Tip, string Domain)? Match(string name)
+    {
+        name = name.Trim().TrimEnd('.').ToLowerInvariant();
+        var map = ByDomain.Value;
+        while (name.Length > 0)
+        {
+            if (map.TryGetValue(name, out var tip)) return (tip, name);
+            int dot = name.IndexOf('.');
+            if (dot < 0) break;
+            name = name[(dot + 1)..];
+        }
+        return null;
+    }
+
     private sealed class Raw
     {
         public string Id { get; set; } = "";
@@ -50,6 +93,28 @@ public static class CountryTips
         public string? Caution { get; set; }
         public List<string> Sources { get; set; } = new();
         public string Checked { get; set; } = "";
+        public RawTrigger? Trigger { get; set; }
+    }
+
+    private sealed class RawTrigger
+    {
+        public List<string> Domains { get; set; } = new();
+        public string Action { get; set; } = "";
+    }
+
+    private static TipTrigger? ToTrigger(RawTrigger? r)
+    {
+        if (r == null) return null;
+        TipAction? action = r.Action.Trim().ToLowerInvariant() switch
+        {
+            "abroad" => TipAction.Abroad,
+            "country" => TipAction.Country,
+            "home" => TipAction.Home,
+            "direct" => TipAction.Direct,
+            _ => null,
+        };
+        var domains = r.Domains.Select(d => d.Trim().TrimEnd('.').ToLowerInvariant()).Where(d => d.Length > 0).Distinct().ToList();
+        return action == null || domains.Count == 0 ? null : new TipTrigger(domains, action.Value);
     }
 
     private sealed class RawEn
@@ -77,7 +142,8 @@ public static class CountryTips
             .Select(r => new CountryTip(r.Id, r.Category, r.Title, r.Countries.Select(c => c.Trim()).ToList(), r.Why,
                 string.IsNullOrWhiteSpace(r.Caution) ? null : r.Caution, r.Sources,
                 DateOnly.TryParse(r.Checked, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : default,
-                en.GetValueOrDefault(r.Id)?.Title, en.GetValueOrDefault(r.Id)?.Why, en.GetValueOrDefault(r.Id)?.Caution))
+                en.GetValueOrDefault(r.Id)?.Title, en.GetValueOrDefault(r.Id)?.Why, en.GetValueOrDefault(r.Id)?.Caution,
+                ToTrigger(r.Trigger)))
             .OrderBy(t => Categories.ToList().IndexOf(t.Category) is var i && i < 0 ? int.MaxValue : i)
             .ToList();
     }

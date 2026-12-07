@@ -23,6 +23,7 @@ public partial class App : Application
     private EventWaitHandle? _showEvent;
     private VpnController? _controller;
     private TrayIcon? _tray;
+    private RatioVPN.Core.Windows.DnsQueryWatcher? _dnsWatcher;
     private MainWindow? _window;
     private bool _exiting;
     private RatioVPN.Core.Update.HttpUpdateTransport? _updateHttp;
@@ -134,7 +135,20 @@ public partial class App : Application
 
         _updateHttp = new RatioVPN.Core.Update.HttpUpdateTransport(MainViewModel.AppVersion);
         var updates = new RatioVPN.Core.Update.UpdateService(_updateHttp, RatioVPN.Core.Update.SemVer.Of(typeof(App).Assembly));
-        var vm = new MainViewModel(_controller, ShellOptions.Default with { Stats = stats, Updates = updates }) { StartupBanner = banner ?? "" };
+        _dnsWatcher = new RatioVPN.Core.Windows.DnsQueryWatcher();
+        var vm = new MainViewModel(_controller, ShellOptions.Default with { Stats = stats, Updates = updates, DnsQueries = _dnsWatcher })
+            { StartupBanner = banner ?? "" };
+        _dnsWatcher.Stopped += reason =>
+        {
+            Log("Tipp-Vorschläge aus: DNS-Ereignisse beendet (" + reason + ")");
+            Dispatcher.BeginInvoke(new Action(() => vm.SuggestionsUnavailable = L.T("settings.suggestUnavailable", reason)));
+        };
+        var watchError = _dnsWatcher.Start();
+        if (watchError != null)
+        {
+            Log("Tipp-Vorschläge aus: DNS-Ereignisse nicht lesbar (" + watchError + ")");
+            vm.SuggestionsUnavailable = L.T("settings.suggestUnavailable", watchError);
+        }
 
         // Zuverlässigkeit der letzten 24 h übernehmen (Statistik kennt Namen, die Automatik IDs)
         var idByName = _controller.Tunnels.GroupBy(t => t.Name, StringComparer.OrdinalIgnoreCase)
@@ -162,6 +176,11 @@ public partial class App : Application
         _tray = new TrayIcon(ShowWindow, ExitApp, () => vm.AutoPilotEnabled, v => vm.AutoPilotEnabled = v);
         vm.TrayStatusChanged += (status, tip) => _tray?.SetStatus(status, tip);
         vm.NotifyRequested += (title, text) => { if (_window?.IsVisible != true) _tray?.Notify(title, text); };
+        vm.SuggestionNotify += (title, text) =>
+        {
+            if (_window?.IsActive == true) return;
+            _tray?.Notify(title, text, () => { ShowWindow(); vm.CurrentPage = Page.Cockpit; });
+        };
         vm.UpdateOfferChanged += version =>
         {
             _tray?.SetUpdate(version.Length == 0 ? null : L.T("tray.update", version), () => { ShowWindow(); vm.CurrentPage = Page.Settings; });
@@ -234,6 +253,7 @@ public partial class App : Application
         _exiting = true;
         try { _window?.ViewModel.Stop(); } catch { }
         try { _controller?.Dispose(); } catch (Exception ex) { Log(ex.ToString()); }
+        _dnsWatcher?.Dispose();
         _tray?.Dispose();
         _updateHttp?.Dispose();
         _showEvent?.Set();

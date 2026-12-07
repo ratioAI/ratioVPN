@@ -53,11 +53,15 @@ public sealed class VpnController : IDisposable
     /// <summary>Etwas hat sich geändert (Tunnelstatus, Regeln …). Kann aus beliebigem Thread kommen.</summary>
     public event Action? Changed;
 
+    /// <summary>PID → Programm (auch für die Tipp-Vorschläge).</summary>
+    public IProcessLookup Lookup { get; }
+
     public VpnController(SettingsStore store, ISecretProtector protector, IProcessLookup lookup, IPacketCapture? capture)
     {
         _store = store;
         _protector = protector;
         _capture = capture;
+        Lookup = lookup;
         Engine = new RoutingEngine(lookup, capture ?? (IPacketInjector)new NullInjector());
     }
 
@@ -200,6 +204,30 @@ public sealed class VpnController : IDisposable
     public void SetDnsMode(string mode)
     {
         Settings.DnsMode = mode == "off" || Settings.Tunnels.Any(t => t.Id == mode) ? mode : "auto";
+        Save();
+        RaiseChanged();
+    }
+
+    /// <summary>Hauptschalter der Tipp-Vorschläge.</summary>
+    public void SetSuggestionsEnabled(bool enabled)
+    {
+        Settings.Suggestions.Enabled = enabled;
+        Save();
+        RaiseChanged();
+    }
+
+    /// <summary>Tipp dauerhaft nicht mehr vorschlagen.</summary>
+    public void DismissTip(string tipId)
+    {
+        if (!Settings.Suggestions.DismissedTips.Contains(tipId)) Settings.Suggestions.DismissedTips.Add(tipId);
+        Save();
+        RaiseChanged();
+    }
+
+    /// <summary>Alle weggeklickten Tipps wieder vorschlagen.</summary>
+    public void ResetDismissedTips()
+    {
+        Settings.Suggestions.DismissedTips.Clear();
         Save();
         RaiseChanged();
     }
