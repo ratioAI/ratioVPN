@@ -10,7 +10,10 @@ sealed class FakeDnsSystem : IDnsSystem
     public int? Pid = 900;
     public int Flushes;
     public List<string> Suffixes = new();
+    public List<System.Net.IPAddress> Servers = new();
     public int SuffixCalls;
+    public int NetworkVersion { get; set; }
+    public IReadOnlyCollection<System.Net.IPAddress> DirectDnsServers() => Servers;
     public int? DnscachePid() => Pid;
     public void FlushCache() => Flushes++;
     public IReadOnlyCollection<string> AdapterSuffixes() { SuffixCalls++; return Suffixes; }
@@ -77,6 +80,16 @@ static partial class DnsTests
         dns.Step();
         var qSuffix = IpPacket.BuildUdpV4(Ip("192.168.1.50"), Ip("192.168.1.1"), 52000, 53, DnsQ("pc.firma.example"));
         Check("Neue Adapter-Suffixe nach einer Minute", sys.SuffixCalls == calls + 1 && c.Engine.HandleOutbound(qSuffix, 7, 0) == OutboundVerdict.Pass);
+        int flushes = sys.Flushes;
+        sys.Servers.Add(System.Net.IPAddress.Parse("10.99.0.53"));
+        sys.NetworkVersion++;
+        dns.Step();
+        Check("Netzwerkwechsel: sofort neu einlesen und Zwischenspeicher leeren", sys.SuffixCalls == calls + 2 && sys.Flushes == flushes + 1);
+        var qCorp = IpPacket.BuildUdpV4(Ip("192.168.1.50"), Ip("10.99.0.53"), 52000, 53, DnsQ("intranet.corp.example.com"));
+        Check("DNS-Server eines anderen Adapters (Firmen-VPN) bleibt direkt", c.Engine.HandleOutbound(qCorp, 7, 0) == OutboundVerdict.Pass);
+        var qCorpTcp = TcpV4(Ip("192.168.1.50"), Ip("10.99.0.53"), 52001, 53, RatioVPN.Core.Net.TcpFlags.Syn);
+        lookup.Ports[(IpProto.Tcp, 52001)] = 900;
+        Check("… auch über TCP", c.Engine.HandleOutbound(qCorpTcp, 7, 0) == OutboundVerdict.Pass);
 
         // Gesundheit
         for (ushort p = 52010; p < 52013; p++)
@@ -104,6 +117,12 @@ static partial class DnsTests
         c.Settings.DnsMode = "auto";
         dns.Step();
         Check("Umleitung läuft wegen DNS auch ohne Regel", cap.IsRunning && dns.TunnelId != null);
+        Check("Nur für DNS: schmaler Filter (nur Port 53)", cap.DnsOnly);
+        int stops = cap.Stops;
+        c.AssignProgram(chrome, "Chrome", a.Id);
+        Check("Regel kommt dazu → voller Filter ohne Lücke (kein Stopp)", cap.IsRunning && !cap.DnsOnly && cap.Stops == stops && cap.ScopeSwitches == 1);
+        c.AssignProgram(chrome, "Chrome", null);
+        Check("Regel weg → wieder nur DNS", cap.IsRunning && cap.DnsOnly);
         c.Settings.DnsMode = b.Id;
         b.ForceStateForTest(TunnelState.Error);
         dns.Step();
@@ -115,6 +134,15 @@ static partial class DnsTests
         a.ForceStateForTest(TunnelState.Error); b.ForceStateForTest(TunnelState.Error);
         dns.Step();
         Check("Kein Tunnel verbunden", dns.TunnelId == null && dns.StatusText == "DNS: direkt – kein Tunnel verbunden", dns.StatusText);
+        Check("Ohne Tunnel und Regeln ist die Umleitung aus", !cap.IsRunning);
+        cap.FailNextStart = true;
+        a.ForceStateForTest(TunnelState.Connected);
+        dns.Step();
+        Check("Umleitung startet nicht → Status sagt die Wahrheit", c.CaptureError != null && dns.StatusText == "DNS: direkt – Umleitung nicht verfügbar", dns.StatusText);
+        c.RetryCapture();
+        dns.Step();
+        Check("Umleitung läuft wieder → Status nennt den Tunnel", c.CaptureError == null && dns.StatusText.StartsWith("DNS: über A"), dns.StatusText);
+        a.ForceStateForTest(TunnelState.Error);
         sys.Pid = null;
         dns.Step();
         Check("Unbekannte Dnscache-PID → 0", c.Engine.DnsServicePid == 0);

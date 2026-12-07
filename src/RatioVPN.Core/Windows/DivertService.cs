@@ -13,6 +13,8 @@ namespace RatioVPN.Core.Windows;
 public sealed class DivertService : IPacketCapture, IDisposable
 {
     private const string Filter = "outbound and !loopback and (tcp or udp)";
+    /// <summary>Nur DNS (wenn außer der Namensauflösung nichts umzuleiten ist): der übrige Verkehr bleibt ungebremst.</summary>
+    internal const string DnsFilter = "outbound and !loopback and (udp.DstPort == 53 or tcp.DstPort == 53)";
 
     /// <summary>So lange dürfen die Worker nach dem Shutdown die wartenden Pakete noch durchreichen.</summary>
     private static readonly TimeSpan DrainTimeout = TimeSpan.FromSeconds(1);
@@ -28,6 +30,10 @@ public sealed class DivertService : IPacketCapture, IDisposable
     public DivertService(IDivertNative native) => _native = native;
 
     public bool IsRunning => _session != null;
+    private volatile bool _dnsOnly;
+    private RoutingEngine? _engine;
+    private int _workerCount;
+    private readonly object _startLock = new();
     public long PacketsSeen => Interlocked.Read(ref _seen);
     private long _seen;
 
@@ -73,13 +79,41 @@ public sealed class DivertService : IPacketCapture, IDisposable
 
     public void Start(RoutingEngine engine, int workerCount = 0)
     {
-        if (_session != null) return;
-        var s = new Session(_native.Open(Filter));
-        int n = workerCount > 0 ? workerCount : Math.Clamp(Environment.ProcessorCount / 2, 2, 4);
+        lock (_startLock)
+        {
+            if (_session != null) return;
+            _engine = engine;
+            _workerCount = workerCount;
+            _session = Open(engine, workerCount, _dnsOnly);
+        }
+    }
+
+    private Session Open(RoutingEngine engine, int workerCount, bool dnsOnly)
+    {
+        var s = new Session(_native.Open(dnsOnly ? DnsFilter : Filter));
+        int n = dnsOnly ? 1 : workerCount > 0 ? workerCount : Math.Clamp(Environment.ProcessorCount / 2, 2, 4);
         for (int i = 0; i < n; i++)
             s.Workers.Add(new Thread(() => Worker(s, engine)) { IsBackground = true, Name = $"divert-{i}", Priority = ThreadPriority.AboveNormal });
-        _session = s;
         foreach (var t in s.Workers) t.Start();
+        return s;
+    }
+
+    /// <summary>
+    /// Filter umstellen. Läuft der Fang, wird zuerst das neue Handle geöffnet und dann das alte im Hintergrund beendet –
+    /// so gibt es keinen Moment ohne Umleitung (wichtig, wenn gerade eine Regel dazugekommen ist).
+    /// </summary>
+    public void SetScope(bool dnsOnly)
+    {
+        lock (_startLock)
+        {
+            if (_dnsOnly == dnsOnly) return;
+            var old = _session;
+            if (old == null || _engine == null) { _dnsOnly = dnsOnly; return; }
+            var fresh = Open(_engine, _workerCount, dnsOnly); // wirft bei Fehler: alter Fang läuft weiter
+            _dnsOnly = dnsOnly;
+            if (Interlocked.CompareExchange(ref _session, fresh, old) == old) Retire(old);
+            else Retire(fresh);
+        }
     }
 
     private unsafe void Worker(Session s, RoutingEngine engine)
@@ -150,6 +184,11 @@ public sealed class DivertService : IPacketCapture, IDisposable
     {
         var s = Interlocked.Exchange(ref _session, null);
         if (s == null) return;
+        Retire(s);
+    }
+
+    private void Retire(Session s)
+    {
         var t = new Thread(() => Shutdown(s)) { IsBackground = true, Name = "divert-stop" };
         lock (_stopping)
         {
