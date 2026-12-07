@@ -7,6 +7,7 @@ using System.Linq;
 using System.Windows.Media;
 using RatioVPN.Core;
 using RatioVPN.Core.Routing;
+using RatioVPN.Core.L10n;
 
 namespace RatioVPN.App;
 
@@ -91,7 +92,7 @@ public sealed class CockpitViewModel : ObservableObject
                 .Where(w => string.Equals(w.ExePath, r.ExePath, StringComparison.OrdinalIgnoreCase) && !instancePids.Contains(w.Pid))
                 .Select(w => w.Pid).Distinct().ToArray();
             var name = string.IsNullOrEmpty(r.DisplayName) ? Path.GetFileNameWithoutExtension(r.ExePath) : r.DisplayName;
-            wanted.Add(("r" + r.ExePath.ToLowerInvariant(), pids, r.ExePath, name, "Programm-Regel", r.TunnelId, null));
+            wanted.Add(("r" + r.ExePath.ToLowerInvariant(), pids, r.ExePath, name, L.T("cockpit.programRule"), r.TunnelId, null));
         }
 
         // Kacheln abgleichen (Reihenfolge der Automatik/Regeln beibehalten)
@@ -114,12 +115,12 @@ public sealed class CockpitViewModel : ObservableObject
             t.Badge = w.Badge;
             (t.StatusBrush, t.StatusText) = _vm.StatusFor(w.Tunnel);
             t.IsPulsing = w.Tunnel == RoutingEngine.BlockRule || tunnel?.State == RatioVPN.Core.WireGuard.TunnelState.Connecting;
-            t.TunnelName = tunnel?.Name ?? (w.Tunnel == RoutingEngine.BlockRule ? "keine Verbindung frei" : "direkt");
+            t.TunnelName = tunnel?.Name ?? (w.Tunnel == RoutingEngine.BlockRule ? L.T("cockpit.noneFree") : L.T("cockpit.direct"));
             t.Latency = tunnel?.LastHandshakeRtt is TimeSpan rtt ? $"{rtt.TotalMilliseconds:0} ms" : "–";
             var ip = tunnel != null ? c.Settings.Tunnels.FirstOrDefault(e => e.Id == tunnel.Id)?.LastPublicIp : null;
             t.PublicIp = string.IsNullOrEmpty(ip) ? "–" : ip;
             t.IsDimmed = w.Pids.Length == 0;
-            t.Since = w.Since is DateTime since ? FormatSince(DateTime.Now - since) : w.Pids.Length == 0 ? "nicht geöffnet" : "läuft";
+            t.Since = w.Since is DateTime since ? FormatSince(DateTime.Now - since) : w.Pids.Length == 0 ? L.T("cockpit.notOpen") : L.T("cockpit.running");
             if (shift) Sample(t, w.Pids);
         }
 
@@ -130,7 +131,7 @@ public sealed class CockpitViewModel : ObservableObject
         DataSinceStart = FormatBytes(c.Tunnels.Sum(t => t.RxBytes + t.TxBytes));
         Failures24h = c.Tunnels.Sum(t => ap.FailuresLast24h(t.Id)).ToString();
         DnsStatus = _vm.Dns.StatusText;
-        DnsCount = $"{_vm.Dns.Forwarded:N0} Anfragen über das VPN";
+        DnsCount = L.T("dns.count", _vm.Dns.Forwarded);
     }
 
     private void Sample(InstanceTile t, int[] pids)
@@ -182,10 +183,10 @@ public sealed class CockpitViewModel : ObservableObject
     }
 
     private static string FormatSince(TimeSpan d) =>
-        d.TotalMinutes < 1 ? "seit gerade eben"
-        : d.TotalHours < 1 ? $"seit {(int)d.TotalMinutes} min"
-        : d.TotalDays < 1 ? $"seit {(int)d.TotalHours} h {d.Minutes} min"
-        : $"seit {(int)d.TotalDays} T {d.Hours} h";
+        d.TotalMinutes < 1 ? L.T("cockpit.sinceNow")
+        : d.TotalHours < 1 ? L.T("cockpit.sinceMin", (int)d.TotalMinutes)
+        : d.TotalDays < 1 ? L.T("cockpit.sinceHours", (int)d.TotalHours, d.Minutes)
+        : L.T("cockpit.sinceDays", (int)d.TotalDays, d.Hours);
 
     internal static string FormatBytes(long b) => b switch
     {

@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using RatioVPN.Core.L10n;
 
 namespace RatioVPN.Core.Windows;
 
@@ -69,16 +70,11 @@ public static class WinDivertNative
 
     public static readonly IntPtr InvalidHandle = new(-1);
 
-    public static string DescribeError(int code) => code switch
+    // l10n-prefix: winerr.
+    public static string DescribeError(int code)
     {
-        2 => "WinDivert-Treiber (WinDivert64.sys) nicht gefunden – liegt er neben der .exe?",
-        5 => "Zugriff verweigert – Ratio VPN muss als Administrator laufen.",
-        87 => "Ungültiger Filter oder Parameter.",
-        577 => "Treibersignatur abgelehnt – Secure Boot/Antivirus blockiert WinDivert.",
-        654 => "Ein anderes Programm hat eine inkompatible WinDivert-Version geladen. PC neu starten.",
-        1060 => "WinDivert-Dienst konnte nicht installiert werden.",
-        1275 => "Treiber wurde blockiert (Antivirus/Kernel-Schutz).",
-        1753 => "Base Filtering Engine (BFE) ist deaktiviert.",
-        _ => $"Windows-Fehler {code}",
-    };
+        if (code is not (2 or 5 or 87 or 577 or 654 or 1060 or 1275 or 1753)) return RatioVPN.Core.L10n.L.T("winerr.other", code);
+        var key = "winerr." + code;
+        return RatioVPN.Core.L10n.L.T(key);
+    }
 }

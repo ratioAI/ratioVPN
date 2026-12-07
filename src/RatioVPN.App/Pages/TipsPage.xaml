@@ -1,11 +1,12 @@
 <UserControl x:Class="RatioVPN.App.Pages.TipsPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="clr-namespace:RatioVPN.App">
+             xmlns:local="clr-namespace:RatioVPN.App"
+             xmlns:l="clr-namespace:RatioVPN.App">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
         <StackPanel Margin="0,0,0,18">
             <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,14"
-                       Text="Wofür welches Land nützlich sein kann. Klick auf ein Land, um ein Programm darüber zu schicken – Ratio VPN nimmt dann einen freien Server dieses Landes und wechselt bei Ausfall nur innerhalb des Landes."/>
+                       Text="{l:T tips.intro}"/>
 
             <ItemsControl ItemsSource="{Binding Tips.Sections}">
                 <ItemsControl.ItemTemplate>
@@ -78,7 +79,7 @@
             </ItemsControl>
 
             <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,8,0,0"
-                       Text="Hinweise, keine Garantie. Preise und Angebote ändern sich. Wo ein Dienst VPNs in seinen Nutzungsbedingungen verbietet, steht ein Warnhinweis."/>
+                       Text="{l:T tips.disclaimer}"/>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

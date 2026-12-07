@@ -1,4 +1,5 @@
 using System.Linq;
+using RatioVPN.Core.L10n;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -18,10 +19,10 @@ public partial class TipsPage : UserControl
         var menu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Bottom };
         var programs = tips.Programs;
         if (programs.Count == 0)
-            menu.Items.Add(new MenuItem { Header = "Keine Programme – erst ein Programm öffnen oder hinzufügen", IsEnabled = false });
+            menu.Items.Add(new MenuItem { Header = L.T("tips.noPrograms"), IsEnabled = false });
         foreach (var p in programs.OrderBy(p => p.Name))
         {
-            var item = new MenuItem { Header = $"{p.Name} über {country.Label}" };
+            var item = new MenuItem { Header = L.T("tips.sendVia", p.Name, country.Label) };
             item.Click += (_, _) => tips.Send(p, country.Code);
             menu.Items.Add(item);
         }

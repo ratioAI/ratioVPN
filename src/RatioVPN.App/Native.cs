@@ -11,6 +11,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using RatioVPN.Core;
 using RatioVPN.Core.Settings;
+using RatioVPN.Core.L10n;
 
 namespace RatioVPN.App;
 
@@ -190,7 +191,7 @@ public sealed class DpapiProtector : ISecretProtector
             bool ok = protect
                 ? CryptProtectData(ref inBlob, "RatioVPN", IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, CRYPTPROTECT_UI_FORBIDDEN, ref outBlob)
                 : CryptUnprotectData(ref inBlob, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, CRYPTPROTECT_UI_FORBIDDEN, ref outBlob);
-            if (!ok) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(), "Schlüssel konnte nicht entschlüsselt werden (anderes Windows-Konto?).");
+            if (!ok) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(), L.T("native.dpapi"));
             var result = new byte[outBlob.cbData];
             Marshal.Copy(outBlob.pbData, result, 0, outBlob.cbData);
             return result;

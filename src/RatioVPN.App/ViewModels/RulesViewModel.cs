@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Input;
 using RatioVPN.Core;
 using RatioVPN.Core.Settings;
+using RatioVPN.Core.L10n;
 
 namespace RatioVPN.App;
 
@@ -71,7 +72,7 @@ public sealed class RuleItem : ObservableObject
             if (v == Entry.TitlePattern) { SetInputError(""); return; }
             if (AutoRuleEntry.CheckPattern(v) != null)
             {
-                SetInputError("Ungültiges Muster – wird nicht übernommen.");
+                SetInputError(L.T("auto.patternRejected"));
                 Raise();
                 return;
             }
@@ -110,8 +111,8 @@ public sealed class RuleItem : ObservableObject
 
     /// <summary>Wie die Regel erkennt: über Fenstertitel oder über den Prozess (auch ohne Fenster).</summary>
     public string KindText => string.IsNullOrWhiteSpace(Entry.TitlePattern)
-        ? (Entry.ExeList().Count == 0 ? "passt auf nichts" : "Prozess-Erkennung")
-        : "Fenster-Erkennung";
+        ? (Entry.ExeList().Count == 0 ? L.T("auto.kindNone") : L.T("auto.kindProcess"))
+        : L.T("auto.kindWindow");
 
     private string _matchText = "";
     public string MatchText { get => _matchText; set => Set(ref _matchText, value); }
@@ -138,7 +139,7 @@ public sealed class RulesViewModel : ObservableObject
     public RulesViewModel(MainViewModel vm)
     {
         _vm = vm;
-        AddRuleCommand = new RelayCommand(_ => Add(new AutoRuleEntry { Name = "Neue Regel", Mode = AutoRuleMode.Separate }));
+        AddRuleCommand = new RelayCommand(_ => Add(new AutoRuleEntry { Name = L.T("auto.newRule"), Mode = AutoRuleMode.Separate }));
         RemoveRuleCommand = new RelayCommand(p => Remove(p as RuleItem));
         MoveUpCommand = new RelayCommand(p => Move(p as RuleItem, -1));
         MoveDownCommand = new RelayCommand(p => Move(p as RuleItem, +1));
@@ -181,7 +182,7 @@ public sealed class RulesViewModel : ObservableObject
     private void Remove(RuleItem? r)
     {
         if (r == null) return;
-        var answer = MessageBox.Show($"Regel „{r.Name}“ löschen?\nProgramme, die nur durch diese Regel eine Verbindung hatten, behalten sie bis zum Neustart.",
+        var answer = MessageBox.Show(L.T("auto.deleteConfirm", r.Name),
             "Ratio VPN", MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (answer != MessageBoxResult.Yes) return;
         Entries.Remove(r.Entry);
@@ -225,10 +226,10 @@ public sealed class RulesViewModel : ObservableObject
             var (w, p) = counts.GetValueOrDefault(item.Entry.Id);
             int n = w + p;
             item.HasMatches = n > 0;
-            item.MatchText = !item.Enabled ? "ausgeschaltet"
-                : n == 0 ? "passt gerade auf nichts"
-                : w > 0 && p == 0 ? $"passt gerade auf {w} offene{(w == 1 ? "s Fenster" : " Fenster")}"
-                : $"passt gerade auf {n} laufende{(n == 1 ? "n Prozess" : " Prozesse")}";
+            item.MatchText = !item.Enabled ? L.T("auto.matchOff")
+                : n == 0 ? L.T("auto.matchNone")
+                : w > 0 && p == 0 ? (w == 1 ? L.T("auto.matchWindow") : L.T("auto.matchWindows", w))
+                : n == 1 ? L.T("auto.matchProcess") : L.T("auto.matchProcesses", n);
         }
 
         var exes = snapshot.Windows.Select(w => Path.GetFileName(w.ExePath)).Where(e => !string.IsNullOrEmpty(e))

@@ -1,6 +1,7 @@
 <UserControl x:Class="RatioVPN.App.Pages.ProgramsPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:RatioVPN.App"
              xmlns:local="clr-namespace:RatioVPN.App">
     <Grid>
         <Grid.RowDefinitions>
@@ -18,21 +19,21 @@
             <Grid>
                 <TextBox Style="{StaticResource DarkTextBox}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Padding="34,8,8,8"/>
                 <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" FontSize="13" Margin="13,0,0,0" IsHitTestVisible="False"/>
-                <TextBlock Text="Programm oder Fenster suchen …" Style="{StaticResource MutedText}" FontSize="13" Margin="35,0,0,0"
+                <TextBlock Text="{l:T programs.search}" Style="{StaticResource MutedText}" FontSize="13" Margin="35,0,0,0"
                            VerticalAlignment="Center" IsHitTestVisible="False"
                            Visibility="{Binding Search, Converter={StaticResource EmptyToCollapsed}, ConverterParameter=inverse}"/>
             </Grid>
             <Button Grid.Column="1" Style="{StaticResource BaseButton}" Margin="10,0,0,0" Click="OnAddProgram"
-                    ToolTip="Für Programme ohne Fenster (z. B. Hintergrunddienste, Skripte)">
+                    ToolTip="{l:T programs.addTip}">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE710;" FontSize="12" Foreground="{StaticResource Text}" Margin="0,0,8,0"/>
-                    <TextBlock Text="Programm hinzufügen"/>
+                    <TextBlock Text="{l:T programs.add}"/>
                 </StackPanel>
             </Button>
         </Grid>
 
         <TextBlock Grid.Row="1" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="2,0,8,12" FontSize="12.5"
-                   Text="Läuft ein Programm mehrfach als eigener Prozess (z. B. mehrere Minecraft-Fenster), kannst du jedem Fenster darunter eine eigene Verbindung geben. Bestehende Verbindungen eines Programms brechen beim Umstellen kurz ab."/>
+                   Text="{l:T programs.hint}"/>
 
         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
             <ItemsControl ItemsSource="{Binding Programs}" Margin="0,0,0,16">
@@ -84,7 +85,7 @@
                                                     <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
                                                         <TextBlock Text="{Binding Title}" FontSize="13" TextTrimming="CharacterEllipsis"/>
                                                         <TextBlock Style="{StaticResource MutedText}" Margin="0,1,0,0">
-                                                            <Run Text="Eigener Prozess"/> <Run Text="{Binding Pid, Mode=OneWay}"/>
+                                                            <Run Text="{l:T programs.ownProcess}"/> <Run Text="{Binding Pid, Mode=OneWay}"/>
                                                         </TextBlock>
                                                     </StackPanel>
                                                     <Border Grid.Column="1" CornerRadius="8" Padding="9,4" Margin="0,0,12,0" VerticalAlignment="Center" Background="#0AFFFFFF">

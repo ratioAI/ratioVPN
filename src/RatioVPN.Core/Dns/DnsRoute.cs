@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 using RatioVPN.Core.Countries;
+using RatioVPN.Core.L10n;
 using RatioVPN.Core.Net;
 using RatioVPN.Core.WireGuard;
 
@@ -29,7 +30,7 @@ public sealed class DnsRoute
     private int _networkVersion;
 
     public string? TunnelId { get; private set; }
-    public string StatusText { get; private set; } = "DNS: direkt – kein Tunnel verbunden";
+    public string StatusText { get; private set; } = L.T("dns.noTunnel");
     public long Forwarded => _c.Engine.DnsForwarded;
 
     public DnsRoute(VpnController c, AutoPilot ap, IDnsSystem sys, Func<DateTime>? clock = null)
@@ -111,20 +112,20 @@ public sealed class DnsRoute
 
     private string Status(bool off, bool auto, string mode, WgTunnel? pick, List<WgTunnel> usable, IReadOnlyList<WgTunnel> tunnels)
     {
-        if (off) return "DNS: direkt – ausgeschaltet";
-        if (pick != null && _c.CaptureError != null) return "DNS: direkt – Umleitung nicht verfügbar";
+        if (off) return L.T("dns.off");
+        if (pick != null && _c.CaptureError != null) return L.T("dns.noCapture");
         if (pick != null)
         {
             var land = _ap.Countries.IsConfirmed(pick.Id) ? _ap.Countries.EffectiveCountry(pick.Id) : "";
-            return land.Length > 0 ? $"DNS: über {pick.Name} ({CountryNames.Label(land)})" : $"DNS: über {pick.Name}";
+            return land.Length > 0 ? L.T("dns.viaCountry", pick.Name, CountryNames.Label(land)) : L.T("dns.via", pick.Name);
         }
         var silent = usable.FirstOrDefault(t => _bad.ContainsKey(t.Id));
-        if (silent != null) return $"DNS: direkt – DNS-Server von {silent.Name} antwortet nicht";
+        if (silent != null) return L.T("dns.silent", silent.Name);
         if (!auto)
         {
             var fixedTunnel = tunnels.FirstOrDefault(t => t.Id == mode);
-            if (fixedTunnel != null) return $"DNS: direkt – {fixedTunnel.Name} ist nicht verbunden";
+            if (fixedTunnel != null) return L.T("dns.notConnected", fixedTunnel.Name);
         }
-        return "DNS: direkt – kein Tunnel verbunden";
+        return L.T("dns.noTunnel");
     }
 }
