@@ -117,6 +117,8 @@ public sealed class SettingsStore
         /// <summary>Länderwahl je Programm (ExePath → Land).</summary>
         public Dictionary<string, string>? RuleCountries { get; set; }
         public Dictionary<string, TunnelCountry>? TunnelCountries { get; set; }
+        /// <summary>Namensauflösung durch das VPN ("auto", "off" oder Tunnel-ID).</summary>
+        public string? DnsMode { get; set; }
     }
 
     private sealed class TunnelCountry
@@ -188,6 +190,7 @@ public sealed class SettingsStore
                     if (t.DetectedCountry.Length == 0) { t.DetectedCountry = tc.Detected; t.DetectedCountryAt = tc.At; }
                     if (t.CountryOverride.Length == 0) t.CountryOverride = tc.Override;
                 }
+            if (!string.IsNullOrEmpty(x.DnsMode) && s.DnsMode == "auto") s.DnsMode = x.DnsMode;
             if (x.AutoWindowRules != null)
                 foreach (var r in s.WindowRules)
                     if (x.AutoWindowRules.Any(m => m.Pid == r.Pid && m.StartTimeTicks == r.StartTimeTicks)) r.Auto = true;
@@ -216,6 +219,7 @@ public sealed class SettingsStore
                 .ToDictionary(g => g.Key, g => g.First().Country, StringComparer.OrdinalIgnoreCase),
             TunnelCountries = s.Tunnels.Where(t => t.DetectedCountry.Length > 0 || t.CountryOverride.Length > 0).GroupBy(t => t.Id)
                 .ToDictionary(g => g.Key, g => new TunnelCountry { Detected = g.First().DetectedCountry, At = g.First().DetectedCountryAt, Override = g.First().CountryOverride }),
+            DnsMode = s.DnsMode,
         };
         var xtmp = ExtrasPath + ".tmp";
         File.WriteAllText(xtmp, JsonSerializer.Serialize(extras, Options));

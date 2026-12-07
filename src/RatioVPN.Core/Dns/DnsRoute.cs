@@ -72,7 +72,7 @@ public sealed class DnsRoute
         }
         foreach (var id in _bad.Where(kv => kv.Value <= now).Select(kv => kv.Key).ToList()) _bad.Remove(id);
 
-        var mode = _c.Settings.DnsMode;
+        var mode = _c.Settings.DnsMode ?? "auto";
         bool off = mode == "off";
         bool auto = off || mode == "auto" || mode.Length == 0 || tunnels.All(t => t.Id != mode);
         var usable = tunnels.Where(t => (auto || t.Id == mode) && _ap.IsReady(t.Id) && ServerFor(t.Config) != null).ToList();

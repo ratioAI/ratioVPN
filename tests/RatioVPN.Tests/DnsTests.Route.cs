@@ -125,3 +125,44 @@ static partial class DnsTests
         try { Directory.Delete(dir, true); } catch { }
     }
 }
+
+static partial class DnsTests
+{
+    public static void Settings(CheckFn Check)
+    {
+        Console.WriteLine("DNS-Einstellung speichern:");
+        var dir = Path.Combine(Path.GetTempPath(), "ratiovpn-test-" + Guid.NewGuid().ToString("N"));
+        var path = Path.Combine(dir, "settings.json");
+        var c = new VpnController(new SettingsStore(path), new PlainProtector(), new FakeLookup(), null);
+        c.Start();
+        Check("Standard ist Automatisch", c.Settings.DnsMode == "auto");
+        c.SetDnsMode("off");
+        var c2 = new VpnController(new SettingsStore(path), new PlainProtector(), new FakeLookup(), null);
+        c2.Start();
+        Check("„Aus“ übersteht einen Neustart", c2.Settings.DnsMode == "off", c2.Settings.DnsMode);
+        c2.Dispose();
+
+        // Version 1.0 hat zwischendurch gespeichert: kennt weder DnsMode noch AutoRules
+        var node = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        node.Remove("DnsMode");
+        node["AutoRules"] = null;
+        File.WriteAllText(path, node.ToJsonString());
+        var c3 = new VpnController(new SettingsStore(path), new PlainProtector(), new FakeLookup(), null);
+        c3.Start();
+        Check("Nach einem Start von 1.0 aus settings.v2.json wiederhergestellt", c3.Settings.DnsMode == "off", c3.Settings.DnsMode);
+        c3.Dispose();
+
+        var b = c.ImportConfig("B.conf", DnsConf());
+        c.SetDnsMode(b.Id);
+        Check("Fester Tunnel wird gespeichert", c.Settings.DnsMode == b.Id);
+        c.RemoveTunnel(b.Id);
+        var c4 = new VpnController(new SettingsStore(path), new PlainProtector(), new FakeLookup(), null);
+        c4.Start();
+        Check("Fester Tunnel gelöscht → Automatisch (gespeichert)", c.Settings.DnsMode == "auto" && c4.Settings.DnsMode == "auto", c4.Settings.DnsMode);
+        c4.Dispose();
+        c.SetDnsMode("gibtsnicht");
+        Check("Unbekannter Wert → Automatisch", c.Settings.DnsMode == "auto");
+        c.Dispose();
+        try { Directory.Delete(dir, true); } catch { }
+    }
+}
