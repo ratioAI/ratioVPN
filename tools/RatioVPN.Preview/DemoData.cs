@@ -82,7 +82,20 @@ internal sealed class DemoData : IDisposable
         // DNS über den niederländischen Server (fest gewählt, damit die Vorschau immer dasselbe zeigt)
         Controller.SetDnsMode(tunnels.First(t => t.Name == "wg-NL-12").Id);
 
-        Options = new ShellOptions(_ => Snapshot, QueryAutostart: false, EnableIpChecks: false, Stats: Stats, DnsSystem: new DemoDnsSystem());
+        Options = new ShellOptions(_ => Snapshot, QueryAutostart: false, EnableIpChecks: false, Stats: Stats, DnsSystem: new DemoDnsSystem(),
+            DnsQueries: Queries);
+    }
+
+    /// <summary>Vorschau: gefälschte Namensanfragen für die Vorschlagskarte.</summary>
+    public DemoQueries Queries { get; } = new();
+
+    /// <summary>Chrome (über Indien) ruft netflix.com auf → Vorschlag „ohne VPN“, unabhängig von der Region des Rechners.</summary>
+    public void SendDemoQueries() => Queries.Send(NoLookup.ChromePid, "www.netflix.com");
+
+    public sealed class DemoQueries : RatioVPN.Core.Countries.IDnsQuerySource
+    {
+        public event Action<int, string>? Query;
+        public void Send(int pid, string name) => Query?.Invoke(pid, name);
     }
 
     /// <summary>Vorschau: kein echter Windows-Dienst, nichts wird umgeleitet oder geleert.</summary>
@@ -171,6 +184,7 @@ internal sealed class DemoData : IDisposable
     private sealed class NoLookup : IProcessLookup
     {
         public int? GetPid(byte protocol, ushort localPort, bool v6, bool requireFresh) => null;
-        public string? GetExePath(int pid) => null;
+        public const int ChromePid = 5151;
+        public string? GetExePath(int pid) => pid == ChromePid ? @"C:\Program Files\Google\Chrome\Application\chrome.exe" : null;
     }
 }

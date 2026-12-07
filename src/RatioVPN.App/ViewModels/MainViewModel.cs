@@ -31,7 +31,8 @@ public sealed record ShellOptions(
     bool EnableIpChecks = true,
     RatioVPN.Core.Stats.StatsStore? Stats = null,
     RatioVPN.Core.Dns.IDnsSystem? DnsSystem = null,
-    RatioVPN.Core.Update.UpdateService? Updates = null)
+    RatioVPN.Core.Update.UpdateService? Updates = null,
+    IDnsQuerySource? DnsQueries = null)
 {
     public static ShellOptions Default => new(SystemScanner.Take);
 }
@@ -105,6 +106,28 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Wählt den Tunnel für die Namensauflösung von Windows.</summary>
     public RatioVPN.Core.Dns.DnsRoute Dns { get; }
     public CockpitViewModel Cockpit { get; }
+    /// <summary>Tipp-Vorschläge (null ohne Quelle für Namensanfragen, z. B. in Tests).</summary>
+    public TipSuggester? Suggester { get; }
+    public ObservableCollection<SuggestionItem> Suggestions { get; } = new();
+    public bool HasSuggestions => Suggestions.Count > 0;
+    /// <summary>Meldung „Tipp für …“ (Titel, Text); die App zeigt sie nur, wenn das Fenster nicht aktiv ist.</summary>
+    public event Action<string, string>? SuggestionNotify;
+    public ICommand ResetDismissedTipsCommand { get; }
+
+    public bool SuggestionsEnabled
+    {
+        get => Controller.Settings.Suggestions.Enabled;
+        set { Controller.SetSuggestionsEnabled(value); Raise(); }
+    }
+
+    private string _suggestionsUnavailable = "";
+    /// <summary>Grund, warum Vorschläge nicht gehen ("" = alles gut).</summary>
+    public string SuggestionsUnavailable
+    {
+        get => _suggestionsUnavailable;
+        set { if (Set(ref _suggestionsUnavailable, value)) Raise(nameof(HasSuggestionsProblem)); }
+    }
+    public bool HasSuggestionsProblem => _suggestionsUnavailable.Length > 0;
     public RulesViewModel Rules { get; }
 
     /// <summary>Status für das Symbol im Infobereich (nur bei Änderung).</summary>
@@ -240,6 +263,7 @@ public sealed partial class MainViewModel : ObservableObject
             Countries.Step(); // Länderwahl der Programme zuerst – die Automatik weicht deren Servern aus
             AutoPilot.Step(_lastSnapshot);
             Dns.Step();
+            StepSuggestions();
             IpChecks?.Tick();
             Rules.Refresh(_lastSnapshot);
         }
@@ -248,6 +272,29 @@ public sealed partial class MainViewModel : ObservableObject
             App.Log("Automatik: " + ex);
         }
         RefreshPrograms();
+    }
+
+    private void StepSuggestions()
+    {
+        if (Suggester == null) return;
+        foreach (var s in Suggester.Step())
+            SuggestionNotify?.Invoke(TipSuggester.NotifyTitle(s), TipSuggester.NotifyText(s));
+    }
+
+    private void RefreshSuggestions()
+    {
+        var d = Application.Current?.Dispatcher;
+        if (d != null && !d.CheckAccess()) { d.BeginInvoke(new Action(RefreshSuggestions)); return; }
+        if (Suggester == null) return;
+        Suggestions.Clear();
+        foreach (var s in Suggester.Cards) Suggestions.Add(new SuggestionItem(s, Suggester));
+        Raise(nameof(HasSuggestions));
+    }
+
+    private static string HomeCountry()
+    {
+        try { return System.Globalization.RegionInfo.CurrentRegion.TwoLetterISORegionName; }
+        catch { return ""; }
     }
 
     private void OnAutoPilotEvent(AutoPilotEvent e)
@@ -295,6 +342,13 @@ public sealed partial class MainViewModel : ObservableObject
         Rules = new RulesViewModel(this);
         Stats = new StatsViewModel(_options.Stats);
         Tips = new TipsViewModel(this);
+        if (_options.DnsQueries != null)
+        {
+            Suggester = new TipSuggester(controller, AutoPilot, controller.Lookup, _options.DnsQueries, () => DateTime.Now,
+                HomeCountry(), Environment.ProcessId);
+            Suggester.CardsChanged += RefreshSuggestions;
+        }
+        ResetDismissedTipsCommand = new RelayCommand(_ => Suggester?.ResetDismissed(), _ => Controller.Settings.Suggestions.DismissedTips.Count > 0);
         NavigateCommand = new RelayCommand(p =>
         {
             if (p is Page page) CurrentPage = page;

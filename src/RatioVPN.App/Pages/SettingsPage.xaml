@@ -48,6 +48,28 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xEA80;" FontSize="18" Margin="0,0,14,0" VerticalAlignment="Top" Foreground="{StaticResource AccentHover}"/>
+                    <StackPanel Grid.Column="1" Margin="0,0,16,0">
+                        <TextBlock Text="{l:T settings.suggestTitle}" Style="{StaticResource H2}"/>
+                        <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="12.5"
+                                   Text="{l:T settings.suggestText}"/>
+                        <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="12.5"
+                                   Text="{l:T settings.suggestPrivacy}"/>
+                        <TextBlock Text="{Binding SuggestionsUnavailable}" Foreground="{StaticResource Warning}" TextWrapping="Wrap" Margin="0,6,0,0" FontSize="12"
+                                   Visibility="{Binding HasSuggestionsProblem, Converter={StaticResource BoolToVis}}"/>
+                        <Button Content="{l:T settings.suggestReset}" Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="0,6,0,0"
+                                Command="{Binding ResetDismissedTipsCommand}"/>
+                    </StackPanel>
+                    <CheckBox Grid.Column="2" Style="{StaticResource Switch}" IsChecked="{Binding SuggestionsEnabled}" VerticalAlignment="Center"/>
+                </Grid>
+            </Border>
+            <Border Style="{StaticResource Card}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE7E8;" FontSize="18" Margin="0,0,14,0" VerticalAlignment="Top" Foreground="{StaticResource AccentHover}"/>
                     <StackPanel Grid.Column="1" Margin="0,0,16,0">
                         <TextBlock Text="{l:T settings.autostart}" Style="{StaticResource H2}"/>

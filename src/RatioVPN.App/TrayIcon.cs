@@ -22,6 +22,7 @@ public sealed class TrayIcon : IDisposable
     private readonly Forms.ToolStripMenuItem _autoItem;
     private readonly Forms.ToolStripMenuItem _updateItem;
     private Action? _updateClick;
+    private Action? _balloonClick;
     private TrayStatus? _status;
     private bool _hintShown;
 
@@ -48,6 +49,8 @@ public sealed class TrayIcon : IDisposable
         menu.Opening += (_, _) => _autoItem.Checked = getAutoPilot?.Invoke() ?? false;
         _icon.ContextMenuStrip = menu;
         _icon.DoubleClick += (_, _) => open();
+        _icon.BalloonTipClicked += (_, _) => (_balloonClick ?? open)();
+        _icon.BalloonTipClosed += (_, _) => _balloonClick = null;
         _icon.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) open(); };
     }
 
@@ -112,7 +115,11 @@ public sealed class TrayIcon : IDisposable
     }
 
     /// <summary>Hinweis-Blase (z. B. wichtiges Automatik-Ereignis).</summary>
-    public void Notify(string title, string text) => _icon.ShowBalloonTip(5000, title, text, Forms.ToolTipIcon.Info);
+    public void Notify(string title, string text, Action? onClick = null)
+    {
+        _balloonClick = onClick;
+        _icon.ShowBalloonTip(5000, title, text, Forms.ToolTipIcon.Info);
+    }
 
     public void ShowHintOnce()
     {

@@ -8,6 +8,12 @@
             <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,14"
                        Text="{l:T tips.intro}"/>
 
+            <!-- ============ Vorschläge ============ -->
+            <StackPanel Visibility="{Binding HasSuggestions, Converter={StaticResource BoolToVis}}" Margin="0,0,0,8">
+                <TextBlock Text="{l:T suggest.cardTitle}" Style="{StaticResource SectionTitle}" Margin="0,0,0,10"/>
+                <ItemsControl ItemsSource="{Binding Suggestions}" ItemTemplate="{StaticResource SuggestionCard}"/>
+            </StackPanel>
+
             <ItemsControl ItemsSource="{Binding Tips.Sections}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="{x:Type local:TipSection}">
