@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using RatioVPN.Core.L10n;
 
 namespace RatioVPN.Core.Settings;
 
@@ -32,7 +33,7 @@ public sealed class AutoRuleEntry
     /// <summary>Nur Server dieses Landes vergeben ("" = alle Länder).</summary>
     public string Country { get; set; } = "";
 
-    public const string InvalidPatternText = "Ungültiges Muster – die Regel passt auf nichts.";
+    public static string InvalidPatternText => RatioVPN.Core.L10n.L.T("autopilot.patternInvalid");
 
     /// <summary>Fehlertext für ein ungültiges Titelmuster oder null (leer = Prozessregel, gültig).</summary>
     public static string? CheckPattern(string pattern)
@@ -86,4 +87,12 @@ public sealed class UiSettings
 {
     /// <summary>Hinweis im Infobereich bei wichtigen Automatik-Ereignissen.</summary>
     public bool NotifyImportant { get; set; } = true;
+    /// <summary>Sprache der Oberfläche: "de", "en" oder "" = wie Windows.</summary>
+    public string Language { get; set; } = "";
+    /// <summary>Beim Start und alle 24 h nach einer neuen Version suchen (lädt nichts ohne Klick).</summary>
+    public bool CheckUpdates { get; set; } = true;
+    /// <summary>Auch Vorabversionen (-beta) anbieten.</summary>
+    public bool BetaUpdates { get; set; }
+    /// <summary>Die Ersteinrichtung wurde abgeschlossen oder übersprungen.</summary>
+    public bool FirstRunDone { get; set; }
 }

@@ -1618,6 +1618,9 @@ static Process StartSleeper()
     return Process.Start(psi)!;
 }
 
+// ---------------------------------------------------------------- Ratio VPN 3.0
+V3Tests.Run((name, ok, detail) => Check(name, ok, detail));
+
 // ---------------------------------------------------------------- End-to-End
 if (args.Length > 0)
 {
