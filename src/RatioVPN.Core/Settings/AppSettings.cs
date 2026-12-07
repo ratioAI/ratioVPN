@@ -65,6 +65,8 @@ public sealed class AppSettings
     public List<TunnelEntry> Tunnels { get; set; } = new();
     public List<RuleEntry> Rules { get; set; } = new();
     public bool KillSwitch { get; set; } = true;
+    /// <summary>Namensauflösung durch das VPN: "auto", "off" oder eine Tunnel-ID.</summary>
+    public string DnsMode { get; set; } = "auto";
     public bool StartMinimized { get; set; }
     public bool MinimizeToTray { get; set; } = true;
 }

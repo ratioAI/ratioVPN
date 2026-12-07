@@ -1611,6 +1611,7 @@ else
 DnsTests.Names((n, ok, d) => Check(n, ok, d));
 DnsTests.Packets((n, ok, d) => Check(n, ok, d));
 DnsTests.Engine((n, ok, d) => Check(n, ok, d));
+DnsTests.Route((n, ok, d) => Check(n, ok, d));
 
 static Process StartSleeper()
 {
