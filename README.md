@@ -52,6 +52,11 @@ Ratio VPN ist **kostenlos und Open Source (MIT)**: alle Funktionen für alle, oh
 - **Automatik-Regeln mit Land**: Im Regel-Editor lässt sich festlegen, dass nur Server eines Landes vergeben werden. Laufende Kopien behalten ihren Server; ein Programm mit Länderwahl nimmt ihnen nie einen weg.
 - **Land wird erkannt**: Die IP-Prüfung fragt `cloudflare.com/cdn-cgi/trace` durch den Tunnel ab und erhält IP und Land in einer Antwort. Verbindungen ohne bekanntes Land werden einmal kurz nacheinander verbunden, geprüft und wieder getrennt. Unter *Verbindungen* lässt sich das Land von Hand korrigieren.
 - **Länder-Tipps**: Eine eigene Seite zeigt, wofür welches Land nützlich sein kann (Reisen, Einkaufen & Abos, Streaming & Medien, Freiheit & Zensur, Sicherheit unterwegs) – jeweils mit Begründung, Quelle, Prüfdatum und Warnhinweis, wo ein Dienst VPNs verbietet. Ein Klick auf ein Land schickt ein Programm darüber. Die Tipps liegen in der App und werden nicht aus dem Internet geladen.
+- **Tipp-Vorschläge**: Ruft ein Programm eine passende Seite auf (z. B. Firefox `lufthansa.com`, Steam über einen Server im Ausland, Netflix über ein VPN), schlägt Ratio VPN den Tipp von selbst vor: als Karte „Passt gerade zu dir“ im Cockpit und auf „Länder-Tipps“ und, wenn das Fenster nicht aktiv ist, als Meldung im Infobereich. Ein Klick setzt die Länderwahl bzw. „ohne VPN“.
+  - Vorgeschlagen wird nur, was etwas ändert, und nur ein Land, für das du einen Server hast. Für Programme ohne VPN gilt die Region von Windows als Heimatland.
+  - Höchstens eine Meldung pro Tipp und Tag; „Später“ blendet die Karte für heute aus, „Nicht mehr zeigen“ dauerhaft. Abschaltbar unter Einstellungen → Tipp-Vorschläge.
+  - Privatsphäre: Ratio VPN liest dafür die DNS-Ereignisse von Windows und vergleicht die Namen nur im Speicher mit den Tipps. Nichts davon wird gespeichert, protokolliert oder gesendet; gemerkt werden nur weggeklickte Tipps.
+  - Grenze: Chrome und Edge lösen Namen meist selbst auf, ebenso jeder Browser mit „Sicheres DNS“ (DoH). Diese Aufrufe sieht Windows nicht, also gibt es dafür keine Vorschläge. Firefox ohne DoH, Steam, Spotify und die meisten anderen Programme sind sichtbar.
 
 Was sich mit 3.0 geändert hat, steht im [CHANGELOG](CHANGELOG.md).
 
