@@ -47,6 +47,9 @@ It transfers information to other networked systems only in these cases:
 - **Public IP check:** when the user clicks *Check IP* (or for connections in use by the autopilot, and once for
   connections whose country is not yet known), the app asks `www.cloudflare.com/cdn-cgi/trace` for the public IP
   address and country through the respective VPN connection.
+- **Name resolution (DNS):** unless turned off under *Settings*, DNS lookups of the Windows system resolver are sent
+  through a connected VPN tunnel to the DNS server named in that connection's configuration file (or `1.1.1.1` if the
+  file names none). Without a connected tunnel they go out directly as before.
 - **Discord notifications:** only if the user enters a Discord webhook URL, event messages are sent to that webhook.
 
 GitHub's handling of the update request is described in the

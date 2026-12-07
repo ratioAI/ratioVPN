@@ -29,6 +29,10 @@
                             <TextBlock Text="{Binding StatusTitle}" FontFamily="{StaticResource DisplayFont}" FontSize="28" FontWeight="SemiBold"
                                        Foreground="{Binding StatusBrush}"/>
                             <TextBlock Text="{Binding StatusSubtitle}" Style="{StaticResource MutedText}" FontSize="13" Margin="0,2,0,0"/>
+                            <TextBlock Style="{StaticResource MutedText}" FontSize="12" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
+                                       ToolTip="{l:T dns.tip}">
+                                <Run Text="{Binding Cockpit.DnsStatus, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding Cockpit.DnsCount, Mode=OneWay}"/>
+                            </TextBlock>
                         </StackPanel>
                         <StackPanel x:Name="Kpis" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                             <Border CornerRadius="12" Padding="14,10" Margin="8,0,0,0" MinWidth="104" Background="#0DFFFFFF">

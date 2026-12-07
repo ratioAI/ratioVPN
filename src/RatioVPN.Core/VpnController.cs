@@ -13,6 +13,8 @@ public interface IPacketCapture : IPacketInjector
     void Start(RoutingEngine engine, int workerCount = 0);
     void Stop();
     bool IsRunning { get; }
+    /// <summary>Nur DNS (Port 53) abfangen statt allen Verkehrs. Läuft der Fang, wird ohne Lücke umgestellt.</summary>
+    void SetScope(bool dnsOnly);
 }
 
 /// <summary>
@@ -34,6 +36,7 @@ public sealed class VpnController : IDisposable
     private readonly object _captureLock = new();
     private bool _captureUsable;
     private bool _captureWanted;
+    private bool _captureDnsOnly;
     /// <summary>Nach Dispose darf nichts die Umleitung wieder öffnen (z. B. eine noch laufende IP-Prüfung).</summary>
     private bool _disposed;
 
@@ -43,7 +46,7 @@ public sealed class VpnController : IDisposable
     /// <summary>Erneuter Versuch, wenn die Umleitung gebraucht wird, aber nicht läuft (regelmäßig aufrufen).</summary>
     public void RetryCapture()
     {
-        if (_capture != null && _captureUsable && _captureWanted && !_capture.IsRunning) UpdateCapture(true);
+        if (_capture != null && _captureUsable && _captureWanted && !_capture.IsRunning) UpdateCapture(true, _captureDnsOnly);
     }
     public RoutingEngine Engine { get; }
 
@@ -187,7 +190,16 @@ public sealed class VpnController : IDisposable
         foreach (var r in Settings.Rules.Where(r => r.TunnelId == id && r.Country.Length > 0)) r.TunnelId = RoutingEngine.BlockRule;
         Settings.Rules.RemoveAll(r => r.TunnelId == id);
         Settings.WindowRules.RemoveAll(r => r.TunnelId == id);
+        if (Settings.DnsMode == id) Settings.DnsMode = "auto";
         ApplyRules();
+        Save();
+        RaiseChanged();
+    }
+
+    /// <summary>Namensauflösung durch das VPN: "auto", "off" oder eine vorhandene Tunnel-ID (sonst "auto"). Wird gespeichert.</summary>
+    public void SetDnsMode(string mode)
+    {
+        Settings.DnsMode = mode == "off" || Settings.Tunnels.Any(t => t.Id == mode) ? mode : "auto";
         Save();
         RaiseChanged();
     }
@@ -357,26 +369,47 @@ public sealed class VpnController : IDisposable
         lock (_tempRules) all.AddRange(_tempRules);
         Engine.SetRules(all);
         Engine.SetPidRules(Settings.WindowRules.Select(r => new KeyValuePair<int, string>(r.Pid, r.TunnelId)));
-        UpdateCapture(all.Count > 0 || Settings.WindowRules.Any(r => r.TunnelId.Length > 0));
+        bool rules = all.Count > 0 || Settings.WindowRules.Any(r => r.TunnelId.Length > 0);
+        UpdateCapture(rules || Engine.DnsRouteTunnel != null, dnsOnly: !rules);
+    }
+
+    /// <summary>DNS-Anfragen von Windows durch diesen Tunnel leiten (null = direkt); schaltet die Umleitung bei Bedarf ein oder aus.</summary>
+    public void SetDnsRoute(string? tunnelId, uint dnsServerV4)
+    {
+        Engine.SetDnsRoute(tunnelId, dnsServerV4);
+        ApplyRules();
     }
 
     /// <summary>
     /// Paketumleitung nur, solange etwas umzuleiten ist: ohne Regeln läuft der PC mit voller Geschwindigkeit.
     /// Wird synchron vor dem Rückkehren von ApplyRules eingeschaltet, damit kein Paket an der Regel vorbeigeht.
     /// </summary>
-    private void UpdateCapture(bool wanted)
+    private void UpdateCapture(bool wanted, bool dnsOnly = false)
     {
         _captureWanted = wanted;
+        _captureDnsOnly = dnsOnly;
         if (_capture == null || !_captureUsable) return;
         string? error = null;
         bool changed = false;
         lock (_captureLock)
         {
             if (_disposed) return;
-            if (wanted && !_capture.IsRunning)
+            if (wanted && _capture.IsRunning)
+            {
+                // Erst den neuen Fang öffnen, dann den alten beenden: kein Paket geht an einer neuen Regel vorbei.
+                try { _capture.SetScope(dnsOnly); }
+                catch (Exception ex)
+                {
+                    error = L.T("controller.captureSwitchFailed", ex.Message);
+                    changed = CaptureError != error;
+                    CaptureError = error;
+                }
+            }
+            else if (wanted && !_capture.IsRunning)
             {
                 try
                 {
+                    _capture.SetScope(dnsOnly);
                     _capture.Start(Engine);
                     changed = CaptureError != null;
                     CaptureError = null;

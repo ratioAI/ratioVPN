@@ -48,6 +48,10 @@ Trag bei jedem Schritt ✔ oder ✘ ein. Ein ✘ in den Abschnitten 1–6 blocki
 | 3.6 | Verbindung wieder verbinden | Seite lädt, IP von Verbindung 2 | |
 | 3.7 | Fenster schließen (X) | App läuft im Infobereich weiter, Symbol mit Statuspunkt | |
 | 3.8 | Automatik: Regel „Aus laufendem Programm …“ für ein Programm anlegen, Programm neu starten | Programm bekommt automatisch eine freie Verbindung, Ereignis im Cockpit | |
+| 3.9 | Cockpit ansehen, dann im Browser `https://dnsleaktest.com` → Standardtest | Cockpit zeigt „DNS: über …“; der Test nennt den DNS-Server des VPN-Anbieters, nicht deinen Internetanbieter | |
+| 3.10 | Im Browser die Routerseite öffnen (z. B. `fritz.box`) | Lädt weiterhin (lokale Namen bleiben direkt) | |
+| 3.11 | Alle Verbindungen trennen, eine beliebige Seite öffnen | Seite lädt, Cockpit zeigt „DNS: direkt – kein Tunnel verbunden“ | |
+| 3.12 | Einstellungen → „Namensauflösung (DNS) durch das VPN“ auf „Aus“, Verbindungen wieder verbinden, Leak-Test wiederholen | Cockpit zeigt „DNS: direkt – ausgeschaltet“; der Test nennt wieder deinen Internetanbieter | |
 
 ## 4 · Einstellungen, Sprache, Über, Diagnose
 

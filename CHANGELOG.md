@@ -3,6 +3,12 @@
 Alle nennenswerten Änderungen an Ratio VPN. Versionen folgen [SemVer](https://semver.org/lang/de/).
 Die Zeilen nach „EN:“ sind die englische Kurzfassung; beide erscheinen in der App als Update-Hinweis.
 
+## [3.1.0] – noch nicht veröffentlicht
+
+- DNS durch das VPN: Namensanfragen von Windows laufen durch einen verbundenen Tunnel; das Cockpit zeigt, worüber DNS gerade läuft. Einstellbar: Automatisch, Aus oder ein bestimmter Tunnel.
+
+EN: DNS through the VPN: Windows name lookups go through a connected tunnel; the cockpit shows where DNS is going. Options: automatic, off or a specific tunnel.
+
 ## [3.0.0] – noch nicht veröffentlicht
 
 - Ratio VPN ist jetzt für alle da: kostenlos, alle Funktionen, kein Konto, keine Telemetrie.
