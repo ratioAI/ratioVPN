@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Threading.Channels;
+using RatioVPN.Core.L10n;
 
 namespace RatioVPN.Core;
 
@@ -40,11 +41,11 @@ public sealed class DiscordNotifier : IDisposable
     {
         var url = _url();
         if (!IsValidUrl(url))
-            return "Das ist keine gültige Discord-Webhook-URL (https://discord.com/api/webhooks/…).";
+            return L.T("discord.invalidUrl");
         try
         {
             using var r = await _http.PostAsJsonAsync(url, new { username = "Ratio VPN", content = text });
-            return r.IsSuccessStatusCode ? null : $"Discord antwortet mit {r.StatusCode} {r.ReasonPhrase}";
+            return r.IsSuccessStatusCode ? null : L.T("discord.status", (int)r.StatusCode, r.ReasonPhrase);
         }
         catch (Exception ex)
         {

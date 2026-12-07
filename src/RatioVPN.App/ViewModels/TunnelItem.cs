@@ -14,6 +14,7 @@ using System.Windows.Threading;
 using RatioVPN.Core;
 using RatioVPN.Core.Countries;
 using RatioVPN.Core.WireGuard;
+using RatioVPN.Core.L10n;
 
 namespace RatioVPN.App;
 
@@ -52,7 +53,7 @@ public sealed class TunnelItem : ObservableObject
     public string Programs { get => _programs; private set => Set(ref _programs, value); }
     private bool _enabled;
     public bool Enabled { get => _enabled; private set { if (Set(ref _enabled, value)) Raise(nameof(ToggleText)); } }
-    public string ToggleText => Enabled ? "Trennen" : "Verbinden";
+    public string ToggleText => Enabled ? L.T("tunnels.disconnect") : L.T("tunnels.connect");
     private string _publicIp = "";
     /// <summary>Zuletzt geprüfte öffentliche IP (oder Hinweis, solange unbekannt/geprüft wird).</summary>
     public string PublicIp { get => _publicIp; private set => Set(ref _publicIp, value); }
@@ -112,16 +113,16 @@ public sealed class TunnelItem : ObservableObject
         if (!Enabled)
         {
             StatusBrush = Palette.Gray;
-            StatusText = "Getrennt";
+            StatusText = L.T("tunnels.stateOff");
         }
         else
         {
             (StatusBrush, StatusText) = t.State switch
             {
-                TunnelState.Connected => (Palette.Green, "Verbunden"),
-                TunnelState.Connecting => (Palette.Amber, "Verbinde…"),
-                TunnelState.Error => (Palette.Red, "Fehler"),
-                _ => (Palette.Gray, "Bereit"),
+                TunnelState.Connected => (Palette.Green, L.T("tunnels.stateConnected")),
+                TunnelState.Connecting => (Palette.Amber, L.T("status.connecting")),
+                TunnelState.Error => (Palette.Red, L.T("status.error")),
+                _ => (Palette.Gray, L.T("status.ready")),
             };
         }
 
@@ -129,9 +130,9 @@ public sealed class TunnelItem : ObservableObject
         else if (t.LastHandshake is DateTime hs)
         {
             var ago = DateTime.UtcNow - hs;
-            Details = ago.TotalSeconds < 60 ? $"Letzter Handshake vor {Math.Max(0, (int)ago.TotalSeconds)} s" : $"Letzter Handshake vor {(int)ago.TotalMinutes} min";
+            Details = ago.TotalSeconds < 60 ? L.T("tunnels.handshakeSec", Math.Max(0, (int)ago.TotalSeconds)) : L.T("tunnels.handshakeMin", (int)ago.TotalMinutes);
         }
-        else Details = Enabled ? "Noch kein Handshake" : "";
+        else Details = Enabled ? L.T("tunnels.noHandshake") : "";
 
         Traffic = $"↓ {FormatBytes(t.RxBytes)}   ↑ {FormatBytes(t.TxBytes)}";
         IsPulsing = Enabled && t.State == TunnelState.Connecting;
@@ -140,25 +141,27 @@ public sealed class TunnelItem : ObservableObject
         var entry = c.Settings.Tunnels.FirstOrDefault(e => e.Id == Id);
         var ip = entry?.LastPublicIp ?? "";
         bool checking = CheckingIp || (_owner.IpChecks?.IsChecking(Id) ?? false);
-        PublicIp = checking ? "Prüfe …" : ip.Length > 0 ? ip : "IP noch unbekannt";
+        PublicIp = checking ? L.T("tunnels.checking") : ip.Length > 0 ? ip : L.T("tunnels.ipUnknown");
         DuplicateIp = ip.Length > 0 && c.Settings.Tunnels.Any(e => e.Id != Id && e.LastPublicIp == ip);
 
         var book = _owner.AutoPilot.Countries;
         var country = book.EffectiveCountry(Id);
         CountryText = country.Length == 0
-            ? "Land unbekannt"
-            : CountryNames.Label(country) + (entry?.CountryOverride.Length > 0 ? " (von Hand)" : book.IsConfirmed(Id) ? "" : " (noch nicht bestätigt)");
-        CountryHint = book.HasConflict(Id) ? $"Erkannt wurde {CountryNames.Name(entry!.DetectedCountry)} – deine Angabe hat Vorrang." : "";
+            ? L.T("country.unknown")
+            : entry?.CountryOverride.Length > 0 ? L.T("country.manual", CountryNames.Label(country))
+            : book.IsConfirmed(Id) ? CountryNames.Label(country)
+            : L.T("country.unconfirmed", CountryNames.Label(country));
+        CountryHint = book.HasConflict(Id) ? L.T("country.conflict", CountryNames.Name(entry!.DetectedCountry)) : "";
         _countryOverride = entry?.CountryOverride ?? "";
         Raise(nameof(CountryOverride));
 
         int failures = _owner.AutoPilot.FailuresLast24h(Id);
         (Reliability, ReliabilityBrush) = failures switch
         {
-            0 => ("zuverlässig", Palette.Green),
-            1 => ("1 Ausfall in 24 h", Palette.Amber),
-            <= 2 => ($"{failures} Ausfälle in 24 h", Palette.Amber),
-            _ => ($"{failures} Ausfälle in 24 h – wird als Reserve zuletzt genutzt", Palette.Red),
+            0 => (L.T("tunnels.reliable"), Palette.Green),
+            1 => (L.T("tunnels.fail1"), Palette.Amber),
+            <= 2 => (L.T("tunnels.failN", failures), Palette.Amber),
+            _ => (L.T("tunnels.failMany", failures), Palette.Red),
         };
 
         if (_sinceSample.ElapsedMilliseconds >= 900)
@@ -173,8 +176,8 @@ public sealed class TunnelItem : ObservableObject
         }
         var names = c.Settings.Rules.Where(r => r.TunnelId == Id).Select(r => r.DisplayName).ToList();
         names.AddRange(c.Settings.WindowRules.Where(r => r.TunnelId == Id)
-            .Select(r => $"{(r.Title.Length > 30 ? r.Title[..30] + "…" : r.Title)} (Fenster)"));
-        Programs = names.Count == 0 ? "Keine Programme zugewiesen" : string.Join(", ", names);
+            .Select(r => L.T("tunnels.windowSuffix", r.Title.Length > 30 ? r.Title[..30] + "…" : r.Title)));
+        Programs = names.Count == 0 ? L.T("tunnels.noPrograms") : string.Join(", ", names);
     }
 
     private static string FormatBytes(long b) => b switch
