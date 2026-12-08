@@ -42,8 +42,6 @@
                     <LineBreak/>
                     <Run Text="{l:T tunnels.how4}"/>
                 </TextBlock>
-                <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,10,0,0"
-                           Text="{l:T tunnels.howAny}"/>
             </StackPanel>
         </Border>
 
