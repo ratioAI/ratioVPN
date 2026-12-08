@@ -51,8 +51,6 @@
                         <TextBlock Text="{l:T stats.perDay}" Style="{StaticResource H2}"/>
                         <TextBlock Text="{l:T stats.last30}" Style="{StaticResource MutedText}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                     </Grid>
-                    <TextBlock Style="{StaticResource MutedText}" FontSize="12" Margin="0,2,0,12" TextWrapping="Wrap"
-                               Text="{l:T stats.perDayHint}"/>
                     <local:BarChart Height="180" Values="{Binding Stats.FailureValues}" Labels="{Binding Stats.FailureLabels}"
                                     BarBrush="{StaticResource AccentGradient}" PeakBrush="{StaticResource Warning}" Unit=""/>
                 </StackPanel>

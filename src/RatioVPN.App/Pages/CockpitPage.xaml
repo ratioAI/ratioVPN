@@ -6,7 +6,7 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
         <StackPanel Margin="0,0,0,18">
 
-            <!-- ============ Status-Banner ============ -->
+            <!-- Status-Banner -->
             <Border CornerRadius="16" BorderBrush="{StaticResource Line}" BorderThickness="1" Background="{StaticResource Surface}">
                 <Grid>
                     <Border CornerRadius="16" Background="{StaticResource HeroGradient}"/>
@@ -58,13 +58,13 @@
                 </Grid>
             </Border>
 
-            <!-- ============ Vorschläge ============ -->
+            <!-- Vorschläge -->
             <StackPanel Visibility="{Binding HasSuggestions, Converter={StaticResource BoolToVis}}">
                 <TextBlock Text="{l:T suggest.cardTitle}" Style="{StaticResource SectionTitle}"/>
                 <ItemsControl ItemsSource="{Binding Suggestions}" ItemTemplate="{StaticResource SuggestionCard}"/>
             </StackPanel>
 
-            <!-- ============ Kacheln ============ -->
+            <!-- Kacheln -->
             <TextBlock Text="{l:T cockpit.protected}" Style="{StaticResource SectionTitle}"/>
 
             <Border Style="{StaticResource Card}" Padding="22,20"
@@ -76,9 +76,7 @@
                     </Grid.ColumnDefinitions>
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE945;" FontSize="28" Foreground="{StaticResource AccentHover}" Margin="0,0,18,0"/>
                     <StackPanel Grid.Column="1">
-                        <TextBlock Text="{l:T cockpit.emptyTitle}" Style="{StaticResource H2}"/>
-                        <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" FontSize="12.5" Margin="0,4,0,12"
-                                   Text="{l:T cockpit.emptyText}"/>
+                        <TextBlock Text="{l:T cockpit.emptyTitle}" Style="{StaticResource H2}" Margin="0,0,0,12"/>
                         <StackPanel Orientation="Horizontal">
                             <Button Content="{l:T cockpit.showAuto}" Style="{StaticResource PrimaryButton}" Command="{Binding NavigateCommand}" CommandParameter="Automatik"/>
                             <Button Content="{l:T cockpit.assign}" Style="{StaticResource BaseButton}" Margin="8,0,0,0" Command="{Binding NavigateCommand}" CommandParameter="Programs"/>
@@ -153,7 +151,7 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
-            <!-- ============ Ereignisse ============ -->
+            <!-- Ereignisse -->
             <TextBlock Text="{l:T cockpit.events}" Style="{StaticResource SectionTitle}" Margin="2,6,0,8"/>
             <Border Style="{StaticResource Card}" Padding="16,10" Margin="0,0,12,0">
                 <Grid>
