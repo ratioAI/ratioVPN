@@ -37,7 +37,7 @@ EN: DNS through the VPN: name lookups from Windows and from browsers with their 
 - **Automatik für jedes Programm**: Regeln mit Programmdatei und/oder Fenstertitel; pro Regel wählbar, ob jede Kopie eine eigene oder alle Kopien eine gemeinsame Verbindung bekommen.
 - **Schlauere Automatik**: erkennt Internet-Ausfälle, nutzt unzuverlässige Server als Reserve zuletzt, meldet Kicks und erkennt Verbindungen mit derselben öffentlichen IP.
 - **Statistik**: Ausfälle pro Tag, Ranking der Verbindungen, Wechsel, Kicks und Datenmenge.
-- **Schneller**: ohne Regeln wird nichts umgeleitet; Paketweg ohne Speicheranforderung pro Paket (≈ 60 % schneller, Messwerte in `docs/superpowers/bench/`).
+- **Schneller**: ohne Regeln wird nichts umgeleitet; Paketweg ohne Speicheranforderung pro Paket (≈ 60 % schneller).
 - **Neue Oberfläche**: Navigation links, eigener Fensterrahmen, Mica ab Windows 11 22H2, Symbol im Infobereich mit Statusfarbe.
 
 EN: Cockpit, autopilot rules for any program, statistics, faster packet path and a new UI.
