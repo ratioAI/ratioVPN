@@ -32,8 +32,6 @@
                         <TextBlock Text="{l:T settings.dnsTitle}" Style="{StaticResource H2}"/>
                         <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="12.5"
                                    Text="{l:T settings.dnsText}"/>
-                        <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="12.5"
-                                   Text="{l:T settings.dnsPihole}"/>
                         <TextBlock Text="{Binding Cockpit.DnsStatus}" Style="{StaticResource MutedText}" Margin="0,6,0,0" FontSize="12"/>
                     </StackPanel>
                     <ComboBox Grid.Column="2" Style="{StaticResource DarkCombo}" Width="190" VerticalAlignment="Center"
@@ -53,8 +51,6 @@
                         <TextBlock Text="{l:T settings.suggestTitle}" Style="{StaticResource H2}"/>
                         <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="12.5"
                                    Text="{l:T settings.suggestText}"/>
-                        <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="12.5"
-                                   Text="{l:T settings.suggestPrivacy}"/>
                         <TextBlock Text="{Binding SuggestionsUnavailable}" Foreground="{StaticResource Warning}" TextWrapping="Wrap" Margin="0,6,0,0" FontSize="12"
                                    Visibility="{Binding HasSuggestionsProblem, Converter={StaticResource BoolToVis}}"/>
                         <Button Content="{l:T settings.suggestReset}" Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="0,6,0,0"
@@ -71,10 +67,8 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE7E8;" FontSize="18" Margin="0,0,14,0" VerticalAlignment="Top" Foreground="{StaticResource AccentHover}"/>
-                    <StackPanel Grid.Column="1" Margin="0,0,16,0">
+                    <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
                         <TextBlock Text="{l:T settings.autostart}" Style="{StaticResource H2}"/>
-                        <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="12.5"
-                                   Text="{l:T settings.autostartText}"/>
                     </StackPanel>
                     <CheckBox Grid.Column="2" Style="{StaticResource Switch}" IsChecked="{Binding Autostart}" VerticalAlignment="Center"/>
                 </Grid>
@@ -87,10 +81,8 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE737;" FontSize="18" Margin="0,0,14,0" VerticalAlignment="Top" Foreground="{StaticResource AccentHover}"/>
-                    <StackPanel Grid.Column="1" Margin="0,0,16,0">
+                    <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
                         <TextBlock Text="{l:T settings.tray}" Style="{StaticResource H2}"/>
-                        <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="12.5"
-                                   Text="{l:T settings.trayText}"/>
                     </StackPanel>
                     <CheckBox Grid.Column="2" Style="{StaticResource Switch}" IsChecked="{Binding MinimizeToTray}" VerticalAlignment="Center"/>
                 </Grid>
@@ -103,10 +95,8 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE7E7;" FontSize="18" Margin="0,0,14,0" VerticalAlignment="Top" Foreground="{StaticResource AccentHover}"/>
-                    <StackPanel Grid.Column="1" Margin="0,0,16,0">
+                    <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
                         <TextBlock Text="{l:T settings.notify}" Style="{StaticResource H2}"/>
-                        <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="12.5"
-                                   Text="{l:T settings.notifyText}"/>
                     </StackPanel>
                     <CheckBox Grid.Column="2" Style="{StaticResource Switch}" IsChecked="{Binding NotifyImportant}" VerticalAlignment="Center"/>
                 </Grid>
@@ -119,32 +109,11 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE921;" FontSize="18" Margin="0,0,14,0" VerticalAlignment="Top" Foreground="{StaticResource AccentHover}"/>
-                    <StackPanel Grid.Column="1" Margin="0,0,16,0">
+                    <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
                         <TextBlock Text="{l:T settings.startMin}" Style="{StaticResource H2}"/>
-                        <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="12.5"
-                                   Text="{l:T settings.startMinText}"/>
                     </StackPanel>
                     <CheckBox Grid.Column="2" Style="{StaticResource Switch}" IsChecked="{Binding StartMinimized}" VerticalAlignment="Center"/>
                 </Grid>
-            </Border>
-            <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                        <TextBlock Style="{StaticResource Icon}" Text="&#xE946;" FontSize="16" Margin="0,0,10,0" Foreground="{StaticResource AccentHover}"/>
-                        <TextBlock Text="{l:T settings.goodToKnow}" Style="{StaticResource H2}"/>
-                    </StackPanel>
-                    <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" LineHeight="20" FontSize="12.5">
-                        <Run Text="{l:T settings.gtkDns}"/>
-                        <LineBreak/>
-                        <Run Text="{l:T settings.gtkIpv6}"/>
-                        <LineBreak/>
-                        <Run Text="{l:T settings.gtkLan}"/>
-                        <LineBreak/>
-                        <Run Text="{l:T settings.gtkNoRules}"/>
-                        <LineBreak/>
-                        <Run Text="{l:T settings.gtkKeys}"/>
-                    </TextBlock>
-                </StackPanel>
             </Border>
             <!-- Updates -->
             <Border Style="{StaticResource Card}">
@@ -239,8 +208,6 @@
                     </StackPanel>
                     <TextBlock Text="{Binding VersionText, Mode=OneWay}" FontSize="13.5" FontWeight="SemiBold"/>
                     <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" LineHeight="20" FontSize="12.5" Margin="0,4,0,0">
-                        <Run Text="{l:T about.free}"/>
-                        <LineBreak/>
                         <Run Text="{l:T about.license}"/>
                         <LineBreak/>
                         <Run Text="{l:T about.windivert}"/>

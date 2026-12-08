@@ -799,13 +799,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     public string PageSubtitle => ShowWelcome ? L.T("welcome.intro") : CurrentPage switch
     {
-        Page.Cockpit => L.T("page.cockpit"),
-        Page.Programs => L.T("page.programs"),
-        Page.Automatik => L.T("page.auto"),
         Page.Tunnels => L.T("page.tunnels", Tunnels.Count, ConnectedCount),
-        Page.Stats => L.T("page.stats"),
-        Page.Tips => L.T("page.tips"),
-        _ => L.T("page.settings"),
+        _ => "",
     };
 
     private void UpdateShellStatus(int connected)
