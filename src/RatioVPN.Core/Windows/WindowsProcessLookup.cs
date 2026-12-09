@@ -34,6 +34,9 @@ public sealed class WindowsProcessLookup : IProcessLookup
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool CloseHandle(IntPtr h);
 
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GetProcessTimes(IntPtr hProcess, out long creationTime, out long exitTime, out long kernelTime, out long userTime);
+
     private readonly PortOwnerCache _cache;
     private readonly NativeBuffer[] _buffers = { new(), new(), new(), new() }; // [tcp4, tcp6, udp4, udp6]
 
@@ -54,6 +57,14 @@ public sealed class WindowsProcessLookup : IProcessLookup
             int size = sb.Capacity;
             return QueryFullProcessImageName(h, 0, sb, ref size) ? sb.ToString() : null;
         }
+        finally { CloseHandle(h); }
+    }
+
+    public long? GetStartTime(int pid)
+    {
+        var h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+        if (h == IntPtr.Zero) return null;
+        try { return GetProcessTimes(h, out var created, out _, out _, out _) ? created : null; }
         finally { CloseHandle(h); }
     }
 

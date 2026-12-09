@@ -284,6 +284,8 @@ Console.WriteLine("Port-Zuordnung (Windows-Verbindungstabelle):");
         var tcpPort = (ushort)((System.Net.IPEndPoint)client.Client.LocalEndPoint!).Port;
         Check("Echte Tabelle: eigene TCP-Verbindung wird dem eigenen Prozess zugeordnet",
             real.GetPid(IpProto.Tcp, tcpPort, false, true) == Environment.ProcessId);
+        Check("Echte Startzeit des eigenen Prozesses wird gelesen",
+            real.GetStartTime(Environment.ProcessId) == Process.GetCurrentProcess().StartTime.ToFileTimeUtc());
         using var dual = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.InterNetworkV6, System.Net.Sockets.SocketType.Dgram, System.Net.Sockets.ProtocolType.Udp) { DualMode = true };
         dual.Bind(new System.Net.IPEndPoint(System.Net.IPAddress.IPv6Any, 0));
         var udpPort = (ushort)((System.Net.IPEndPoint)dual.LocalEndPoint!).Port;
@@ -325,6 +327,34 @@ Console.WriteLine("Zwei Fenster desselben Programms (z. B. zwei javaw.exe):");
     var v2b = engine.HandleOutbound(BuildTcp(lan, dst, 50002, 25565, 2, 0, TcpFlags.Ack, Array.Empty<byte>()), 1, 0);
     Check("Fenster-Regel entfernt → wieder wie das Programm (DE)", v2b == OutboundVerdict.Tunneled && engine.ActiveFlows("de") == 2);
     de.Stop(); nl.Stop(); engine.Dispose();
+}
+
+// ---------------------------------------------------------------- Wiederverwendete PID
+Console.WriteLine("Wiederverwendete Prozess-ID:");
+{
+    var lookup = new FakeLookup();
+    var engine = new RoutingEngine(lookup, new FakeInjector());
+    var de = new WgTunnel("de", "DE", WgConfig.Parse(TestConf()));
+    engine.AddTunnel(de);
+    const string chrome = @"C:\Program Files\Google\Chrome\Application\chrome.exe";
+    engine.SetRules(new[] { new KeyValuePair<string, string>(chrome, "de") });
+    var lan = Ip("192.168.1.50");
+    var dst = Ip("1.2.3.4");
+
+    lookup.Exe[7000] = @"C:\Windows\notepad.exe";
+    lookup.Started[7000] = 1;
+    lookup.Ports[(IpProto.Tcp, 51000)] = 7000;
+    var before = engine.HandleOutbound(BuildTcp(lan, dst, 51000, 443, 1, 0, TcpFlags.Syn, Array.Empty<byte>()), 1, 0);
+
+    // Der Editor ist beendet, Windows gibt Chrome dieselbe PID.
+    lookup.Exe[7000] = chrome;
+    lookup.Started[7000] = 2;
+    lookup.Ports[(IpProto.Tcp, 51001)] = 7000;
+    var after = engine.HandleOutbound(BuildTcp(lan, dst, 51001, 443, 1, 0, TcpFlags.Syn, Array.Empty<byte>()), 1, 0);
+
+    Check("Programm ohne Regel geht direkt", before == OutboundVerdict.Pass);
+    Check("Neues Programm mit wiederverwendeter PID bekommt seine eigene Regel (keine echte IP)", after == OutboundVerdict.Tunneled);
+    de.Stop(); engine.Dispose();
 }
 
 // Testkonfiguration: Server 127.0.0.1:9 (Discard-Port), es geht nichts ins echte Netz.
@@ -1782,8 +1812,10 @@ sealed class FakeLookup : IProcessLookup
 {
     public readonly ConcurrentDictionary<(byte, ushort), int> Ports = new();
     public readonly ConcurrentDictionary<int, string> Exe = new();
+    public readonly ConcurrentDictionary<int, long> Started = new();
     public int? GetPid(byte protocol, ushort localPort, bool v6, bool requireFresh) => Ports.TryGetValue((protocol, localPort), out var p) ? p : null;
     public string? GetExePath(int pid) => Exe.TryGetValue(pid, out var e) ? e : null;
+    public long? GetStartTime(int pid) => Started.TryGetValue(pid, out var s) ? s : null;
 }
 
 sealed class FakeInjector : IPacketInjector

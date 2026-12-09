@@ -11,6 +11,8 @@ public interface IProcessLookup
     int? GetPid(byte protocol, ushort localPort, bool v6, bool requireFresh);
     /// <summary>Vollständiger Pfad der .exe zu einer PID oder null.</summary>
     string? GetExePath(int pid);
+    /// <summary>Startzeitpunkt des Prozesses (unterscheidet eine wiederverwendete PID) oder null, wenn unbekannt.</summary>
+    long? GetStartTime(int pid) => null;
 }
 
 /// <summary>Gibt Pakete an den Netzwerkstack des Betriebssystems zurück (als eingehend).</summary>
@@ -72,7 +74,7 @@ public sealed class RoutingEngine : IDisposable
     private readonly ConcurrentDictionary<(byte, ushort, int), PortEntry> _ports = new();
     private readonly ConcurrentDictionary<NatKey, NatEntry> _nat = new();
     private readonly ConcurrentDictionary<int, PidTraffic> _traffic = new();
-    private readonly ConcurrentDictionary<int, (string? Path, long Time)> _exeCache = new();
+    private readonly ConcurrentDictionary<int, (string? Path, long? Started, long Time)> _exeCache = new();
     private volatile IReadOnlyDictionary<string, string> _rules = new Dictionary<string, string>();
     private volatile IReadOnlyDictionary<int, string> _pidRules = new Dictionary<int, string>();
     private int _ruleVersion;
@@ -424,10 +426,13 @@ public sealed class RoutingEngine : IDisposable
     private string? ExePath(int pid)
     {
         long now = Environment.TickCount64;
-        if (_exeCache.TryGetValue(pid, out var c) && now - c.Time < 30_000) return c.Path;
+        // Windows vergibt freie PIDs schnell neu: ohne Abgleich der Startzeit erbte ein neues Programm den Pfad
+        // (und damit die Regel) des beendeten und ginge womöglich mit der echten IP ins Netz.
+        long? started = _lookup.GetStartTime(pid);
+        if (_exeCache.TryGetValue(pid, out var c) && now - c.Time < 30_000 && c.Started == started) return c.Path;
         var p = _lookup.GetExePath(pid);
         var norm = p != null ? NormalizePath(p) : null;
-        _exeCache[pid] = (norm, now);
+        _exeCache[pid] = (norm, started, now);
         return norm;
     }
 
