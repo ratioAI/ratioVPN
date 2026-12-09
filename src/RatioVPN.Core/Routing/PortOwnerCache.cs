@@ -3,14 +3,9 @@ using RatioVPN.Core.Net;
 namespace RatioVPN.Core.Routing;
 
 /// <summary>
-/// Zwischenspeicher "lokaler Port → Prozess-ID" mit gedrosseltem Neu-Einlesen.
-/// Plattformunabhängig, damit die Logik testbar ist; das eigentliche Einlesen
-/// (unter Windows GetExtendedTcpTable/UdpTable) wird als Funktion übergeben.
-/// <para>
-/// Vier Tabellen (TCP/UDP × IPv4/IPv6), jede mit eigener Sperre und eigenem Alter. Gesucht wird
-/// zuerst in der Adressfamilie des Pakets, bei Fehlschlag in der anderen: Dual-Stack-Sockets
-/// (z. B. Java/Minecraft, gebunden an "::") stehen nur in der IPv6-Tabelle, senden aber IPv4.
-/// </para>
+/// Merkt sich, welchem Prozess ein lokaler Port gehört, und liest die vier Tabellen (TCP/UDP × IPv4/IPv6) nur gedrosselt neu ein.
+/// Das Einlesen (unter Windows GetExtendedTcpTable/UdpTable) wird übergeben, damit die Logik ohne Windows testbar bleibt.
+/// Findet sich der Port nicht in der Adressfamilie des Pakets, wird in der anderen gesucht: Dual-Stack-Sockets (z. B. Java an "::") stehen nur in der IPv6-Tabelle, senden aber IPv4.
 /// </summary>
 public sealed class PortOwnerCache
 {
