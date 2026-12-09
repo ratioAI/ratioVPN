@@ -11,12 +11,10 @@ using RatioVPN.App;
 namespace RatioVPN.Preview;
 
 /// <summary>
-/// Rendert das Hauptfenster mit Demo-Daten seitenweise als PNG.
-/// Aufruf: RatioVPN.Preview.exe &lt;Ausgabeordner&gt; [--size=1180x760] [--lang=de|en] [--probleme] [Seite …]
-/// Seiten: Cockpit, Programs, Automatik, Tunnels, Stats, Settings sowie About (Einstellungen → Über) und
-/// Welcome (Ersteinrichtung).
-/// --probleme: zusätzlich Regeln mit ungültigem und zu aufwendigem Muster und ein Start-Problem (Hinweisleiste).
-/// Startet NIE die echte App (kein App.Run, kein Mutex, kein Treiber, keine echten Einstellungen).
+/// Rendert das Hauptfenster mit Demo-Daten seitenweise als PNG, etwa für Screenshots in der README.
+/// Aufruf: RatioVPN.Preview.exe &lt;Ausgabeordner&gt; [--size=1180x760] [--lang=de|en] [--probleme] [Seite …];
+/// Seiten sind Cockpit, Programs, Automatik, Tunnels, Stats, Settings, About und Welcome, --probleme zeigt zusätzlich fehlerhafte Regeln und die Hinweisleiste.
+/// Startet nie die echte App (kein App.Run, kein Mutex, kein Treiber), damit eine Vorschau keine echten Einstellungen anfasst.
 /// </summary>
 internal static class Program
 {
@@ -24,7 +22,7 @@ internal static class Program
     private static int Main(string[] args)
     {
         if (args.Length == 1 && args[0] == "--sleep") { Thread.Sleep(120_000); return 0; }
-        // Die Vorschau schreibt NIE in die echte %APPDATA%\RatioVPNehler.log.
+        // Die Vorschau schreibt NIE in die echte %APPDATA%\RatioVPN\fehler.log.
         App.App.LogOverride = _ => { };
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Console.Error.WriteLine(e.ExceptionObject);
 

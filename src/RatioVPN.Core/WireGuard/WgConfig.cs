@@ -108,7 +108,8 @@ public sealed class WgConfig
                     }
                 }
             }
-            catch (FormatException ex) when (!ex.Message.StartsWith("Zeile"))
+            // Zu große Zahlen werfen OverflowException; auch sie sollen als verständliche Zeilenmeldung ankommen.
+            catch (Exception ex) when (ex is FormatException or OverflowException && !ex.Message.StartsWith("Zeile"))
             {
                 throw new FormatException(L.T("wg.line", lineNo, key, ex.Message));
             }
