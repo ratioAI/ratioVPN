@@ -224,6 +224,19 @@ Console.WriteLine("Konfiguration:");
     bool threw = false;
     try { WgConfig.Parse("[Interface]\nPrivateKey = abc\n"); } catch (FormatException) { threw = true; }
     Check("Kaputte Datei wird abgelehnt", threw);
+
+    foreach (var (name, broken) in new[]
+    {
+        ("MTU", conf.Replace("DNS = 10.2.0.1", "MTU = 99999999999")),
+        ("Endpoint-Port", conf.Replace("185.1.2.3:51820", "185.1.2.3:99999999999")),
+        ("Keepalive", conf + "\nPersistentKeepalive = 99999999999"),
+        ("AllowedIPs-Präfix", conf.Replace("0.0.0.0/0", "0.0.0.0/99999999999")),
+    })
+    {
+        string? message = null;
+        try { WgConfig.Parse(broken); } catch (FormatException ex) { message = ex.Message; } catch (Exception) { }
+        Check($"Zu große Zahl ({name}) gibt eine Meldung mit Zeilennummer", message != null && message.Contains(RatioVPN.Core.L10n.L.T("wg.line", "", "", "").Split(' ')[0]));
+    }
 }
 
 // ---------------------------------------------------------------- Port → Prozess
