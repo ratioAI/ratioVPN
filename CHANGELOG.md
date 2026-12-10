@@ -30,6 +30,7 @@ EN: DNS through the VPN: name lookups from Windows and from browsers with their 
 - Abgelehnt werden: manipuliertes `latest.json`, Installer mit falschem SHA-256, Downloads außerhalb des Repos und – bei signierter App – Installer eines anderen Herausgebers.
 - Mindestversion: Windows 10 22H2 (Build 19045). Mica-Hintergrund weiterhin nur ab Windows 11 22H2.
 - Im Produkt heißt es durchgehend „kompatibel mit WireGuard®“.
+- Gebaut mit .NET 10; für .NET 8 gibt es seit November 2026 keine Sicherheitsupdates mehr.
 
 ## [2.0.0] – 2026-11-24
 
