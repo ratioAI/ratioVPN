@@ -3,7 +3,7 @@ chcp 65001 >nul
 cd /d "%~dp0"
 
 where dotnet >nul 2>nul || goto nosdk
-dotnet --list-sdks | findstr /r "^8\. ^9\. ^10\." >nul || goto nosdk
+dotnet --list-sdks | findstr /r "^1[0-9]\." >nul || goto nosdk
 
 echo Baue Ratio VPN ...
 dotnet publish src\RatioVPN.App\RatioVPN.App.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o publish-3.0
@@ -21,8 +21,8 @@ pause
 exit /b 0
 
 :nosdk
-echo Das .NET SDK (Version 8 oder neuer) fehlt.
-echo Download: https://dotnet.microsoft.com/download/dotnet/8.0
-start https://dotnet.microsoft.com/download/dotnet/8.0
+echo Das .NET SDK (Version 10 oder neuer) fehlt.
+echo Download: https://dotnet.microsoft.com/download/dotnet/10.0
+start https://dotnet.microsoft.com/download/dotnet/10.0
 pause
 exit /b 1

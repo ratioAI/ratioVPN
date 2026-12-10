@@ -3,7 +3,7 @@
   <!-- Rendert die Oberfläche mit Demo-Daten als PNG. Läuft ohne Adminrechte, ohne Treiber, ohne echte Einstellungen. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>

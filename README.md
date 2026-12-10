@@ -93,7 +93,7 @@ Die App funktioniert genauso mit Mullvad, Surfshark, AirVPN oder einem eigenen W
 
 ## Aus dem Quellcode bauen
 
-Voraussetzung: [.NET SDK 8](https://dotnet.microsoft.com/download/dotnet/8.0) oder neuer, Windows.
+Voraussetzung: [.NET SDK 10](https://dotnet.microsoft.com/download/dotnet/10.0) oder neuer, Windows.
 
 ```
 build.bat
