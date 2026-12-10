@@ -3,7 +3,7 @@
 Alle nennenswerten Änderungen an Ratio VPN. Versionen folgen [SemVer](https://semver.org/lang/de/).
 Die Zeilen nach „EN:“ sind die englische Kurzfassung; beide erscheinen in der App als Update-Hinweis.
 
-## [3.0.0] – noch nicht veröffentlicht
+## [3.0.0] – 2026-12-10
 
 - Ratio VPN ist jetzt für alle da: kostenlos, alle Funktionen, kein Konto, keine Telemetrie.
 - Installer mit sauberer Deinstallation; .NET muss nicht mehr installiert sein.
@@ -19,6 +19,7 @@ EN: Ratio VPN is now for everyone: free, all features, no account, no telemetry.
 EN: Installer with clean uninstall; .NET no longer needs to be installed.
 EN: Updates via GitHub Releases: signed update description, verified installer, nothing without a click.
 EN: UI in English and German; first-run setup, diagnostics export, crash log with version.
+EN: “About” section with licenses and an optional link to support the project.
 EN: Country selection: pick a country instead of a server (programs and autopilot rules); new “Country tips” page with sources.
 EN: Tip suggestions: when a program opens a matching site, Ratio VPN suggests the country tip with one click (at most once per tip and day, can be turned off; names stay in memory only).
 EN: DNS through the VPN: name lookups from Windows and from browsers with their own resolver (Chrome, Edge) go through a connected tunnel; programs with a VPN rule use their own tunnel; local names stay direct.
