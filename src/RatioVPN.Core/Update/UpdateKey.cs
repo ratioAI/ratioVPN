@@ -6,5 +6,5 @@ namespace RatioVPN.Core.Update;
 /// </summary>
 public static class UpdateKey
 {
-    public const string PublicKey = "";
+    public const string PublicKey = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAENVLDpTVDHE/eoJfmFD4fGZhdZ637wGbQ89bwlCTdohvmY7z9CegkeneqxOYc3zLHEdTioh8TcIhGYQv3t6yOmQ==";
 }
