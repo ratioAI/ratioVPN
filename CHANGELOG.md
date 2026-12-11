@@ -3,7 +3,7 @@
 Alle nennenswerten Änderungen an Ratio VPN. Versionen folgen [SemVer](https://semver.org/lang/de/).
 Die Zeilen nach „EN:“ sind die englische Kurzfassung; beide erscheinen in der App als Update-Hinweis.
 
-## [3.0.0] – 2026-12-10
+## [3.0.0] – 2026-12-11
 
 - Ratio VPN ist jetzt für alle da: kostenlos, alle Funktionen, kein Konto, keine Telemetrie.
 - Installer mit sauberer Deinstallation; .NET muss nicht mehr installiert sein.
