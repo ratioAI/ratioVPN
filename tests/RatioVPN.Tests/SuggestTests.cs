@@ -319,13 +319,13 @@ static partial class SuggestTests
             var tip = CountryTips.All.First(t => t.Id == "flug-verkaufsland");
             var s = new Suggestion(tip.Id, tip.LocalTitle, @"C:\Chrome\chrome.exe", "Chrome", "lufthansa.com", TipAction.Abroad, "CO", DateTime.Now);
             Check("Meldungstitel (DE)", TipSuggester.NotifyTitle(s) == "Tipp für lufthansa.com", TipSuggester.NotifyTitle(s));
-            Check("Meldungstext (DE)", TipSuggester.NotifyText(s) == "Flüge über die Länderseite vergleichen – Chrome über 🇨🇴 Kolumbien?", TipSuggester.NotifyText(s));
+            Check("Meldungstext (DE)", TipSuggester.NotifyText(s) == "Flüge über die Länderseite vergleichen – Chrome über Kolumbien?", TipSuggester.NotifyText(s));
             var d = s with { Action = TipAction.Direct, Country = null };
             Check("Meldungstext ohne VPN (DE)", TipSuggester.NotifyText(d) == "Flüge über die Länderseite vergleichen – Chrome ohne VPN?", TipSuggester.NotifyText(d));
             RatioVPN.Core.L10n.L.Language = "en";
             var se = s with { Title = tip.LocalTitle };
             Check("Meldungstitel (EN)", TipSuggester.NotifyTitle(se) == "Tip for lufthansa.com", TipSuggester.NotifyTitle(se));
-            Check("Meldungstext (EN)", TipSuggester.NotifyText(se) == "Compare flights on the airline's country site – Chrome via 🇨🇴 Colombia?", TipSuggester.NotifyText(se));
+            Check("Meldungstext (EN)", TipSuggester.NotifyText(se) == "Compare flights on the airline's country site – Chrome via Colombia?", TipSuggester.NotifyText(se));
             Check("Knopf ohne VPN (EN)", TipSuggester.ActionLabel(d) == "Chrome without VPN", TipSuggester.ActionLabel(d));
         }
         finally { RatioVPN.Core.L10n.L.Language = lang; }

@@ -124,7 +124,7 @@ public sealed class DnsRoute
         if (pick != null)
         {
             var land = _ap.Countries.IsConfirmed(pick.Id) ? _ap.Countries.EffectiveCountry(pick.Id) : "";
-            return land.Length > 0 ? L.T("dns.viaCountry", pick.Name, CountryNames.Label(land)) : L.T("dns.via", pick.Name);
+            return land.Length > 0 ? L.T("dns.viaCountry", pick.Name, CountryNames.Name(land)) : L.T("dns.via", pick.Name);
         }
         var silent = usable.FirstOrDefault(t => _bad.ContainsKey(t.Id));
         if (silent != null) return L.T("dns.silent", silent.Name);

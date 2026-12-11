@@ -10,6 +10,8 @@ public sealed class SuggestionItem
 {
     public Suggestion Model { get; }
     public string Title => Model.Title;
+    /// <summary>Vorgeschlagenes Land für die Flagge im Knopf ("" = ohne VPN).</summary>
+    public string Country => Model.Country ?? "";
     public string Visits { get; }
     public string Why { get; }
     public string ApplyLabel { get; }

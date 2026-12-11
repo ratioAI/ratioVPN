@@ -2,7 +2,7 @@ using RatioVPN.Core.L10n;
 
 namespace RatioVPN.Core.Countries;
 
-/// <summary>Ländercodes (ISO 3166-1 alpha-2) mit deutschem und englischem Namen und Flagge.</summary>
+/// <summary>Ländercodes (ISO 3166-1 alpha-2) mit deutschem und englischem Namen.</summary>
 public static class CountryNames
 {
     private const string Table =
@@ -89,15 +89,4 @@ public static class CountryNames
 
     /// <summary>Name in der aktiven Sprache; unbekannter Code → der Code selbst.</summary>
     public static string Name(string code) => Current.TryGetValue(code, out var n) ? n : Names.TryGetValue(code, out var d) ? d : code;
-
-    /// <summary>Flagge als Emoji (zwei Regional-Indicator-Zeichen), "" bei ungültigem Code.</summary>
-    public static string Flag(string code)
-    {
-        if (!IsValid(code)) return "";
-        var c = code.ToUpperInvariant();
-        return char.ConvertFromUtf32(0x1F1E6 + (c[0] - 'A')) + char.ConvertFromUtf32(0x1F1E6 + (c[1] - 'A'));
-    }
-
-    /// <summary>„🇮🇳 Indien“</summary>
-    public static string Label(string code) => IsValid(code) ? $"{Flag(code)} {Name(code)}" : L.T("country.unknown");
 }

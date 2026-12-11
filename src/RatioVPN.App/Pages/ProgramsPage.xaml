@@ -62,7 +62,7 @@
                                     </Border>
                                     <ComboBox Grid.Column="3" Style="{StaticResource DarkCombo}"
                                               ItemsSource="{Binding Options}"
-                                              DisplayMemberPath="Name" SelectedValuePath="Id"
+                                              ItemTemplate="{StaticResource OptionWithFlag}" TextSearch.TextPath="Name" SelectedValuePath="Id"
                                               SelectedValue="{Binding TunnelId, Mode=TwoWay}"/>
                                 </Grid>
 

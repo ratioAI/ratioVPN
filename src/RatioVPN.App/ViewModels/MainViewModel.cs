@@ -423,7 +423,7 @@ public sealed partial class MainViewModel : ObservableObject
             for (int i = 0; i < wanted.Count; i++)
             {
                 var existing = Options.FirstOrDefault(o => o.Id == wanted[i].Id);
-                if (existing == null) Options.Insert(Math.Min(i, Options.Count), new TunnelOption(wanted[i].Id, wanted[i].Name));
+                if (existing == null) Options.Insert(Math.Min(i, Options.Count), new TunnelOption(wanted[i].Id, wanted[i].Name, CountryOf(wanted[i].Id)));
                 else existing.Name = wanted[i].Name;
             }
             var wantedW = new List<(string? Id, string Name)>
@@ -544,9 +544,10 @@ public sealed partial class MainViewModel : ObservableObject
 
     internal void Assign(ProgramItem p)
     {
-        if (p.TunnelId is { } v && v.StartsWith(CountryPrefix, StringComparison.Ordinal))
+        var country = CountryOf(p.TunnelId);
+        if (country.Length > 0)
         {
-            Controller.AssignProgramCountry(p.ExePath, p.Name, v[CountryPrefix.Length..]);
+            Controller.AssignProgramCountry(p.ExePath, p.Name, country);
             try { Countries.Step(); } catch (Exception ex) { App.Log("Länderwahl: " + ex); }
         }
         else Controller.AssignProgram(p.ExePath, p.Name, p.TunnelId);
@@ -555,6 +556,10 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>Auswahlwert für ein Land in der Programmliste (nur in der Oberfläche).</summary>
     internal const string CountryPrefix = "@";
+
+    /// <summary>Ländercode aus einem Auswahlwert wie "@IN", sonst "".</summary>
+    internal static string CountryOf(string? optionId) =>
+        optionId?.StartsWith(CountryPrefix, StringComparison.Ordinal) == true ? optionId[CountryPrefix.Length..] : "";
 
     /// <summary>Wert der Auswahl eines Programms: "@IN" bei Länderwahl, sonst die Tunnel-ID.</summary>
     internal string? ProgramValue(string exePath)
@@ -580,8 +585,8 @@ public sealed partial class MainViewModel : ObservableObject
             {
                 int ready = kv.Value.Count(t => book.IsUsable(t.Id, kv.Key) && AutoPilot.IsReady(t.Id));
                 return ((string?)(CountryPrefix + kv.Key), kv.Value.Count == 0
-                    ? L.T("country.optionNone", CountryNames.Label(kv.Key))
-                    : L.T("country.optionReady", CountryNames.Label(kv.Key), ready));
+                    ? L.T("country.optionNone", CountryNames.Name(kv.Key))
+                    : L.T("country.optionReady", CountryNames.Name(kv.Key), ready));
             })
             .ToList();
     }
@@ -602,7 +607,7 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Auswahl „Land“ einer Verbindung: automatisch oder ein bestimmtes Land.</summary>
     public IReadOnlyList<TunnelOption> CountryChoices { get; } =
         new[] { new TunnelOption("", L.T("country.detectAuto")) }
-            .Concat(CountryNames.All.Select(c => new TunnelOption(c, CountryNames.Label(c)))).ToList();
+            .Concat(CountryNames.All.Select(c => new TunnelOption(c, CountryNames.Name(c), c))).ToList();
 
     /// <summary>Auswahl „Namensauflösung (DNS) durch das VPN“: Automatisch, Aus oder ein bestimmter Tunnel.</summary>
     public ObservableCollection<TunnelOption> DnsChoices { get; } = new();
@@ -631,7 +636,7 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Auswahl „Land“ einer Automatik-Regel.</summary>
     public IReadOnlyList<TunnelOption> RuleCountryChoices { get; } =
         new[] { new TunnelOption("", L.T("country.all")) }
-            .Concat(CountryNames.All.Select(c => new TunnelOption(c, CountryNames.Label(c)))).ToList();
+            .Concat(CountryNames.All.Select(c => new TunnelOption(c, CountryNames.Name(c), c))).ToList();
 
     public void AddProgramManually(string exePath)
     {

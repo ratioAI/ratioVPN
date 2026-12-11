@@ -57,12 +57,14 @@ public static class Palette
     private static Brush Freeze(Brush b) { b.Freeze(); return b; }
 }
 
-/// <summary>Eintrag im Auswahlfeld: eine Verbindung oder "Ohne VPN".</summary>
+/// <summary>Eintrag im Auswahlfeld: eine Verbindung, ein Land oder "Ohne VPN".</summary>
 public sealed class TunnelOption : ObservableObject
 {
     public string? Id { get; }
+    /// <summary>Ländercode für die Flagge ("" = keine Flagge).</summary>
+    public string Country { get; }
     private string _name;
     public string Name { get => _name; set => Set(ref _name, value); }
-    public TunnelOption(string? id, string name) { Id = id; _name = name; }
+    public TunnelOption(string? id, string name, string country = "") { Id = id; _name = name; Country = country; }
     public override string ToString() => Name;
 }

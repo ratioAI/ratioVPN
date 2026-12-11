@@ -39,14 +39,14 @@ public sealed class ProgramItem : ObservableObject
     public int SharedWindowCount { get; set; }
 
     /// <summary>Gewähltes Land ("" = feste Verbindung oder ohne VPN).</summary>
-    public string Country => _tunnelId.StartsWith(MainViewModel.CountryPrefix, StringComparison.Ordinal) ? _tunnelId[MainViewModel.CountryPrefix.Length..] : "";
+    public string Country => MainViewModel.CountryOf(_tunnelId);
 
     private string _countryStatus = "";
     /// <summary>Zustand der Länderwahl, z. B. „über IN-1“ oder „blockiert – kein Server in Indien frei“.</summary>
     public string CountryStatus { get => _countryStatus; private set { if (Set(ref _countryStatus, value)) Raise(nameof(Subtitle)); } }
 
     public string Subtitle => Country.Length > 0 && !HasWindows
-        ? $"{CountryNames.Label(Country)}: {(CountryStatus.Length > 0 ? CountryStatus : L.T("country.assigning"))}" + (IsOpen && WindowTitle.Length > 0 ? $" · {WindowTitle}" : "")
+        ? $"{CountryNames.Name(Country)}: {(CountryStatus.Length > 0 ? CountryStatus : L.T("country.assigning"))}" + (IsOpen && WindowTitle.Length > 0 ? $" · {WindowTitle}" : "")
         : !HasWindows && SharedWindowCount > 1
         ? L.T("programs.sharedProcess", SharedWindowCount, WindowTitle)
         : HasWindows

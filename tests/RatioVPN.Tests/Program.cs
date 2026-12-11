@@ -1098,8 +1098,8 @@ Console.WriteLine("Länder:");
     Check("Trace: ohne IP / HTML / leer → null", CloudflareTrace.Parse("loc=DE") == null && CloudflareTrace.Parse("<html>error</html>") == null && CloudflareTrace.Parse("") == null);
     Check("Trace: \\r\\n und Kleinbuchstaben", CloudflareTrace.Parse("ip=1.2.3.4\r\nloc=de\r\n")?.Country == "DE");
     Check("Trace: ungültige IP → null", CloudflareTrace.Parse("ip=keine-ip\nloc=DE") == null);
-    Check("Ländernamen und Flaggen", CountryNames.Name("IN") == "Indien" && CountryNames.Name("DE") == "Deutschland"
-        && CountryNames.Flag("DE") == "🇩🇪" && CountryNames.Flag("??") == "" && !CountryNames.IsValid("XX") && CountryNames.IsValid("in"));
+    Check("Ländernamen und Codes", CountryNames.Name("IN") == "Indien" && CountryNames.Name("DE") == "Deutschland"
+        && !CountryNames.IsValid("XX") && !CountryNames.IsValid("??") && CountryNames.IsValid("in"));
 
     var dirC = Path.Combine(Path.GetTempPath(), "ratiovpn-test-" + Guid.NewGuid().ToString("N"));
     var storeC = new SettingsStore(Path.Combine(dirC, "settings.json"));

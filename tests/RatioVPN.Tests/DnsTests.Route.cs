@@ -60,7 +60,7 @@ static partial class DnsTests
         Check("Status nennt den Tunnel", dns.StatusText == "DNS: über B", dns.StatusText);
         ap.ReportPublicIp(b.Id, "2.2.2.2", "NL");
         dns.Step();
-        Check("Status nennt das bestätigte Land", dns.StatusText == "DNS: über B (🇳🇱 Niederlande)", dns.StatusText);
+        Check("Status nennt das bestätigte Land", dns.StatusText == "DNS: über B (Niederlande)", dns.StatusText);
 
         c.AssignProgram(chrome, "Chrome", a.Id);
         dns.Step();

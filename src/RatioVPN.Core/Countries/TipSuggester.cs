@@ -208,14 +208,14 @@ public sealed class TipSuggester
     /// <summary>Dateiname eines Windows-Pfads (auch unter Linux, wo \ kein Trenner ist).</summary>
     private static string FileName(string path) => path[(path.LastIndexOfAny(new[] { '\\', '/' }) + 1)..];
 
-    /// <summary>Knopftext: „Chrome über 🇨🇴 Kolumbien“ bzw. „Chrome ohne VPN“.</summary>
+    /// <summary>Knopftext: „Chrome über Kolumbien“ bzw. „Chrome ohne VPN“.</summary>
     public static string ActionLabel(Suggestion s) =>
-        s.Country != null ? L.T("suggest.via", s.ProgramName, CountryNames.Label(s.Country)) : L.T("suggest.direct", s.ProgramName);
+        s.Country != null ? L.T("suggest.via", s.ProgramName, CountryNames.Name(s.Country)) : L.T("suggest.direct", s.ProgramName);
 
     /// <summary>Titel der Meldung: „Tipp für lufthansa.com“.</summary>
     public static string NotifyTitle(Suggestion s) => L.T("suggest.notifyTitle", s.Domain);
 
-    /// <summary>Text der Meldung: „{Tipp-Titel} – Chrome über 🇨🇴 Kolumbien?“.</summary>
+    /// <summary>Text der Meldung: „{Tipp-Titel} – Chrome über Kolumbien?“.</summary>
     public static string NotifyText(Suggestion s) => L.T("suggest.notifyText", s.Title, ActionLabel(s));
 
     /// <summary>Vorschlag umsetzen: Länderwahl setzen bzw. ohne VPN.</summary>

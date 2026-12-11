@@ -48,7 +48,7 @@ Ratio VPN ist **kostenlos und Open Source (MIT)**: alle Funktionen für alle, oh
 
 ## Länderwahl und Länder-Tipps
 
-- **Land statt Server wählen**: In *Programme* gibt es neben den einzelnen Verbindungen auch Länder, z. B. „🇮🇳 Indien · 2 bereit“. Ratio VPN nimmt einen freien Server dieses Landes und wechselt bei einem Ausfall nur innerhalb des Landes. Ist keiner frei, wird das Programm blockiert (nur Heimnetz) – es läuft nie heimlich über ein anderes Land. Das funktioniert auch bei ausgeschalteter Automatik.
+- **Land statt Server wählen**: In *Programme* gibt es neben den einzelnen Verbindungen auch Länder, z. B. „Indien · 2 bereit“. Ratio VPN nimmt einen freien Server dieses Landes und wechselt bei einem Ausfall nur innerhalb des Landes. Ist keiner frei, wird das Programm blockiert (nur Heimnetz) – es läuft nie heimlich über ein anderes Land. Das funktioniert auch bei ausgeschalteter Automatik.
 - **Automatik-Regeln mit Land**: Im Regel-Editor lässt sich festlegen, dass nur Server eines Landes vergeben werden. Laufende Kopien behalten ihren Server; ein Programm mit Länderwahl nimmt ihnen nie einen weg.
 - **Land wird erkannt**: Die IP-Prüfung fragt `cloudflare.com/cdn-cgi/trace` durch den Tunnel ab und erhält IP und Land in einer Antwort. Verbindungen ohne bekanntes Land werden einmal kurz nacheinander verbunden, geprüft und wieder getrennt. Unter *Verbindungen* lässt sich das Land von Hand korrigieren.
 - **Länder-Tipps**: Eine eigene Seite zeigt, wofür welches Land nützlich sein kann (Reisen, Einkaufen & Abos, Streaming & Medien, Freiheit & Zensur, Sicherheit unterwegs) – jeweils mit Begründung, Quelle, Prüfdatum und Warnhinweis, wo ein Dienst VPNs verbietet. Ein Klick auf ein Land schickt ein Programm darüber. Die Tipps liegen in der App und werden nicht aus dem Internet geladen.
@@ -118,7 +118,7 @@ Einstellungen: Kill-Switch, DNS durch das VPN, Autostart mit Windows (über die 
 
 - **DNS durch das VPN**: Windows fragt Seitennamen über einen Systemdienst ab, Chrome und Edge fragen oft selbst. Ratio VPN schickt beide Arten von Anfragen durch einen verbundenen Tunnel an dessen DNS-Server (ohne `DNS =` in der Datei: 1.1.1.1 durch den Tunnel). So sieht dein Internetanbieter nicht, welche Seiten du aufrufst, und DNS-Sperren greifen nicht.
   - Programme mit VPN-Regel, die selbst Namen auflösen, fragen über ihren eigenen Tunnel (und dessen DNS-Server). So passt die Antwort zum Land des Programms.
-  - Das Cockpit zeigt, worüber DNS gerade läuft, z. B. „DNS: über wg-NL-12 (🇳🇱 Niederlande)“.
+  - Das Cockpit zeigt, worüber DNS gerade läuft, z. B. „DNS: über wg-NL-12 (Niederlande)“.
   - Prüfen kannst du es auf dnsleaktest.com: Dort sollte der DNS-Server des VPN-Anbieters stehen.
   - Lokale Namen (Router wie `fritz.box`, Drucker, Namen im Firmennetz samt Domäne und Suffix-Suchliste) bleiben direkt, ebenso Anfragen an den DNS-Server eines zweiten Adapters (z. B. Firmen-VPN).
   - Solange kein Programm eine VPN-Regel hat, fängt Ratio VPN nur DNS-Pakete ab; der übrige Verkehr läuft ungebremst.

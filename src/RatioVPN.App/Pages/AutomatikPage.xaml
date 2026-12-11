@@ -153,7 +153,7 @@
                                                ToolTip="{l:T auto.countryTip}"/>
                                     <ComboBox Grid.Column="1" Style="{StaticResource DarkCombo}" Width="230" IsTextSearchEnabled="True"
                                               ItemsSource="{Binding DataContext.RuleCountryChoices, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                              DisplayMemberPath="Name" SelectedValuePath="Id"
+                                              ItemTemplate="{StaticResource OptionWithFlag}" TextSearch.TextPath="Name" SelectedValuePath="Id"
                                               SelectedValue="{Binding Country, Mode=TwoWay}"/>
                                 </Grid>
 

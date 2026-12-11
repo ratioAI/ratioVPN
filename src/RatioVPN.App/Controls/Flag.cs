@@ -24,13 +24,14 @@ public sealed class Flag : Image
 
     private static readonly Dictionary<string, ImageSource?> Cache = new(StringComparer.OrdinalIgnoreCase);
 
-    public Flag()
+    // Größe als Standardwert statt lokalem Wert, damit Stile wie SmallFlag sie überschreiben können.
+    static Flag()
     {
-        Width = DefaultWidth;
-        Height = DefaultWidth * 3 / 4;
-        Stretch = Stretch.Uniform;
-        RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
+        WidthProperty.OverrideMetadata(typeof(Flag), new FrameworkPropertyMetadata(DefaultWidth));
+        HeightProperty.OverrideMetadata(typeof(Flag), new FrameworkPropertyMetadata(DefaultWidth * 3 / 4));
     }
+
+    public Flag() => RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
 
     private static void OnCodeChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) =>
         ((Flag)d).Source = Load(e.NewValue as string);

@@ -360,7 +360,7 @@ static class V3Tests
             var enText = L.T("status.protected");
             var tipEn = RatioVPN.Core.Countries.CountryTips.All[0];
             Check("Länder auf Englisch: Name, Tipp und Kategorie", RatioVPN.Core.Countries.CountryNames.Name("DE") == "Germany"
-                && RatioVPN.Core.Countries.CountryNames.Label("") == "Country unknown" && tipEn.LocalTitle == tipEn.TitleEn && tipEn.LocalTitle != tipEn.Title
+                && L.T("country.unknown") == "Country unknown" && tipEn.LocalTitle == tipEn.TitleEn && tipEn.LocalTitle != tipEn.Title
                 && RatioVPN.Core.Countries.CountryTips.CategoryLabel("Reisen") == "Travel");
             L.Language = "de";
             Check("Länder auf Deutsch: Name, Tipp und Kategorie", RatioVPN.Core.Countries.CountryNames.Name("DE") == "Deutschland"
