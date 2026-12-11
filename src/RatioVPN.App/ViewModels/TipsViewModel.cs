@@ -7,17 +7,15 @@ using RatioVPN.Core.L10n;
 
 namespace RatioVPN.App;
 
-/// <summary>Ein Land in einem Tipp: hervorgehoben, wenn es dafür eine Verbindung gibt.</summary>
+/// <summary>Ein Land in einem Tipp: als Flagge, der Name steht im Tooltip; ausgegraut ohne passende Verbindung.</summary>
 public sealed class TipCountry : ObservableObject
 {
     public string Code { get; }
-    public string Label { get; }
+    public string Name { get; }
     private bool _available;
     public bool Available { get => _available; set { if (Set(ref _available, value)) Raise(nameof(ToolTip)); } }
-    public string ToolTip => Available
-        ? L.T("tips.sendTip", CountryNames.Name(Code))
-        : L.T("tips.noServer", CountryNames.Name(Code));
-    public TipCountry(string code) { Code = code; Label = CountryNames.Label(code); }
+    public string ToolTip => Available ? Name : L.T("tips.noServer", Name);
+    public TipCountry(string code) { Code = code; Name = CountryNames.Name(code); }
 }
 
 public sealed record TipSource(string Url, string Host);

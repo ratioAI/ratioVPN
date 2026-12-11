@@ -22,7 +22,11 @@ public partial class TipsPage : UserControl
             menu.Items.Add(new MenuItem { Header = L.T("tips.noPrograms"), IsEnabled = false });
         foreach (var p in programs.OrderBy(p => p.Name))
         {
-            var item = new MenuItem { Header = L.T("tips.sendVia", p.Name, country.Label) };
+            var item = new MenuItem
+            {
+                Header = L.T("tips.sendVia", p.Name, country.Name),
+                Icon = new Flag { Code = country.Code, Width = 18, Height = 13.5 },
+            };
             item.Click += (_, _) => tips.Send(p, country.Code);
             menu.Items.Add(item);
         }

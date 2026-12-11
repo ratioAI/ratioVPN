@@ -61,8 +61,11 @@ public sealed class TunnelItem : ObservableObject
     public bool CheckingIp { get => _checkingIp; set => Set(ref _checkingIp, value); }
     private string _ipError = "";
     public string IpError { get => _ipError; set => Set(ref _ipError, value); }
+    private string _countryCode = "";
+    /// <summary>Wirksames Land der Verbindung für die Flagge ("" = unbekannt).</summary>
+    public string CountryCode { get => _countryCode; private set => Set(ref _countryCode, value); }
     private string _countryText = "";
-    /// <summary>„🇮🇳 Indien“, „Land unbekannt“ oder mit Zusatz „(noch nicht bestätigt)“ / „(von Hand)“.</summary>
+    /// <summary>„Indien“, „Land unbekannt“ oder mit Zusatz „(noch nicht bestätigt)“ / „(von Hand)“.</summary>
     public string CountryText { get => _countryText; private set => Set(ref _countryText, value); }
     private string _countryHint = "";
     /// <summary>Hinweis, wenn von Hand gesetztes und erkanntes Land sich widersprechen.</summary>
@@ -146,11 +149,12 @@ public sealed class TunnelItem : ObservableObject
 
         var book = _owner.AutoPilot.Countries;
         var country = book.EffectiveCountry(Id);
+        CountryCode = country;
         CountryText = country.Length == 0
             ? L.T("country.unknown")
-            : entry?.CountryOverride.Length > 0 ? L.T("country.manual", CountryNames.Label(country))
-            : book.IsConfirmed(Id) ? CountryNames.Label(country)
-            : L.T("country.unconfirmed", CountryNames.Label(country));
+            : entry?.CountryOverride.Length > 0 ? L.T("country.manual", CountryNames.Name(country))
+            : book.IsConfirmed(Id) ? CountryNames.Name(country)
+            : L.T("country.unconfirmed", CountryNames.Name(country));
         CountryHint = book.HasConflict(Id) ? L.T("country.conflict", CountryNames.Name(entry!.DetectedCountry)) : "";
         _countryOverride = entry?.CountryOverride ?? "";
         Raise(nameof(CountryOverride));

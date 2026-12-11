@@ -8,8 +8,6 @@ namespace RatioVPN.App;
 /// <summary>Vorschlagskarte „Passt gerade zu dir“ (Cockpit und Länder-Tipps).</summary>
 public sealed class SuggestionItem
 {
-    private const int MaxWhy = 160;
-
     public Suggestion Model { get; }
     public string Title => Model.Title;
     public string Visits { get; }
@@ -23,8 +21,7 @@ public sealed class SuggestionItem
     {
         Model = model;
         Visits = L.T("suggest.visits", model.ProgramName, model.Domain);
-        var why = CountryTips.All.FirstOrDefault(t => t.Id == model.TipId)?.LocalWhy ?? "";
-        Why = why.Length <= MaxWhy ? why : why[..MaxWhy].TrimEnd() + "…";
+        Why = CountryTips.All.FirstOrDefault(t => t.Id == model.TipId)?.LocalWhy ?? "";
         ApplyLabel = TipSuggester.ActionLabel(model);
         ApplyCommand = new RelayCommand(_ => suggester.Apply(model));
         LaterCommand = new RelayCommand(_ => suggester.Later(model.TipId));

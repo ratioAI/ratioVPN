@@ -28,6 +28,7 @@ public sealed partial class MainViewModel
     {
         OpenPath(Path.Combine(AppContext.BaseDirectory, "LICENSE.txt"));
         OpenPath(Path.Combine(AppContext.BaseDirectory, "LICENSE-WinDivert.txt"));
+        OpenPath(Path.Combine(AppContext.BaseDirectory, "LICENSE-flag-icons.txt"));
     });
 
     /// <summary>
@@ -55,6 +56,8 @@ public sealed partial class MainViewModel
         new TunnelOption(L.English, "English"),
     };
 
+    private string? _languageAtStart;
+
     public string LanguageSetting
     {
         get => Controller.Settings.Ui.Language is L.German or L.English ? Controller.Settings.Ui.Language : "";
@@ -62,11 +65,16 @@ public sealed partial class MainViewModel
         {
             var v = value is L.German or L.English ? value : "";
             if (Controller.Settings.Ui.Language == v) return;
+            _languageAtStart ??= LanguageSetting;
             Controller.Settings.Ui.Language = v;
             Controller.SaveSettings();
             Raise();
+            Raise(nameof(LanguageNeedsRestart));
         }
     }
+
+    /// <summary>Sprache in dieser Sitzung umgestellt: wirkt erst nach dem Neustart.</summary>
+    public bool LanguageNeedsRestart => _languageAtStart != null && _languageAtStart != LanguageSetting;
 
     // ---------------- Diagnose ----------------
 

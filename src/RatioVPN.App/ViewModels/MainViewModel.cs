@@ -49,7 +49,6 @@ public sealed partial class MainViewModel : ObservableObject
         {
             if (!Set(ref _currentPage, value)) return;
             Raise(nameof(PageTitle));
-            Raise(nameof(PageSubtitle));
             if (value == Page.Stats) Stats?.Refresh();
             if (value == Page.Tips) Tips?.Refresh();
         }
@@ -797,11 +796,7 @@ public sealed partial class MainViewModel : ObservableObject
         _ => L.T("nav.settings"),
     };
 
-    public string PageSubtitle => ShowWelcome ? L.T("welcome.intro") : CurrentPage switch
-    {
-        Page.Tunnels => L.T("page.tunnels", Tunnels.Count, ConnectedCount),
-        _ => "",
-    };
+    public string PageSubtitle => ShowWelcome ? L.T("welcome.intro") : "";
 
     private void UpdateShellStatus(int connected)
     {
@@ -843,7 +838,6 @@ public sealed partial class MainViewModel : ObservableObject
         StatusSubtitle = Tunnels.Count == 0
             ? L.T("shell.importHint")
             : reserves == 1 ? L.T("shell.protectedSpare", ProtectedCount) : L.T("shell.protectedSpares", ProtectedCount, reserves);
-        Raise(nameof(PageSubtitle));
     }
 
     public void Stop()
