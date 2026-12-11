@@ -572,6 +572,13 @@ static class V3Tests
         Check("Lizenztexte liegen bei (MIT und WinDivert LGPL v3)", File.Exists(Path.Combine(root, "LICENSE"))
             && File.Exists(Path.Combine(root, "lib/WinDivert/LICENSE.txt"))
             && File.ReadAllText(Path.Combine(root, "lib/WinDivert/LICENSE.txt")).Contains("GNU LESSER GENERAL PUBLIC LICENSE"));
+        var flagDir = Path.Combine(root, "src/RatioVPN.App/Assets/Flags");
+        var noFlag = RatioVPN.Core.Countries.CountryNames.Codes(L.German)
+            .Where(c => !File.Exists(Path.Combine(flagDir, c.ToLowerInvariant() + ".png"))).OrderBy(c => c).ToList();
+        Check("Jedes Land hat eine Flagge", noFlag.Count == 0, string.Join(",", noFlag));
+        Check("Flaggen-Lizenz (flag-icons, MIT) liegt bei", File.Exists(Path.Combine(flagDir, "LICENSE.txt"))
+            && File.ReadAllText(Path.Combine(flagDir, "LICENSE.txt")).Contains("The MIT License")
+            && File.ReadAllText(Path.Combine(root, "src/RatioVPN.App/RatioVPN.App.csproj")).Contains("LICENSE-flag-icons.txt"));
         var telemetry = Directory.EnumerateFiles(Path.Combine(root, "src"), "*.cs", SearchOption.AllDirectories)
             .Where(f => !Rel(f).Contains("/obj/") && !Rel(f).Contains("/bin/"))
             .SelectMany(f => Regex.Matches(File.ReadAllText(f), @"https?://[A-Za-z0-9.-]+").Select(m => m.Value)).Distinct()

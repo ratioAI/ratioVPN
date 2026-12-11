@@ -1,7 +1,8 @@
 <UserControl x:Class="RatioVPN.App.Pages.SettingsPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:l="clr-namespace:RatioVPN.App">
+             xmlns:l="clr-namespace:RatioVPN.App"
+             xmlns:local="clr-namespace:RatioVPN.App">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
         <StackPanel Margin="0,0,0,16" MaxWidth="900" HorizontalAlignment="Left">
             <Border Style="{StaticResource Card}">
@@ -11,11 +12,10 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Style="{StaticResource Icon}" Text="&#xE72E;" FontSize="18" Margin="0,0,14,0" VerticalAlignment="Top" Foreground="{StaticResource AccentHover}"/>
-                    <StackPanel Grid.Column="1" Margin="0,0,16,0">
-                        <TextBlock Text="{l:T common.killswitch}" Style="{StaticResource H2}"/>
-                        <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="12.5"
-                                   Text="{l:T settings.killswitchText}"/>
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE72E;" FontSize="18" Margin="0,0,14,0" Foreground="{StaticResource AccentHover}"/>
+                    <StackPanel Grid.Column="1" Margin="0,0,16,0" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="{l:T common.killswitch}" Style="{StaticResource H2}" VerticalAlignment="Center"/>
+                        <local:InfoTip Text="{l:T settings.killswitchText}"/>
                     </StackPanel>
                     <CheckBox Grid.Column="2" Style="{StaticResource Switch}" IsChecked="{Binding KillSwitch}" VerticalAlignment="Center"/>
                 </Grid>
@@ -27,12 +27,13 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Style="{StaticResource Icon}" Text="&#xE774;" FontSize="18" Margin="0,0,14,0" VerticalAlignment="Top" Foreground="{StaticResource AccentHover}"/>
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE774;" FontSize="18" Margin="0,0,14,0" Foreground="{StaticResource AccentHover}"/>
                     <StackPanel Grid.Column="1" Margin="0,0,16,0">
-                        <TextBlock Text="{l:T settings.dnsTitle}" Style="{StaticResource H2}"/>
-                        <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="12.5"
-                                   Text="{l:T settings.dnsText}"/>
-                        <TextBlock Text="{Binding Cockpit.DnsStatus}" Style="{StaticResource MutedText}" Margin="0,6,0,0" FontSize="12"/>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{l:T settings.dnsTitle}" Style="{StaticResource H2}" VerticalAlignment="Center"/>
+                            <local:InfoTip Text="{l:T settings.dnsText}"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding Cockpit.DnsStatus}" Style="{StaticResource MutedText}" Margin="0,3,0,0" FontSize="12"/>
                     </StackPanel>
                     <ComboBox Grid.Column="2" Style="{StaticResource DarkCombo}" Width="190" VerticalAlignment="Center"
                               ItemsSource="{Binding DnsChoices}" DisplayMemberPath="Name" SelectedValuePath="Id"
@@ -48,9 +49,10 @@
                     </Grid.ColumnDefinitions>
                     <TextBlock Style="{StaticResource Icon}" Text="&#xEA80;" FontSize="18" Margin="0,0,14,0" VerticalAlignment="Top" Foreground="{StaticResource AccentHover}"/>
                     <StackPanel Grid.Column="1" Margin="0,0,16,0">
-                        <TextBlock Text="{l:T settings.suggestTitle}" Style="{StaticResource H2}"/>
-                        <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="12.5"
-                                   Text="{l:T settings.suggestText}"/>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{l:T settings.suggestTitle}" Style="{StaticResource H2}" VerticalAlignment="Center"/>
+                            <local:InfoTip Text="{l:T settings.suggestText}"/>
+                        </StackPanel>
                         <TextBlock Text="{Binding SuggestionsUnavailable}" Foreground="{StaticResource Warning}" TextWrapping="Wrap" Margin="0,6,0,0" FontSize="12"
                                    Visibility="{Binding HasSuggestionsProblem, Converter={StaticResource BoolToVis}}"/>
                         <Button Content="{l:T settings.suggestReset}" Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="0,6,0,0"
@@ -66,7 +68,7 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Style="{StaticResource Icon}" Text="&#xE7E8;" FontSize="18" Margin="0,0,14,0" VerticalAlignment="Top" Foreground="{StaticResource AccentHover}"/>
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE7E8;" FontSize="18" Margin="0,0,14,0" Foreground="{StaticResource AccentHover}"/>
                     <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
                         <TextBlock Text="{l:T settings.autostart}" Style="{StaticResource H2}"/>
                     </StackPanel>
@@ -80,7 +82,7 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Style="{StaticResource Icon}" Text="&#xE737;" FontSize="18" Margin="0,0,14,0" VerticalAlignment="Top" Foreground="{StaticResource AccentHover}"/>
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE737;" FontSize="18" Margin="0,0,14,0" Foreground="{StaticResource AccentHover}"/>
                     <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
                         <TextBlock Text="{l:T settings.tray}" Style="{StaticResource H2}"/>
                     </StackPanel>
@@ -94,7 +96,7 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Style="{StaticResource Icon}" Text="&#xE7E7;" FontSize="18" Margin="0,0,14,0" VerticalAlignment="Top" Foreground="{StaticResource AccentHover}"/>
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE7E7;" FontSize="18" Margin="0,0,14,0" Foreground="{StaticResource AccentHover}"/>
                     <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
                         <TextBlock Text="{l:T settings.notify}" Style="{StaticResource H2}"/>
                     </StackPanel>
@@ -108,7 +110,7 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Style="{StaticResource Icon}" Text="&#xE921;" FontSize="18" Margin="0,0,14,0" VerticalAlignment="Top" Foreground="{StaticResource AccentHover}"/>
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE921;" FontSize="18" Margin="0,0,14,0" Foreground="{StaticResource AccentHover}"/>
                     <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
                         <TextBlock Text="{l:T settings.startMin}" Style="{StaticResource H2}"/>
                     </StackPanel>
@@ -124,11 +126,10 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Style="{StaticResource Icon}" Text="&#xE895;" FontSize="18" Margin="0,0,14,0" VerticalAlignment="Top" Foreground="{StaticResource AccentHover}"/>
-                        <StackPanel Grid.Column="1" Margin="0,0,16,0">
-                            <TextBlock Text="{l:T settings.updates}" Style="{StaticResource H2}"/>
-                            <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="12.5"
-                                       Text="{l:T settings.updatesText}"/>
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE895;" FontSize="18" Margin="0,0,14,0" Foreground="{StaticResource AccentHover}"/>
+                        <StackPanel Grid.Column="1" Margin="0,0,16,0" Orientation="Horizontal">
+                            <TextBlock Text="{l:T settings.updates}" Style="{StaticResource H2}" VerticalAlignment="Center"/>
+                            <local:InfoTip Text="{l:T settings.updatesText}"/>
                         </StackPanel>
                         <CheckBox Grid.Column="2" Style="{StaticResource Switch}" IsChecked="{Binding CheckUpdates}" VerticalAlignment="Center"/>
                     </Grid>
@@ -166,11 +167,11 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Style="{StaticResource Icon}" Text="&#xE774;" FontSize="18" Margin="0,0,14,0" VerticalAlignment="Top" Foreground="{StaticResource AccentHover}"/>
-                    <StackPanel Grid.Column="1" Margin="0,0,16,0">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE774;" FontSize="18" Margin="0,0,14,0" Foreground="{StaticResource AccentHover}"/>
+                    <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
                         <TextBlock Text="{l:T settings.language}" Style="{StaticResource H2}"/>
-                        <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="12.5"
-                                   Text="{l:T settings.languageText}"/>
+                        <TextBlock Style="{StaticResource MutedText}" Margin="0,3,0,0" FontSize="12.5" Foreground="{StaticResource Warning}"
+                                   Text="{l:T settings.languageText}" Visibility="{Binding LanguageNeedsRestart, Converter={StaticResource BoolToVis}}"/>
                     </StackPanel>
                     <ComboBox Grid.Column="2" Style="{StaticResource DarkCombo}" MinWidth="170" VerticalAlignment="Center"
                               ItemsSource="{Binding LanguageOptions}"

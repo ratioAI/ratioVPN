@@ -5,87 +5,97 @@
              xmlns:l="clr-namespace:RatioVPN.App">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
         <StackPanel Margin="0,0,0,18">
-            <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,14"
-                       Text="{l:T tips.intro}"/>
 
             <!-- Vorschläge -->
             <StackPanel Visibility="{Binding HasSuggestions, Converter={StaticResource BoolToVis}}" Margin="0,0,0,8">
-                <TextBlock Text="{l:T suggest.cardTitle}" Style="{StaticResource SectionTitle}" Margin="0,0,0,10"/>
+                <TextBlock Text="{l:T suggest.cardTitle}" Style="{StaticResource SectionTitle}" Margin="2,0,0,10"/>
                 <ItemsControl ItemsSource="{Binding Suggestions}" ItemTemplate="{StaticResource SuggestionCard}"/>
             </StackPanel>
 
+            <!-- Je Kategorie eine Liste: Überschrift und Flaggen, Erklärung und Quellen erst nach Klick auf ⓘ -->
             <ItemsControl ItemsSource="{Binding Tips.Sections}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="{x:Type local:TipSection}">
-                        <StackPanel Margin="0,0,0,8">
-                            <TextBlock Text="{Binding Category}" Style="{StaticResource SectionTitle}" Margin="0,6,0,10"/>
-                            <ItemsControl ItemsSource="{Binding Tips}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate DataType="{x:Type local:TipItem}">
-                                        <Border Style="{StaticResource Card}">
-                                            <StackPanel>
-                                                <TextBlock Text="{Binding Title}" FontSize="14.5" FontWeight="SemiBold"/>
+                        <StackPanel>
+                            <TextBlock Text="{Binding Category}" Style="{StaticResource SectionTitle}" Margin="2,6,0,8"/>
+                            <Border Style="{StaticResource Card}" Padding="16,2">
+                                <ItemsControl ItemsSource="{Binding Tips}" AlternationCount="{Binding Tips.Count}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type local:TipItem}">
+                                            <Border x:Name="row" BorderBrush="{StaticResource LineSoft}" BorderThickness="0,1,0,0" Padding="0,9">
+                                                <StackPanel>
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Text="{Binding Title}" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                                   TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
 
-                                                <!-- Länder -->
-                                                <ItemsControl ItemsSource="{Binding Countries}" Margin="0,8,0,0">
-                                                    <ItemsControl.ItemsPanel>
-                                                        <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
-                                                    </ItemsControl.ItemsPanel>
-                                                    <ItemsControl.ItemTemplate>
-                                                        <DataTemplate DataType="{x:Type local:TipCountry}">
-                                                            <Button Click="OnCountryClick" Margin="0,0,8,6" Padding="10,4" FontSize="12.5"
-                                                                    Content="{Binding Label}" ToolTip="{Binding ToolTip}" ToolTipService.ShowOnDisabled="True">
-                                                                <Button.Style>
-                                                                    <Style TargetType="Button" BasedOn="{StaticResource GhostButton}">
-                                                                        <Setter Property="Background" Value="{StaticResource AccentSoft}"/>
-                                                                        <Style.Triggers>
-                                                                            <DataTrigger Binding="{Binding Available}" Value="False">
-                                                                                <Setter Property="Background" Value="{StaticResource Surface2}"/>
-                                                                                <Setter Property="Foreground" Value="{StaticResource Faint}"/>
-                                                                                <Setter Property="Cursor" Value="Arrow"/>
-                                                                            </DataTrigger>
-                                                                        </Style.Triggers>
-                                                                    </Style>
-                                                                </Button.Style>
-                                                            </Button>
-                                                        </DataTemplate>
-                                                    </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
+                                                        <ItemsControl Grid.Column="1" ItemsSource="{Binding Countries}" VerticalAlignment="Center">
+                                                            <ItemsControl.ItemsPanel>
+                                                                <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                                                            </ItemsControl.ItemsPanel>
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate DataType="{x:Type local:TipCountry}">
+                                                                    <Button Click="OnCountryClick" Margin="2,0,0,0" Padding="4,3"
+                                                                            ToolTip="{Binding ToolTip}" ToolTipService.InitialShowDelay="250">
+                                                                        <Button.Style>
+                                                                            <Style TargetType="Button" BasedOn="{StaticResource GhostButton}">
+                                                                                <Style.Triggers>
+                                                                                    <DataTrigger Binding="{Binding Available}" Value="False">
+                                                                                        <Setter Property="Opacity" Value="0.35"/>
+                                                                                        <Setter Property="Cursor" Value="Arrow"/>
+                                                                                    </DataTrigger>
+                                                                                </Style.Triggers>
+                                                                            </Style>
+                                                                        </Button.Style>
+                                                                        <local:Flag Code="{Binding Code}"/>
+                                                                    </Button>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
 
-                                                <TextBlock Text="{Binding Why}" TextWrapping="Wrap" FontSize="12.5" Margin="0,4,0,0"/>
+                                                        <ToggleButton x:Name="info" Grid.Column="2" Style="{StaticResource InfoToggle}" Margin="8,0,0,0"/>
+                                                    </Grid>
 
-                                                <Border Style="{StaticResource Badge}" Background="{StaticResource WarningSoft}" HorizontalAlignment="Left" Margin="0,8,0,0"
-                                                        Visibility="{Binding Caution, Converter={StaticResource EmptyToCollapsed}}">
-                                                    <TextBlock Text="{Binding Caution}" Foreground="{StaticResource Warning}" FontSize="12" TextWrapping="Wrap"/>
-                                                </Border>
-
-                                                <!-- Quellen + Datum -->
-                                                <WrapPanel Margin="0,8,0,0">
-                                                    <TextBlock Text="{Binding CheckedText}" Style="{StaticResource MutedText}" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                                    <ItemsControl ItemsSource="{Binding Sources}">
-                                                        <ItemsControl.ItemsPanel>
-                                                            <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
-                                                        </ItemsControl.ItemsPanel>
-                                                        <ItemsControl.ItemTemplate>
-                                                            <DataTemplate DataType="{x:Type local:TipSource}">
-                                                                <Button Click="OnSourceClick" Style="{StaticResource GhostButton}" Padding="6,2" FontSize="11.5"
-                                                                        Content="{Binding Host}" ToolTip="{Binding Url}" Margin="0,0,4,0"/>
-                                                            </DataTemplate>
-                                                        </ItemsControl.ItemTemplate>
-                                                    </ItemsControl>
-                                                </WrapPanel>
-                                            </StackPanel>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                                                    <!-- Aufgeklappt -->
+                                                    <StackPanel Margin="0,6,40,4" Visibility="{Binding IsChecked, ElementName=info, Converter={StaticResource BoolToVis}}">
+                                                        <TextBlock Text="{Binding Why}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" FontSize="12.5" LineHeight="18"/>
+                                                        <TextBlock Text="{Binding Caution}" Foreground="{StaticResource Warning}" TextWrapping="Wrap" FontSize="12.5" LineHeight="18"
+                                                                   Margin="0,6,0,0" Visibility="{Binding Caution, Converter={StaticResource EmptyToCollapsed}}"/>
+                                                        <WrapPanel Margin="0,8,0,0">
+                                                            <TextBlock Style="{StaticResource Icon}" Text="&#xE71B;" FontSize="12" Foreground="{StaticResource Faint}" Margin="0,0,8,0"/>
+                                                            <ItemsControl ItemsSource="{Binding Sources}" VerticalAlignment="Center">
+                                                                <ItemsControl.ItemsPanel>
+                                                                    <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                                                </ItemsControl.ItemsPanel>
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate DataType="{x:Type local:TipSource}">
+                                                                        <Button Click="OnSourceClick" Style="{StaticResource LinkButton}" FontSize="12"
+                                                                                Content="{Binding Host}" ToolTip="{Binding Url}" Margin="0,0,12,0"/>
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
+                                                            <TextBlock Text="{Binding CheckedText}" Foreground="{StaticResource Faint}" FontSize="12" VerticalAlignment="Center"/>
+                                                        </WrapPanel>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Border>
+                                            <DataTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding (ItemsControl.AlternationIndex), RelativeSource={RelativeSource TemplatedParent}}" Value="0">
+                                                    <Setter TargetName="row" Property="BorderThickness" Value="0"/>
+                                                </DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Border>
                         </StackPanel>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
-
-            <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,8,0,0"
-                       Text="{l:T tips.disclaimer}"/>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

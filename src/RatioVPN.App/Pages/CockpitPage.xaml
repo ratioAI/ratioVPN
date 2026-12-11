@@ -122,18 +122,19 @@
                                 </Grid>
 
                                 <UniformGrid Columns="3" Margin="0,14,0,10">
-                                    <StackPanel>
-                                        <TextBlock Text="{l:T cockpit.latency}" Style="{StaticResource MutedText}" FontSize="10" FontWeight="SemiBold"/>
-                                        <TextBlock Text="{Binding Latency}" FontSize="14" FontWeight="SemiBold" Margin="0,2,0,0"/>
-                                    </StackPanel>
-                                    <StackPanel>
-                                        <TextBlock Text="{l:T common.publicIpCaps}" Style="{StaticResource MutedText}" FontSize="10" FontWeight="SemiBold"/>
-                                        <TextBlock Text="{Binding PublicIp}" FontSize="14" FontWeight="SemiBold" Margin="0,2,0,0" FontFamily="{StaticResource MonoFont}"/>
-                                    </StackPanel>
-                                    <StackPanel>
-                                        <TextBlock Text="{l:T cockpit.uptime}" Style="{StaticResource MutedText}" FontSize="10" FontWeight="SemiBold"/>
-                                        <TextBlock Text="{Binding Since}" FontSize="14" FontWeight="SemiBold" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
-                                    </StackPanel>
+                                    <DockPanel Background="Transparent" ToolTip="{l:T cockpit.latency}">
+                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE916;" FontSize="13" Foreground="{StaticResource Faint}" Margin="0,0,7,0"/>
+                                        <TextBlock Text="{Binding Latency}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                    <DockPanel Background="Transparent" ToolTip="{l:T common.publicIp}">
+                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE774;" FontSize="13" Foreground="{StaticResource Faint}" Margin="0,0,7,0"/>
+                                        <TextBlock Text="{Binding PublicIp}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" FontFamily="{StaticResource MonoFont}"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                    </DockPanel>
+                                    <DockPanel Background="Transparent" ToolTip="{l:T cockpit.uptime}">
+                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE823;" FontSize="13" Foreground="{StaticResource Faint}" Margin="0,0,7,0"/>
+                                        <TextBlock Text="{Binding Since}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                    </DockPanel>
                                 </UniformGrid>
 
                                 <Border Height="48" CornerRadius="8" Background="#07FFFFFF" ClipToBounds="True">
