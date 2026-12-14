@@ -1,0 +1,13 @@
+<Project>
+  <!-- Gilt nur für Ratio Console (Ordner console/), nicht für Ratio VPN. -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <Version>0.1.0</Version>
+    <Company>ratioAI</Company>
+    <Product>Ratio Console</Product>
+    <Copyright>Alexander Fink</Copyright>
+  </PropertyGroup>
+</Project>

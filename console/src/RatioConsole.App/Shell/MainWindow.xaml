@@ -1,0 +1,31 @@
+<Window x:Class="RatioConsole.App.Shell.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:RatioConsole.App.Controls"
+        Title="Ratio Console"
+        Background="{StaticResource InkBrush}"
+        UseLayoutRounding="True"
+        KeyboardNavigation.DirectionalNavigation="None"
+        KeyboardNavigation.TabNavigation="None">
+    <Grid>
+        <!-- Bühne in Entwurfspixeln; die Viewbox skaliert sie auf jede Auflösung. -->
+        <Viewbox Stretch="Uniform">
+            <Grid x:Name="Stage" Width="1920" Height="1080" ClipToBounds="True">
+                <c:AmbientBackground x:Name="Ambient" />
+                <ContentControl x:Name="PageHost" Focusable="False" />
+                <Grid x:Name="SheetLayer" Visibility="Collapsed">
+                    <Border x:Name="SheetDim" Background="{StaticResource DimBrush}" />
+                    <ContentControl x:Name="SheetHost" Focusable="False" />
+                </Grid>
+                <c:StatusBar x:Name="TopBar" VerticalAlignment="Top" Margin="96,40,96,0" />
+                <c:HintBar x:Name="Hints" VerticalAlignment="Bottom" Margin="96,0,96,40" />
+                <StackPanel x:Name="ToastLayer" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,112,96,0" />
+                <Canvas IsHitTestVisible="False">
+                    <c:Viewfinder x:Name="Finder" Width="1920" Height="1080" />
+                </Canvas>
+            </Grid>
+        </Viewbox>
+        <!-- HWND-Inhalte (WebView2) lassen sich nicht skalieren und liegen deshalb außerhalb der Viewbox. -->
+        <Grid x:Name="NativeHost" />
+    </Grid>
+</Window>

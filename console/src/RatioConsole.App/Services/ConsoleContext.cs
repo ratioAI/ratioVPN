@@ -1,0 +1,72 @@
+using System;
+using System.Collections.Generic;
+using RatioConsole.App.Shell;
+using RatioConsole.Core.Diagnostics;
+using RatioConsole.Core.Library;
+using RatioConsole.Core.Settings;
+using RatioConsole.Core.Vpn;
+
+namespace RatioConsole.App.Services;
+
+/// <summary>
+/// Alles, was Seiten brauchen, an einer Stelle. Die Module tauschen beim Start ihre Dienste ein; die Vorschau
+/// und „--demo“ nutzen die Demo-Dienste.
+/// </summary>
+public sealed class ConsoleContext
+{
+    public required AppPaths Paths { get; init; }
+    public required ConsoleSettings Settings { get; init; }
+    public required JsonFileStore<ConsoleSettings> SettingsStore { get; init; }
+    public required FileLog Log { get; init; }
+    public required IPadHub Pads { get; init; }
+    public required SoundBoard Sounds { get; init; }
+
+    public required ILibrary Library { get; set; }
+    public required IVpnBridge Vpn { get; set; }
+    public required IGameLauncher Launcher { get; set; }
+    public required IBrowserService Browser { get; set; }
+    public required IKeyboardService Keyboard { get; set; }
+
+    /// <summary>Reihen des Startbildschirms; jedes Modul trägt seine ein.</summary>
+    public List<IHomeRowSource> HomeRows { get; } = [];
+
+    /// <summary>Erstellt die Einstellungsseite (vom Einstellungsmodul gesetzt).</summary>
+    public Func<ConsolePage> CreateSettingsPage { get; set; } = null!;
+
+    /// <summary>Erstellt die Bibliotheksseite mit allen Spielen; null = noch nicht verfügbar.</summary>
+    public Func<ConsolePage>? CreateLibraryPage { get; set; }
+
+    /// <summary>Öffnet das Kontextblatt eines Spiels (Favorit, Party, Cover …); null = keine Optionen.</summary>
+    public Action<GameEntry>? ShowGameOptions { get; set; }
+
+    /// <summary>Lokales Cover eines Spiels; der Standard nimmt das eigene Cover oder das des Scanners.</summary>
+    public Func<GameEntry, string?> CoverPathFor { get; set; } = _ => null;
+
+    /// <summary>Öffnet das Ein/Aus-Menü (vom Overlay-Modul gesetzt).</summary>
+    public Action ShowPowerMenu { get; set; } = () => { };
+
+    /// <summary>Wird beim Druck auf Home gerufen (vom Overlay-Modul gesetzt).</summary>
+    public Action HomePressed { get; set; } = () => { };
+
+    public INavigator Navigator { get; set; } = null!;
+    public InputRouter Input { get; set; } = null!;
+
+    /// <summary>Demo-Daten und feste Zeiten, z. B. für Vorschaubilder.</summary>
+    public bool IsDemo { get; init; }
+
+    /// <summary>Animationen aus: Sucher und Hintergrund springen sofort (Vorschau).</summary>
+    public bool ReduceMotion { get; init; }
+
+    public void SaveSettings()
+    {
+        try
+        {
+            SettingsStore.Save(Settings);
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            Log.Write($"Einstellungen nicht gespeichert: {ex.Message}");
+            Navigator?.ShowToast("Einstellungen nicht gespeichert", Theme.Icons.Warning, ToastKind.Error);
+        }
+    }
+}

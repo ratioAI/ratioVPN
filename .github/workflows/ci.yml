@@ -56,3 +56,43 @@ jobs:
         with:
           name: vorschau
           path: vorschau/
+
+  console-tests:
+    name: Ratio Console Kern und Tests (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build console/RatioConsole.sln -c Release
+      - run: dotnet test console/tests/RatioConsole.Tests -c Release --no-build
+
+  console-app:
+    name: Ratio Console bauen und Vorschau (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build console/RatioConsole.sln -c Release
+      - run: dotnet test console/tests/RatioConsole.Tests -c Release --no-build
+      - name: Konsole veröffentlichen (win-x64)
+        run: dotnet publish console/src/RatioConsole.App/RatioConsole.App.csproj -c Release -r win-x64 --self-contained false -o console-publish
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RatioConsole-win-x64
+          path: console-publish/
+      - name: Vorschaubilder rendern
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem console/tools/RatioConsole.Preview/bin/Release -Recurse -Filter RatioConsole.Preview.exe | Select-Object -First 1
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList "console-vorschau" -Wait -PassThru
+          Get-ChildItem console-vorschau
+          exit $p.ExitCode
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: console-vorschau
+          path: console-vorschau/
