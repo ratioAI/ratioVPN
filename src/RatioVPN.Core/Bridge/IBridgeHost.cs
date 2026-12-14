@@ -5,7 +5,8 @@ namespace RatioVPN.Core.Bridge;
 public enum BridgeConnectionState { Connected, Connecting, Down, Off }
 
 /// <summary>Eine Verbindung, wie Ratio Console sie sieht.</summary>
-/// <param name="Country">Bestätigtes Land (zweistelliger Code) oder "" ohne Land.</param>
+/// <param name="Country">Land (zweistelliger Code, von Hand gesetzt oder erkannt) oder "" ohne Land. Der Proxy nimmt nur Server, deren
+/// Land in dieser Sitzung bestätigt ist (<see cref="IBridgeHost.CurrentTunnelFor"/>).</param>
 /// <param name="DnsServer">DNS-Server des Tunnels für den Proxy; null, wenn keiner durch den Tunnel erreichbar ist.</param>
 public sealed record BridgeConnectionInfo(
     string Id, string Name, string Country, BridgeConnectionState State, string? PublicIp, IPAddress? DnsServer);
@@ -29,7 +30,7 @@ public interface IBridgeHost : IPortRules
     /// <summary>Verbundener Server, den neue Proxy-Verbindungen des Landes nehmen; null, wenn keiner bereit ist.</summary>
     string? CurrentTunnelFor(string country);
 
-    void SetKillSwitch(bool on);
+    Task SetKillSwitchAsync(bool on);
 
     /// <summary>Verbindungen, Länder, IPs, Kill-Switch oder <see cref="IsEnabled"/> haben sich geändert.</summary>
     event Action? Changed;

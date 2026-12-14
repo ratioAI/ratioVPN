@@ -62,9 +62,6 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly HashSet<string> _manual = new(StringComparer.OrdinalIgnoreCase);
 
     private readonly DispatcherTimer _fastTimer;
-    /// <summary>Ein gemeinsamer Scan (Fenster + gesuchte Prozesse) alle 2 s für Automatik und Programmliste.</summary>
-    private readonly DispatcherTimer _scanTimer;
-    private SystemSnapshot? _lastSnapshot;
 
     public ICommand ToggleTunnelCommand { get; }
     public ICommand RemoveTunnelCommand { get; }
@@ -99,6 +96,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     // ---------------- Automatik ----------------
 
+    /// <summary>Takt aus Scan (Fenster + gesuchte Prozesse), Automatik, Länderwahl, DNS-Wahl und IP-Prüfung, im UI-Thread.</summary>
+    public ControllerLoop Loop { get; }
     public AutoPilot AutoPilot { get; }
     /// <summary>Löst die Länderwahl der Programme in konkrete Server auf.</summary>
     public CountryAssigner Countries { get; }
@@ -252,19 +251,15 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     /// <summary>Ein Durchlauf: aufräumen, scannen, Automatik, Programmliste.</summary>
-    internal void RunAutoPilot()
+    internal void RunAutoPilot() => Loop.Step();
+
+    /// <summary>Teil der Oberfläche an jedem Durchlauf: Vorschläge, Regelliste, Programmliste.</summary>
+    private void OnLoopStepped()
     {
         try
         {
-            Controller.PruneWindowRules();
-            Controller.RetryCapture();
-            _lastSnapshot = _options.Scan(AutoPilot.ProcessExeNames);
-            Countries.Step(); // Länderwahl der Programme zuerst – die Automatik weicht deren Servern aus
-            AutoPilot.Step(_lastSnapshot);
-            Dns.Step();
             StepSuggestions();
-            IpChecks?.Tick();
-            Rules.Refresh(_lastSnapshot);
+            Rules.Refresh(Loop.LastSnapshot);
         }
         catch (Exception ex)
         {
@@ -329,6 +324,13 @@ public sealed partial class MainViewModel : ObservableObject
         set { Controller.Settings.MinimizeToTray = value; Controller.SaveSettings(); Raise(); }
     }
 
+    /// <summary>„Ratio Console erlauben“: Befehle über die Pipe und lokaler Proxy für Ratio Console.</summary>
+    public bool ConsoleBridgeEnabled
+    {
+        get => Controller.Settings.ConsoleBridgeEnabled;
+        set { Controller.SetConsoleBridgeEnabled(value); Raise(); }
+    }
+
     private bool _autostart;
     public bool Autostart
     {
@@ -346,9 +348,12 @@ public sealed partial class MainViewModel : ObservableObject
     {
         _options = options ?? ShellOptions.Default;
         Controller = controller;
-        AutoPilot = new AutoPilot(controller);
-        Countries = new CountryAssigner(controller, AutoPilot);
-        Dns = new RatioVPN.Core.Dns.DnsRoute(controller, AutoPilot, _options.DnsSystem ?? new RatioVPN.Core.Windows.WindowsDnsSystem());
+        Loop = new ControllerLoop(controller, _options.Scan, _options.DnsSystem ?? new RatioVPN.Core.Windows.WindowsDnsSystem(),
+            _options.EnableIpChecks, new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher, DispatcherPriority.Background), App.Log);
+        AutoPilot = Loop.AutoPilot;
+        Countries = Loop.Countries;
+        Dns = Loop.Dns;
+        IpChecks = Loop.IpChecks;
         Cockpit = new CockpitViewModel(this);
         Rules = new RulesViewModel(this);
         Stats = new StatsViewModel(_options.Stats);
@@ -372,10 +377,6 @@ public sealed partial class MainViewModel : ObservableObject
         RemoveTunnelCommand = new RelayCommand(p => RemoveTunnel(p as TunnelItem));
         CheckIpCommand = new RelayCommand(async p => await CheckIp(p as TunnelItem), p => p is TunnelItem t && !t.CheckingIp);
         RemoveRuleCommand = new RelayCommand(p => { if (p is ProgramItem pi) pi.TunnelId = ""; });
-        IpChecks = _options.EnableIpChecks
-            ? new IpCheckScheduler(controller, AutoPilot, (id, ct) => Controller.CheckPublicIpAsync(id, ct),
-                canCheck: () => Controller.CanCheckPublicIp)
-            : null;
         CheckAllIpsCommand = new RelayCommand(async _ => await CheckAllIps(), _ => IpChecks != null && !CheckingAll);
 
         _autostart = _options.QueryAutostart && AutostartTask.IsEnabled();
@@ -391,9 +392,8 @@ public sealed partial class MainViewModel : ObservableObject
         _trafficTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromHours(1) };
         _trafficTimer.Tick += (_, _) => SampleTraffic();
         _trafficTimer.Start();
-        _scanTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(2) };
-        _scanTimer.Tick += (_, _) => RunAutoPilot();
-        _scanTimer.Start();
+        Loop.Stepped += OnLoopStepped;
+        Loop.Start();
         InitShell();
     }
 
@@ -646,7 +646,7 @@ public sealed partial class MainViewModel : ObservableObject
     public void RefreshPrograms()
     {
         List<OpenWindow> windows;
-        try { windows = (_lastSnapshot ?? _options.Scan(Array.Empty<string>())).Windows.Select(w => new OpenWindow(w.Pid, w.ExePath, w.Title)).ToList(); }
+        try { windows = (Loop.LastSnapshot ?? _options.Scan(Array.Empty<string>())).Windows.Select(w => new OpenWindow(w.Pid, w.ExePath, w.Title)).ToList(); }
         catch { return; }
 
         // Pro Programm (exe) ein Eintrag; Fenstertitel des ersten Fensters anzeigen
@@ -757,7 +757,7 @@ public sealed partial class MainViewModel : ObservableObject
             ? L.T("shell.noTunnels")
             : L.T("shell.summary", connected, Tunnels.Count, assigned);
         UpdateShellStatus(connected);
-        Cockpit.Refresh(_lastSnapshot);
+        Cockpit.Refresh(Loop.LastSnapshot);
 
         // Fehler beim späteren Einschalten der Paketumleitung sichtbar machen (nie still schlucken),
         // ohne die Probleme beim Start zu überschreiben
@@ -843,7 +843,7 @@ public sealed partial class MainViewModel : ObservableObject
     public void Stop()
     {
         _fastTimer.Stop();
-        _scanTimer.Stop();
+        Loop.Dispose();
         _trafficTimer.Stop();
         StopShell();
         SampleTraffic();

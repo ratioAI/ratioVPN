@@ -234,7 +234,9 @@ public sealed class AutoPilot
     }
 
     /// <summary>Vergabestufe: 0 = keine Ausfälle, 1 = ein bis zwei, 2 = drei oder mehr (letzte 24 h).</summary>
-    private int ReliabilityTier(string tunnelId) => FailuresLast24h(tunnelId) switch { 0 => 0, <= 2 => 1, _ => 2 };
+    private int ReliabilityTier(string tunnelId) => ReliabilityTierOf(FailuresLast24h(tunnelId));
+
+    internal static int ReliabilityTierOf(int failuresLast24h) => failuresLast24h switch { 0 => 0, <= 2 => 1, _ => 2 };
 
     private void AddFailure(string tunnelId, DateTime time)
     {

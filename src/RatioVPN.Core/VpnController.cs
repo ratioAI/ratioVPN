@@ -222,6 +222,14 @@ public sealed class VpnController : IDisposable
         RaiseChanged();
     }
 
+    /// <summary>„Ratio Console erlauben“ ein- oder ausschalten; ausgeschaltet schließt die Anbindung ihre Proxys.</summary>
+    public void SetConsoleBridgeEnabled(bool enabled)
+    {
+        Settings.ConsoleBridgeEnabled = enabled;
+        Save();
+        RaiseChanged();
+    }
+
     /// <summary>Tipp dauerhaft nicht mehr vorschlagen.</summary>
     public void DismissTip(string tipId)
     {

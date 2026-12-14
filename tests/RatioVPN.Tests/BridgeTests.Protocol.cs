@@ -34,7 +34,11 @@ sealed class FakeBridgeHost : IBridgeHost
 
     public string? CurrentTunnelFor(string country) => Current.TryGetValue(country, out var t) ? t : null;
 
-    public void SetKillSwitch(bool on) => KillSwitch = on;
+    public Task SetKillSwitchAsync(bool on)
+    {
+        KillSwitch = on;
+        return Task.CompletedTask;
+    }
 
     public bool AddPortRule(byte protocol, ushort port, string tunnelId) => Rules.AddPortRule(protocol, port, tunnelId);
 

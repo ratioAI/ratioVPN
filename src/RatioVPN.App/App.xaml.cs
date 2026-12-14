@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Windows;
 using System.Windows.Threading;
+using RatioVPN.App.Bridge;
 using RatioVPN.Core;
 using RatioVPN.Core.Settings;
 using RatioVPN.Core.Windows;
@@ -27,6 +28,7 @@ public partial class App : Application
     private MainWindow? _window;
     private bool _exiting;
     private RatioVPN.Core.Update.HttpUpdateTransport? _updateHttp;
+    private ConsoleBridge? _bridge;
 
     public static string LogPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RatioVPN", "fehler.log");
@@ -156,6 +158,8 @@ public partial class App : Application
         vm.AutoPilot.SeedFailures(stats.RecentFailures(TimeSpan.FromHours(24))
             .Where(f => idByName.ContainsKey(f.TunnelName))
             .Select(f => (idByName[f.TunnelName], f.Time)));
+        _bridge = new ConsoleBridge(_controller, vm.Loop, Log);
+        _bridge.Start();
         _window = new MainWindow(vm);
         _window.Closing += (_, args) =>
         {
@@ -252,6 +256,7 @@ public partial class App : Application
         if (_exiting) return;
         _exiting = true;
         try { _window?.ViewModel.Stop(); } catch { }
+        _bridge?.Stop();
         try { _controller?.Dispose(); } catch (Exception ex) { Log(ex.ToString()); }
         _dnsWatcher?.Dispose();
         _tray?.Dispose();

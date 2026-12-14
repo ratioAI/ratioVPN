@@ -125,7 +125,7 @@ public sealed class BridgeService : IAsyncDisposable
                     : new ErrorReply(BridgeErrors.NoServer),
                 BridgeOps.Assign => Assign(session, request.Country!),
                 BridgeOps.Release => await ReleaseAsync(session, request.Port!.Value).ConfigureAwait(false),
-                BridgeOps.KillSwitch => SetKillSwitch(request.On!.Value),
+                BridgeOps.KillSwitch => await SetKillSwitchAsync(request.On!.Value).ConfigureAwait(false),
                 BridgeOps.Subscribe => Subscribe(session),
                 _ => new ErrorReply(BridgeErrors.UnknownOp),
             };
@@ -217,9 +217,9 @@ public sealed class BridgeService : IAsyncDisposable
         return servers;
     }
 
-    private KillSwitchReply SetKillSwitch(bool on)
+    private async Task<BridgeReply> SetKillSwitchAsync(bool on)
     {
-        _host.SetKillSwitch(on);
+        await _host.SetKillSwitchAsync(on).ConfigureAwait(false);
         return new KillSwitchReply(on);
     }
 
