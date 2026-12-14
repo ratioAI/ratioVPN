@@ -36,7 +36,6 @@ public sealed class VpnController : IDisposable
     private readonly object _captureLock = new();
     private bool _captureUsable;
     private bool _captureWanted;
-    private bool _captureDnsOnly;
     /// <summary>Filter des laufenden Fangs (true = nur DNS). Port-Regeln greifen nur mit vollem Filter.</summary>
     private bool _isRunningDnsOnly = true;
     /// <summary>Programm- oder Fensterregeln mit Verbindung vorhanden (zuletzt von ApplyRules ermittelt).</summary>
@@ -470,57 +469,66 @@ public sealed class VpnController : IDisposable
     /// </summary>
     private void UpdateCapture()
     {
-        string? error = null;
-        bool changed = false;
+        bool changed;
         lock (_captureLock)
         {
-            bool full = _hasProgramRules || Engine.LocalPortRuleCount > 0;
-            bool wanted = full || Engine.DnsRouteTunnel != null;
-            bool dnsOnly = !full;
+            var (wanted, dnsOnly) = DetermineCaptureNeed();
             _captureWanted = wanted;
-            _captureDnsOnly = dnsOnly;
             if (_capture == null || !_captureUsable || _disposed) return;
-            if (wanted && _capture.IsRunning)
-            {
-                // Erst den neuen Fang öffnen, dann den alten beenden: kein Paket geht an einer neuen Regel vorbei.
-                try
-                {
-                    _capture.SetScope(dnsOnly);
-                    _isRunningDnsOnly = dnsOnly;
-                }
-                catch (Exception ex)
-                {
-                    error = $"Paketumleitung konnte nicht umgestellt werden: {ex.Message}";
-                    changed = CaptureError != error;
-                    CaptureError = error;
-                }
-            }
-            else if (wanted && !_capture.IsRunning)
-            {
-                try
-                {
-                    _capture.SetScope(dnsOnly);
-                    _capture.Start(Engine);
-                    _isRunningDnsOnly = dnsOnly;
-                    changed = CaptureError != null;
-                    CaptureError = null;
-                }
-                catch (Exception ex)
-                {
-                    error = L.T("controller.captureFailed", ex.Message);
-                    changed = CaptureError != error;
-                    CaptureError = error;
-                }
-            }
-            else if (!wanted)
-            {
-                if (_capture.IsRunning) _capture.Stop();
-                // Nichts mehr umzuleiten → nichts ungeschützt: ein alter Fehler soll nicht stehen bleiben.
-                changed = CaptureError != null;
-                CaptureError = null;
-            }
+            string? error;
+            if (!wanted) error = StopCapture(_capture);
+            else if (_capture.IsRunning) error = SwitchCaptureScope(_capture, dnsOnly);
+            else error = StartCapture(_capture, dnsOnly);
+            changed = CaptureError != error;
+            CaptureError = error;
         }
         if (changed) RaiseChanged();
+    }
+
+    /// <summary>Programm- und Port-Regeln brauchen den vollen Filter, ein DNS-Tunnel allein nur den für DNS.</summary>
+    private (bool Wanted, bool DnsOnly) DetermineCaptureNeed()
+    {
+        bool full = _hasProgramRules || Engine.LocalPortRuleCount > 0;
+        return (full || Engine.DnsRouteTunnel != null, !full);
+    }
+
+    /// <summary>Unter _captureLock. Liefert den neuen Fehlertext; nach Erfolg bleibt der bisherige.</summary>
+    private string? SwitchCaptureScope(IPacketCapture capture, bool dnsOnly)
+    {
+        // Erst den neuen Fang öffnen, dann den alten beenden: kein Paket geht an einer neuen Regel vorbei.
+        try
+        {
+            capture.SetScope(dnsOnly);
+            _isRunningDnsOnly = dnsOnly;
+            return CaptureError;
+        }
+        catch (Exception ex)
+        {
+            return $"Paketumleitung konnte nicht umgestellt werden: {ex.Message}";
+        }
+    }
+
+    /// <summary>Unter _captureLock. Liefert den neuen Fehlertext (null nach Erfolg).</summary>
+    private string? StartCapture(IPacketCapture capture, bool dnsOnly)
+    {
+        try
+        {
+            capture.SetScope(dnsOnly);
+            capture.Start(Engine);
+            _isRunningDnsOnly = dnsOnly;
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return L.T("controller.captureFailed", ex.Message);
+        }
+    }
+
+    /// <summary>Unter _captureLock. Nichts mehr umzuleiten → nichts ungeschützt: ein alter Fehler soll nicht stehen bleiben.</summary>
+    private static string? StopCapture(IPacketCapture capture)
+    {
+        if (capture.IsRunning) capture.Stop();
+        return null;
     }
 
     // ---------------- IP prüfen ----------------
