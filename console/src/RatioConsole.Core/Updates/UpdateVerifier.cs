@@ -5,7 +5,7 @@ namespace RatioConsole.Core.Updates;
 
 /// <summary>
 /// Prüft Updates: Signatur von console-latest.json (ECDSA P-256 mit SHA-256 über die exakten Bytes, Signatur als
-/// Base64 von r‖s), SHA-256 des Pakets und die Download-Adressen. Jede Unstimmigkeit ergibt false, nie eine Ausnahme.
+/// Base64 von r‖s), SHA-256 des Pakets und die Download-Adressen. Fehlerhafte Daten ergeben false, nie eine Ausnahme.
 /// </summary>
 public sealed class UpdateVerifier
 {

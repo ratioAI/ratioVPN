@@ -7,11 +7,13 @@ namespace RatioConsole.App.Services.Demo;
 /// <summary>Feste Update-Lage für Vorschau und „--demo“: Version 0.2.0 ist verfügbar, Laden geht ohne Netz.</summary>
 public sealed class DemoUpdates : IUpdateService
 {
+    private const int FullPercent = 100;
+
     public UpdateState State { get; private set; } = UpdateState.Available;
     public ConsoleVersion CurrentVersion { get; } = ConsoleVersion.Of(typeof(DemoUpdates).Assembly);
     public ConsoleVersion? AvailableVersion { get; } = ConsoleVersion.Parse("0.2.0");
-    public bool CanInstall { get; private set; } = true;
-    public string? Problem { get; private set; }
+    public bool CanInstall => State == UpdateState.Available;
+    public string? Problem => null;
     public int DownloadPercent { get; private set; }
 
     public event Action? Changed;
@@ -25,20 +27,9 @@ public sealed class DemoUpdates : IUpdateService
     public Task DownloadAsync()
     {
         if (!CanInstall) return Task.CompletedTask;
-        CanInstall = false;
-        DownloadPercent = 100;
+        DownloadPercent = FullPercent;
         State = UpdateState.ReadyAfterRestart;
         Changed?.Invoke();
         return Task.CompletedTask;
-    }
-
-    /// <summary>Für Vorschaubilder anderer Zustände, z. B. ein Update ohne Signatur.</summary>
-    public void Simulate(UpdateState state, string? problem = null, bool canInstall = false, int downloadPercent = 0)
-    {
-        State = state;
-        Problem = problem;
-        CanInstall = canInstall;
-        DownloadPercent = downloadPercent;
-        Changed?.Invoke();
     }
 }

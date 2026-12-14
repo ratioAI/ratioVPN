@@ -70,7 +70,7 @@ internal static class Autostart
             using var process = Process.Start(start);
             log.Write($"Autostart: {name} gestartet");
         }
-        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or FileNotFoundException)
+        catch (Win32Exception ex)
         {
             log.Write($"Autostart: {name} nicht gestartet: {ex.Message}");
         }

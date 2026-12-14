@@ -16,7 +16,6 @@ public class ReleaseFeedTests
 
         Assert.NotNull(release);
         Assert.Equal(V("0.2.0"), release.Version);
-        Assert.Equal("console-v0.2.0", release.Tag);
         Assert.Equal(
             "https://github.com/ratioAI/ratioVPN/releases/download/console-v0.2.0/RatioConsole-win-x64.zip",
             release.AssetUrl("RatioConsole-win-x64.zip"));

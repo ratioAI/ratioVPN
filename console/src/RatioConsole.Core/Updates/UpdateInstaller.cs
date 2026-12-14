@@ -49,16 +49,16 @@ public static class UpdateInstaller
         var fresh = install + NewSuffix;
         var version = update.Manifest.Version;
         if (Unpack(update, fresh) is { } problem)
-            return new InstallResult(InstallOutcome.Discarded, $"Update {version} verworfen: {problem}{Remove(fresh, update)}");
+            return new InstallResult(InstallOutcome.Discarded, $"Update {version} verworfen: {problem}{RemoveLeftovers(fresh, update)}");
         try
         {
             Swap(install, fresh, install + OldSuffix, move);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return new InstallResult(InstallOutcome.Postponed, $"Update {version} verschoben, alte Version bleibt: {ex.Message}{Remove(fresh)}");
+            return new InstallResult(InstallOutcome.Postponed, $"Update {version} verschoben, alte Version bleibt: {ex.Message}{RemoveLeftovers(fresh)}");
         }
-        return new InstallResult(InstallOutcome.Installed, $"Update {version} eingespielt{Remove(fresh, update)}");
+        return new InstallResult(InstallOutcome.Installed, $"Update {version} eingespielt{RemoveLeftovers(fresh, update)}");
     }
 
     internal static void MoveEntry(string from, string to)
@@ -124,7 +124,7 @@ public static class UpdateInstaller
     }
 
     /// <summary>Räumt das Entpackte und, falls angegeben, die abgelegten Updates weg; Reste entfernt der nächste Start.</summary>
-    private static string Remove(string fresh, StagedUpdate? update = null)
+    private static string RemoveLeftovers(string fresh, StagedUpdate? update = null)
     {
         try
         {

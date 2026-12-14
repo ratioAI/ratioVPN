@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace RatioConsole.Core.Updates;
 
 /// <summary>Ein Release der Konsole auf GitHub mit seinen Dateien (Name → Download-Adresse).</summary>
-public sealed record ConsoleRelease(ConsoleVersion Version, string Tag, IReadOnlyDictionary<string, string> Assets)
+public sealed record ConsoleRelease(ConsoleVersion Version, IReadOnlyDictionary<string, string> Assets)
 {
     public string? AssetUrl(string name) => Assets.TryGetValue(name, out var url) ? url : null;
 }
@@ -17,8 +17,7 @@ public static class ReleaseFeed
     public const string DefaultTagPrefix = "console-v";
     public const string ManifestAssetName = "console-latest.json";
     public const string SignatureAssetName = "console-latest.json.sig";
-    public const int PageSize = 30;
-
+    private const int PageSize = 30;
     private const int MaxNamePartLength = 100;
 
     /// <summary>Adresse der Release-Liste; null, wenn die Einstellung nicht die Form „Besitzer/Repo“ hat.</summary>
@@ -70,7 +69,7 @@ public static class ReleaseFeed
         if (IsTrue(item, "draft") || IsTrue(item, "prerelease")) return null;
         if (Text(item, "tag_name") is not { } tag || !tag.StartsWith(prefix, StringComparison.Ordinal)) return null;
         if (!ConsoleVersion.TryParse(tag[prefix.Length..], out var version) || version.IsPrerelease) return null;
-        return new ConsoleRelease(version, tag, ReadAssets(item));
+        return new ConsoleRelease(version, ReadAssets(item));
     }
 
     private static Dictionary<string, string> ReadAssets(JsonElement release)
