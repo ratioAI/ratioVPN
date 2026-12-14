@@ -1,0 +1,23 @@
+auto_patching_enabled_by_player: false
+dependencies:
+    Direct X 9:
+        hash: "9a24bbf2f7c6f1a0a7d56f4b1f2c6e1d4f7f2b8c"
+        phase: "Imported"
+        version: "1.0.0"
+    vanguard: true
+locale_data:
+    available_locales:
+        - "de_DE"
+        - "en_GB"
+        - "fr_FR"
+    default_locale: "de_DE"
+patching_policy: "manual"
+patchline_patching_ask_policy: "ask"
+product_install_full_path: "C:/Riot Games/League of Legends"
+product_install_root: "C:/Riot Games"
+settings:
+    create_shortcut: false
+    create_uninstall_key: true
+    locale: "de_DE"
+shortcut_name: "League of Legends.lnk"
+should_repair: false

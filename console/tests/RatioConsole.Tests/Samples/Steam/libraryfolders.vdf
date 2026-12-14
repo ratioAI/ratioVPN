@@ -1,0 +1,48 @@
+"libraryfolders"
+{
+	"0"
+	{
+		"path"		"C:\\Program Files (x86)\\Steam"
+		"label"		""
+		"contentid"		"4021539873245219031"
+		"totalsize"		"0"
+		"update_clean_bytes_tally"		"31840237"
+		"time_last_update_verified"		"1733912000"
+		"apps"
+		{
+			"228980"		"512331774"
+			"292030"		"50313270436"
+			"570"		"41327862581"
+			"1493710"		"1134513422"
+			"1628350"		"715822141"
+			"250820"		"5531230291"
+			"1086940"		"0"
+		}
+	}
+	"1"
+	{
+		"path"		"D:\\Zusätzliche Spiele\\SteamLibrary"
+		"label"		"Große SSD"
+		"contentid"		"7340923561028477110"
+		"totalsize"		"2000381014016"
+		"update_clean_bytes_tally"		"0"
+		"time_last_update_verified"		"0"
+		"apps"
+		{
+			"587620"		"10838563471"
+			"1145360"		"15120328704"
+		}
+	}
+	"2"
+	{
+		"path"		"E:\\SteamLibrary"
+		"label"		"USB"
+		"contentid"		"1129931044738192355"
+		"totalsize"		"0"
+		"update_clean_bytes_tally"		"0"
+		"time_last_update_verified"		"0"
+		"apps"
+		{
+		}
+	}
+}
