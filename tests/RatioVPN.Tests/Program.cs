@@ -1688,6 +1688,9 @@ static Process StartSleeper()
 // ---------------------------------------------------------------- Ratio VPN 3.0
 V3Tests.Run((name, ok, detail) => Check(name, ok, detail));
 
+// ---------------------------------------------------------------- Anbindung von Ratio Console
+BridgeTests.Run((name, ok, detail) => Check(name, ok, detail));
+
 // ---------------------------------------------------------------- End-to-End
 if (args.Length > 0)
 {
@@ -1853,7 +1856,13 @@ sealed class FakeCapture : IPacketCapture
     public void Stop() { Stops++; IsRunning = false; }
     public bool DnsOnly { get; private set; }
     public int ScopeSwitches;
-    public void SetScope(bool dnsOnly) { if (IsRunning && dnsOnly != DnsOnly) ScopeSwitches++; DnsOnly = dnsOnly; }
+    public bool FailNextScope;
+    public void SetScope(bool dnsOnly)
+    {
+        if (FailNextScope) { FailNextScope = false; throw new System.ComponentModel.Win32Exception(5, "Zugriff verweigert"); }
+        if (IsRunning && dnsOnly != DnsOnly) ScopeSwitches++;
+        DnsOnly = dnsOnly;
+    }
     public void InjectInbound(byte[] packet, int length, uint ifIdx, uint subIfIdx) { }
 }
 

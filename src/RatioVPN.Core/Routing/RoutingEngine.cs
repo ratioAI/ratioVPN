@@ -72,6 +72,7 @@ public sealed class RoutingEngine : IDisposable
     private readonly ConcurrentDictionary<string, WgTunnel> _tunnels = new();
     private readonly ConcurrentDictionary<string, bool> _disabled = new();
     private readonly ConcurrentDictionary<(byte, ushort, int), PortEntry> _ports = new();
+    private readonly ConcurrentDictionary<(byte Protocol, ushort Port), string> _localPortRules = new();
     private readonly ConcurrentDictionary<NatKey, NatEntry> _nat = new();
     private readonly ConcurrentDictionary<int, PidTraffic> _traffic = new();
     private readonly ConcurrentDictionary<int, (string? Path, long? Started, long Time)> _exeCache = new();
@@ -192,6 +193,16 @@ public sealed class RoutingEngine : IDisposable
 
     public bool IsTunnelEnabled(string id) => !_disabled.ContainsKey(id);
 
+    /// <summary>
+    /// Alle Pakete dieses lokalen Ports gehen durch den Tunnel (Proxy für Ratio Console). Die Regel hat Vorrang vor allen
+    /// anderen, gilt auch für Ratio VPN selbst und verwirft die Pakete, solange der Tunnel nicht läuft.
+    /// </summary>
+    public void SetLocalPortRule(byte protocol, ushort localPort, string tunnelId) => _localPortRules[(protocol, localPort)] = tunnelId;
+
+    public void RemoveLocalPortRule(byte protocol, ushort localPort) => _localPortRules.TryRemove((protocol, localPort), out _);
+
+    public int LocalPortRuleCount => _localPortRules.Count;
+
     public static string NormalizePath(string p) => p.Replace('/', '\\').Trim().ToLowerInvariant();
 
     // ---------------- Ausgehend ----------------
@@ -215,6 +226,13 @@ public sealed class RoutingEngine : IDisposable
     private OutboundVerdict Decide(Span<byte> packet, uint ifIdx, uint subIfIdx, ref bool rewritten)
     {
         if (!IpPacket.TryParse(packet, out var info) || !info.HasPorts) return OutboundVerdict.Pass;
+
+        if (_localPortRules.TryGetValue((info.Protocol, info.SrcPort), out var portTunnel))
+        {
+            // Auch bei einem internen Fehler darf ein Paket dieses Ports nie direkt hinaus.
+            rewritten = true;
+            return RouteLocalPort(packet, info, portTunnel, ifIdx, subIfIdx, ref rewritten);
+        }
 
         if (info.DstPort == 53 && (_dnsRoute != null || _dnsServers.Count > 0))
         {
@@ -263,6 +281,21 @@ public sealed class RoutingEngine : IDisposable
 
         var traffic = port!.Traffic ??= _traffic.GetOrAdd(port.Pid, _ => new PidTraffic());
         return SendThroughTunnel(packet, info, tunnel, ifIdx, subIfIdx, traffic, 0, ref rewritten);
+    }
+
+    /// <summary>
+    /// Paket eines Ports mit Port-Regel: durch den Tunnel oder verwerfen, unabhängig vom Kill-Switch. Es gibt keine
+    /// Ausnahme fürs Heimnetz, denn der DNS-Server des Tunnels liegt oft in einem privaten Bereich (z. B. 10.2.0.1).
+    /// </summary>
+    private OutboundVerdict RouteLocalPort(Span<byte> packet, in PacketInfo info, string tunnelId, uint ifIdx, uint subIfIdx, ref bool rewritten)
+    {
+        if (info.Version != 4 || info.IsFragment || !_tunnels.TryGetValue(tunnelId, out var tunnel) || !tunnel.IsRunning
+            || !IsTunnelEnabled(tunnelId) || !tunnel.Config.AllowedIps.ContainsV4(info.DstV4))
+        {
+            Interlocked.Increment(ref _dropped);
+            return OutboundVerdict.Drop;
+        }
+        return SendThroughTunnel(packet, info, tunnel, ifIdx, subIfIdx, null, 0, ref rewritten);
     }
 
     /// <summary>NAT-Eintrag anlegen, Absender auf die Tunneladresse setzen und das Paket (ggf. segmentiert) senden.</summary>

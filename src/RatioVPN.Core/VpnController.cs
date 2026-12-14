@@ -37,6 +37,12 @@ public sealed class VpnController : IDisposable
     private bool _captureUsable;
     private bool _captureWanted;
     private bool _captureDnsOnly;
+    /// <summary>Filter des laufenden Fangs (true = nur DNS). Port-Regeln greifen nur mit vollem Filter.</summary>
+    private bool _activeDnsOnly = true;
+    /// <summary>Programm- oder Fensterregeln mit Verbindung vorhanden (zuletzt von ApplyRules ermittelt).</summary>
+    private volatile bool _programRules;
+    /// <summary>Nutzer je Port-Regel: ein Port kann wiederverwendet werden, während die Regel seines Vorgängers noch steht.</summary>
+    private readonly Dictionary<(byte Protocol, ushort Port), int> _portRuleUsers = new();
     /// <summary>Nach Dispose darf nichts die Umleitung wieder öffnen (z. B. eine noch laufende IP-Prüfung).</summary>
     private bool _disposed;
 
@@ -46,7 +52,7 @@ public sealed class VpnController : IDisposable
     /// <summary>Erneuter Versuch, wenn die Umleitung gebraucht wird, aber nicht läuft (regelmäßig aufrufen).</summary>
     public void RetryCapture()
     {
-        if (_capture != null && _captureUsable && _captureWanted && !_capture.IsRunning) UpdateCapture(true, _captureDnsOnly);
+        if (_capture != null && _captureUsable && _captureWanted && !_capture.IsRunning) UpdateCapture();
     }
     public RoutingEngine Engine { get; }
 
@@ -397,8 +403,49 @@ public sealed class VpnController : IDisposable
         lock (_tempRules) all.AddRange(_tempRules);
         Engine.SetRules(all);
         Engine.SetPidRules(Settings.WindowRules.Select(r => new KeyValuePair<int, string>(r.Pid, r.TunnelId)));
-        bool rules = all.Count > 0 || Settings.WindowRules.Any(r => r.TunnelId.Length > 0);
-        UpdateCapture(rules || Engine.DnsRouteTunnel != null, dnsOnly: !rules);
+        _programRules = all.Count > 0 || Settings.WindowRules.Any(r => r.TunnelId.Length > 0);
+        UpdateCapture();
+    }
+
+    // ---------------- Port-Regeln (Proxy für Ratio Console) ----------------
+
+    /// <summary>
+    /// Leitet einen lokalen Port durch den Tunnel. false, wenn die Paketumleitung nicht mit vollem Filter läuft: dann
+    /// bleibt keine neue Regel stehen und der Aufrufer darf nicht verbinden.
+    /// </summary>
+    public bool AddPortRule(byte protocol, ushort port, string tunnelId)
+    {
+        lock (_portRuleUsers)
+        {
+            _portRuleUsers[(protocol, port)] = _portRuleUsers.GetValueOrDefault((protocol, port)) + 1;
+            Engine.SetLocalPortRule(protocol, port, tunnelId);
+        }
+        UpdateCapture();
+        if (PortRulesEnforced()) return true;
+        RemovePortRule(protocol, port);
+        return false;
+    }
+
+    /// <summary>Gibt eine Port-Regel frei; sie fällt erst weg, wenn kein Nutzer sie mehr hält.</summary>
+    public void RemovePortRule(byte protocol, ushort port)
+    {
+        lock (_portRuleUsers)
+        {
+            if (!_portRuleUsers.TryGetValue((protocol, port), out var users)) return;
+            if (users > 1)
+            {
+                _portRuleUsers[(protocol, port)] = users - 1;
+                return;
+            }
+            _portRuleUsers.Remove((protocol, port));
+            Engine.RemoveLocalPortRule(protocol, port);
+        }
+        UpdateCapture();
+    }
+
+    private bool PortRulesEnforced()
+    {
+        lock (_captureLock) return _capture != null && _captureUsable && !_disposed && _capture.IsRunning && !_activeDnsOnly;
     }
 
     /// <summary>DNS-Anfragen von Windows durch diesen Tunnel leiten (null = direkt); schaltet die Umleitung bei Bedarf ein oder aus.</summary>
@@ -411,21 +458,28 @@ public sealed class VpnController : IDisposable
     /// <summary>
     /// Paketumleitung nur, solange etwas umzuleiten ist: ohne Regeln läuft der PC mit voller Geschwindigkeit.
     /// Wird synchron vor dem Rückkehren von ApplyRules eingeschaltet, damit kein Paket an der Regel vorbeigeht.
+    /// Der Bedarf wird unter der Sperre ermittelt, weil auch der Proxy aus anderen Threads Port-Regeln setzt.
     /// </summary>
-    private void UpdateCapture(bool wanted, bool dnsOnly = false)
+    private void UpdateCapture()
     {
-        _captureWanted = wanted;
-        _captureDnsOnly = dnsOnly;
-        if (_capture == null || !_captureUsable) return;
         string? error = null;
         bool changed = false;
         lock (_captureLock)
         {
-            if (_disposed) return;
+            bool full = _programRules || Engine.LocalPortRuleCount > 0;
+            bool wanted = full || Engine.DnsRouteTunnel != null;
+            bool dnsOnly = !full;
+            _captureWanted = wanted;
+            _captureDnsOnly = dnsOnly;
+            if (_capture == null || !_captureUsable || _disposed) return;
             if (wanted && _capture.IsRunning)
             {
                 // Erst den neuen Fang öffnen, dann den alten beenden: kein Paket geht an einer neuen Regel vorbei.
-                try { _capture.SetScope(dnsOnly); }
+                try
+                {
+                    _capture.SetScope(dnsOnly);
+                    _activeDnsOnly = dnsOnly;
+                }
                 catch (Exception ex)
                 {
                     error = $"Paketumleitung konnte nicht umgestellt werden: {ex.Message}";
@@ -439,6 +493,7 @@ public sealed class VpnController : IDisposable
                 {
                     _capture.SetScope(dnsOnly);
                     _capture.Start(Engine);
+                    _activeDnsOnly = dnsOnly;
                     changed = CaptureError != null;
                     CaptureError = null;
                 }
