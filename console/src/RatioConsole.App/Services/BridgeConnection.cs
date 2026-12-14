@@ -277,15 +277,19 @@ public sealed class BridgeConnection : IVpnBridge
     /// <summary>Meldet den Verlust nur beim Übergang, nicht bei jedem vergeblichen Verbindungsversuch.</summary>
     private void MarkLost()
     {
+        bool hadSession;
         lock (_lock)
         {
             if (_client is null && _current.State == VpnState.Unavailable) return;
+            hadSession = _client is not null;
             _client = null;
             _status = null;
             _statusRequestedAt = null;
             _downAt = null;
             _current = new VpnSnapshot(VpnState.Unavailable, _country);
         }
+        // Nach schnellem Neuverbinden stünde sonst nur „Verbunden“ im Protokoll, ohne Spur der kurzen Sperre.
+        if (hadSession) _context.Log.Write("Verbindung zu Ratio VPN verloren");
         Changed?.Invoke();
         Signal?.Invoke(VpnSignal.Lost(Now));
     }
