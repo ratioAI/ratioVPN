@@ -222,4 +222,35 @@ public class BridgeStatusTests
         Assert.Null(status.SnapshotFor("NL").Problem);
         Assert.Equal(new VpnSnapshot(VpnState.Down, "CH", Problem: BridgeErrors.NoServer), status.SnapshotFor("CH"));
     }
+
+    [Fact]
+    public void Snapshot_WaitsUntilTheProxyHasAServer()
+    {
+        // Nach dem Start von Ratio VPN ist der Server bereit, sein Land aber noch nicht bestätigt: der Proxy lehnt ab.
+        var status = new BridgeStatus(KillSwitch: true,
+            [new VpnConnection("1", "wg-DE-1", "DE", "connected", "185.0.0.1")],
+            [new BridgeProxy(51234, "DE", null, "down")]);
+
+        Assert.Equal(new VpnSnapshot(VpnState.Connecting, "DE", TunnelName: "wg-DE-1"), status.SnapshotFor("DE"));
+    }
+
+    [Fact]
+    public void Snapshot_ProxyWithoutServerAndNoConnectionIsDown()
+    {
+        var status = new BridgeStatus(KillSwitch: true,
+            [new VpnConnection("1", "wg-DE-1", "DE", "down", null)],
+            [new BridgeProxy(51234, "DE", null, "down")]);
+
+        Assert.Equal(new VpnSnapshot(VpnState.Down, "DE"), status.SnapshotFor("DE"));
+    }
+
+    [Fact]
+    public void Snapshot_WithoutProxyAnyConnectedServerCounts()
+    {
+        var status = Status(
+            new VpnConnection("2", "wg-DE-2", "DE", "connected", "185.0.0.2"),
+            new VpnConnection("3", "wg-NL-1", "NL", "connected", "146.70.0.1"));
+
+        Assert.Equal(new VpnSnapshot(VpnState.Connected, "NL", "146.70.0.1", "wg-NL-1"), status.SnapshotFor("NL"));
+    }
 }

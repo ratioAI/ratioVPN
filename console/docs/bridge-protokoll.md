@@ -63,8 +63,10 @@ Nach `subscribe` schickt Ratio VPN Ereignisse ohne `id`. Felder ohne Wert fehlen
 - Eine Anfrage ohne Antwort nach 5 s gilt als fehlgeschlagen. Eine Zeile über 64 KiB beendet die Verbindung.
 - Die Konsole nimmt die Pipe nur an, wenn sie SYSTEM oder den Administratoren gehört. Eine Pipe, die ein Programm
   des Kontos „Konsole“ angelegt hat, wird ignoriert.
-- Der Browser zeigt Seiten nur, wenn der letzte Status höchstens 2 s alt ist, das gewählte Land verbunden ist und ein
-  Proxy zugeteilt ist. `down`, Fehler und eine getrennte Pipe sperren sofort.
+- Der Browser zeigt Seiten nur, wenn der letzte Status höchstens 2 s alt ist und der zugeteilte Proxy des gewählten
+  Landes einen bereiten Server hat (`proxies[].state` `connected`, `tunnel` gesetzt). Ohne Proxy des Landes gilt es
+  als verbunden, sobald ein Server `connected` meldet. `down`, Fehler und eine getrennte Pipe sperren sofort.
+- Fehlt der zugeteilte Port in einem Status, der nach der Zuteilung angefragt wurde, fordert die Konsole einen neuen an.
 
 ## Rechte und Freigabe
 

@@ -102,7 +102,7 @@ public sealed class BridgeConnection : IVpnBridge
             _downAt = null;
             bool hasLiveStatus = _status is not null && _current.State is not (VpnState.Disabled or VpnState.Unavailable);
             _current = hasLiveStatus ? _status!.SnapshotFor(country) : _current with { Country = country, PublicIp = null, TunnelName = null };
-            if (hasLiveStatus && _statusRequestedAt is { } requestedAt) signal = VpnSignal.ForStatus(_current, requestedAt);
+            if (hasLiveStatus && _statusRequestedAt is { } requestedAt) signal = VpnSignal.ForStatus(_current, requestedAt, _status!.Proxies);
         }
         Changed?.Invoke();
         if (signal is not null) Signal?.Invoke(signal);
@@ -225,7 +225,7 @@ public sealed class BridgeConnection : IVpnBridge
             if (_statusRequestedAt is null || requestedAt > _statusRequestedAt) _statusRequestedAt = requestedAt;
         }
         if (isChanged) Changed?.Invoke();
-        Signal?.Invoke(VpnSignal.ForStatus(snapshot, requestedAt));
+        Signal?.Invoke(VpnSignal.ForStatus(snapshot, requestedAt, status.Proxies));
     }
 
     /// <summary>Läuft auf dem Lese-Thread des Clients.</summary>
