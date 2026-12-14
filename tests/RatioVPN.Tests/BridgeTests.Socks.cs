@@ -5,12 +5,13 @@ using System.Text;
 using RatioVPN.Core.Bridge;
 using RatioVPN.Core.Net;
 
-/// <summary>Echo-Server auf 127.0.0.1; meldet beim Annehmen den Port der Gegenseite.</summary>
+/// <summary>Echo-Server auf 127.0.0.1; meldet beim Annehmen den Port der Gegenseite und zählt abgebrochene Verbindungen (RST).</summary>
 sealed class EchoServer : IDisposable
 {
     private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
     private readonly Action<int> _onAccept;
     private int _accepted;
+    private int _resets;
 
     public EchoServer(Action<int> onAccept)
     {
@@ -21,6 +22,7 @@ sealed class EchoServer : IDisposable
 
     public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
     public int Accepted => Volatile.Read(ref _accepted);
+    public int Resets => Volatile.Read(ref _resets);
 
     private async Task LoopAsync()
     {
@@ -41,6 +43,10 @@ sealed class EchoServer : IDisposable
                     {
                         int n;
                         while ((n = await s.ReceiveAsync(buf)) > 0) await s.SendAsync(buf.AsMemory(0, n));
+                    }
+                    catch (SocketException ex) when (ex.SocketErrorCode == SocketError.ConnectionReset)
+                    {
+                        Interlocked.Increment(ref _resets);
                     }
                     catch (SocketException) { }
                 }
@@ -264,9 +270,13 @@ static partial class BridgeTests
             foreach (var x in idle) x.Dispose();
             Check("Geschlossene Clients geben ihren Platz frei", await WaitForAsync(() => proxy.ClientCount == 0, 5000), $"{proxy.ClientCount}");
 
+            accepted = echo.Accepted;
             (s, reply) = await SocksAsync(proxy.Port, ConnectIPv4(IPAddress.Loopback, echo.Port));
+            await WaitForAsync(() => echo.Accepted > accepted, 2000);
+            int resets = echo.Resets;
             await proxy.DisposeAsync();
             Check("Beenden schließt offene Verbindungen", reply.Length == 10 && reply[1] == 0 && (await ReadAsync(s, 1)).Length == 0);
+            Check("… zum Ziel mit RST statt FIN (nach dem Beenden bliebe ein FIN unbestätigt)", await WaitForAsync(() => echo.Resets > resets, 2000));
             s.Dispose();
             bool refused;
             try { (await OpenAsync(proxy.Port)).Dispose(); refused = false; }

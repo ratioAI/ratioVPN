@@ -22,6 +22,8 @@ public sealed class Socks5Server : IAsyncDisposable
     /// <summary>Begrüßung höchstens 257, Anfrage höchstens 262 Byte.</summary>
     private const int HandshakeBufferSize = 512;
     private const int PumpBufferSize = 16 * 1024;
+    /// <summary>Socket.Close(0) schließt hart (RST statt FIN).</summary>
+    private const int AbortiveCloseTimeout = 0;
     private const int IPv4Length = 4;
     private const byte ThisNetworkFirstOctet = 0;
     private const byte LoopbackFirstOctet = 127;
@@ -401,7 +403,10 @@ public sealed class Socks5Server : IAsyncDisposable
     private void CloseSocket(Socket socket)
     {
         _open.TryRemove(socket, out _);
-        socket.Dispose();
+        // Nach dem Beenden des Proxys enden gleich auch Paketumleitung und Tunnel: ein FIN bliebe unbestätigt, und Windows
+        // wiederholte es dann direkt mit der echten IP. Ein RST geht noch durch den Tunnel und lässt keinen Verbindungsrest zurück.
+        if (Volatile.Read(ref _disposed) == 1) socket.Close(AbortiveCloseTimeout);
+        else socket.Dispose();
     }
 
     // ---------------- Port-Regeln ----------------
