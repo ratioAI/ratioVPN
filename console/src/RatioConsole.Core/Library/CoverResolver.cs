@@ -9,7 +9,7 @@ namespace RatioConsole.Core.Library;
 /// Findet das Cover eines Spiels: eigenes Cover, Cover des Scanners, Steam-Cache, eigener Cache, zuletzt SteamGridDB.
 /// Fremde Orte liest es über <see cref="IFileSystemReader"/>, den eigenen Cache-Ordner direkt.
 /// </summary>
-public sealed class CoverResolver
+public sealed class CoverResolver : ICoverSource
 {
     /// <summary>So lange wird nach einem erfolglosen Versuch nicht erneut gesucht, um SteamGridDB nicht bei jedem Start zu fragen.</summary>
     public static readonly TimeSpan NotFoundLifetime = TimeSpan.FromDays(7);

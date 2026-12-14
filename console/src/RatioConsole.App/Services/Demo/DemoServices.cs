@@ -51,6 +51,11 @@ public sealed class DemoLibrary : ILibrary
         }
     }
 
+    private DemoLibrary(IReadOnlyList<GameEntry> games) => Games = games;
+
+    /// <summary>Bibliothek ohne Spiele, für das Vorschaubild der leeren Bibliothek.</summary>
+    public static DemoLibrary CreateEmpty() => new([]);
+
     public IReadOnlyList<GameEntry> Games { get; }
 
     public event Action? Changed;

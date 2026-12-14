@@ -98,7 +98,12 @@ public sealed class HomePage : ConsolePage
         }
     }
 
-    protected override FrameworkElement? DefaultFocus() => _rows.FirstOrDefault()?.Tiles.FirstOrDefault().Tile;
+    /// <summary>Nach einem Neuaufbau dieselbe Kachel wie vorher, sonst die erste.</summary>
+    protected override FrameworkElement? DefaultFocus() =>
+        TileFor(_focusedModel?.Key) ?? _rows.FirstOrDefault()?.Tiles.FirstOrDefault().Tile;
+
+    private Tile? TileFor(string? key) =>
+        key is null ? null : _rows.SelectMany(r => r.Tiles).FirstOrDefault(t => t.Model.Key == key).Tile;
 
     private void ScheduleRebuild()
     {
@@ -126,9 +131,9 @@ public sealed class HomePage : ConsolePage
                 _rowsPanel.Children.Add(row);
             }
         }
-        if (focusedKey is null || !IsLoaded) return;
-        var again = _rows.SelectMany(r => r.Tiles).FirstOrDefault(t => t.Model.Key == focusedKey).Tile;
-        Dispatcher.BeginInvoke(new Action(() => (again ?? DefaultFocus())?.Focus()), System.Windows.Threading.DispatcherPriority.Loaded);
+        // Ein offenes Blatt (z. B. Optionen nach „Favorit“) behält den Fokus; sonst löste A danach die Kachel aus.
+        if (focusedKey is null || !IsLoaded || !IsInFront) return;
+        Dispatcher.BeginInvoke(new Action(() => DefaultFocus()?.Focus()), System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
     private void OnTileFocused(RowView row, Tile tile, HomeTileModel model)
