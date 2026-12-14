@@ -87,6 +87,18 @@ Von Hand bleibt danach:
 - Läuft ein Spiel, reagiert die Konsole nur auf Home.
 - Ohne Controller: Pfeiltasten, Enter oder Leertaste (A), Esc oder Rücktaste (B), F1 (−), F2 (X), F3 (Y), F10 (+), F11 (Home), Bild auf/ab (L/R).
 
+## Einstellungen
+
+Links stehen die Bereiche Ton, Bild, Controller, Netzwerk, VPN, Bibliothek und System, rechts ihre Zeilen. Rechts oder A wechselt in die Zeilen, B zurück zu den Bereichen, L/R springen zum vorigen oder nächsten Bereich. Bei `◀ Wert ▶` ändern links/rechts den Wert, ein Schalter wechselt mit A, `›` öffnet oder startet etwas. Steht ein ⓘ hinter der Bezeichnung, zeigt − die Erklärung.
+
+- **Ton:** Ausgabegerät (wird Windows-Standard für alle Rollen), Lautstärke (A schaltet stumm), Lippensynchron-Verzögerung über Equalizer APO, Klänge der Oberfläche.
+- **Bild:** Auflösung und Bildrate werden erst mit A angewendet. Danach fragt die Konsole „Behalten?“; ohne Antwort ist nach 15 Sekunden der alte Modus zurück. Gespeichert wird der neue Modus erst mit „Ja“.
+- **Controller:** A/B tauschen, Joy-Cons zusammen oder getrennt, verbundene Controller mit Akkustand, neue Controller per Bluetooth koppeln (Y sucht neu).
+- **Netzwerk:** WLANs in Reichweite; A verbindet, bei gesicherten Netzen nach dem Passwort. Ein leeres Passwort nimmt ein gespeichertes Profil.
+- **VPN:** Land für Browser und obere Leiste, Status, Tunnel, IP und der Kill-Switch von Ratio VPN (Ausschalten nur nach Rückfrage).
+- **Bibliothek:** Quellen an/aus, neu scannen, Spiel hinzufügen, SteamGridDB-Schlüssel, Pfade zu Ratio Launcher und Medienordner.
+- **System:** Version und Updates, Desktop-Modus, Handy-Tastatur, Bildschirm aus nach 5 bis 60 Minuten oder nie, Steam beim Start.
+
 ## Bibliotheksquellen
 
 Jede Quelle lässt sich in den Einstellungen abschalten. Die Konsole liest nur, sie ändert nichts an den Launchern.
@@ -192,6 +204,8 @@ Ist eine JSON-Datei beschädigt, startet die Konsole mit Standardwerten und hebt
 | Handy erreicht die Tastatur nicht | Handy im selben Netz? Netzwerk in Windows als privat eingestuft? Handy-Tastatur in den Einstellungen an? |
 | „Update ist nicht signiert“ | Dem Release fehlt eine gültige Signatur. Die Konsole installiert es nicht. |
 | Ton läuft dem Bild hinterher | Equalizer APO installieren, `setup-console.ps1` erneut ausführen, Verzögerung unter Einstellungen → Ton setzen. |
+| „Kein Zugriff auf WLAN“ | Windows lässt Desktop-Apps nur mit Standortzugriff nach WLANs suchen: im Desktop-Modus unter Datenschutz und Sicherheit → Standort den Standortdienst und den Zugriff für Desktop-Apps einschalten. |
+| Nach einem neuen Bildmodus bleibt der Beamer schwarz | Nichts drücken: nach 15 Sekunden kommt der alte Modus zurück. |
 | Ein Spiel fehlt in der Bibliothek | Quelle in den Einstellungen an? Sonst über „Spiel hinzufügen“ manuell eintragen. |
 
 ## Projektaufbau
@@ -201,6 +215,7 @@ console/
   build.bat                      veröffentlicht nach console\publish
   src/RatioConsole.Core/         plattformunabhängiger Kern, unter Linux testbar
     Input/  Navigation/          Tastenbelegung, Wiederholung, räumliche Navigation
+    Audio/  Display/  Power/     Lautstärke, Equalizer-APO-Datei, Bildschirmmodi, Bildschirm aus
     Library/  Settings/          Spiele, Einstellungen, atomares Speichern
     Updates/  Watchdog/          Release-Liste, Signatur, Update einspielen, Neustart-Regel
   src/RatioConsole.App/          WPF-Oberfläche und Windows-Anbindung

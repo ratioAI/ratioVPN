@@ -41,7 +41,8 @@ public sealed class ConfirmSheet : ConsoleSheet
 
     protected override FrameworkElement DefaultFocus() => _no;
 
-    private static Button CreateButton(string text, Action onClick)
+    /// <summary>Ja/Nein-Knopf in fester Breite; auch die Rückfrage nach einem neuen Bildschirmmodus nutzt ihn.</summary>
+    internal static Button CreateButton(string text, Action onClick)
     {
         var button = new Button { Content = text, Width = ButtonWidth, HorizontalContentAlignment = HorizontalAlignment.Center };
         button.SetResourceReference(StyleProperty, "PillButton");

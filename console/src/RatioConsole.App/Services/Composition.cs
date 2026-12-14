@@ -44,9 +44,14 @@ public static class Composition
             IsDemo = demo,
             ReduceMotion = reduceMotion,
         };
-        context.CreateSettingsPage = () => new PlaceholderPage(context, "Einstellungen", Icons.Settings);
+        var settingsServices = demo ? DemoSettingsServices.Create() : CreateSettingsServices(log);
+        context.CreateSettingsPage = () => new SettingsPage(context, settingsServices);
         return context;
     }
+
+    /// <summary>Echte Geräte für die Einstellungen; angefasst werden sie erst, wenn die Seite sie braucht.</summary>
+    private static SettingsServices CreateSettingsServices(FileLog log) =>
+        new(new AudioDevices(log), new EqualizerApo(log), new DisplayModes(log), new BluetoothPairing(log), new WifiNetworks(log));
 
     /// <summary>Verbindet Fenster, Eingabe und Startbildschirm, nachdem das Fenster existiert.</summary>
     public static void Attach(ConsoleContext context, MainWindow window)
