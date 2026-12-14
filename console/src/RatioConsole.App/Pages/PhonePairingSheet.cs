@@ -26,6 +26,8 @@ public sealed class PhonePairingSheet : ConsoleSheet
     public const double QrRadius = 14;
     public const double TextGap = 64;
     public const double CodeFontSize = 96;
+    public const double CodeTopGap = 12;
+    public const double CodeBottomGap = 4;
     public const double HintBarRoom = 140;
     /// <summary>Die Ziffern stehen in zwei Dreiergruppen, das liest sich aus drei Metern leichter.</summary>
     private const int CodeGroupLength = 3;
@@ -80,7 +82,7 @@ public sealed class PhonePairingSheet : ConsoleSheet
             Text = code.Length > CodeGroupLength ? code.Insert(CodeGroupLength, " ") : code,
             FontSize = CodeFontSize,
             FontWeight = FontWeights.Light,
-            Margin = new Thickness(0, 12, 0, 4),
+            Margin = new Thickness(0, CodeTopGap, 0, CodeBottomGap),
         };
         digits.SetResourceReference(StyleProperty, "Text.Base");
         Typography.SetNumeralAlignment(digits, FontNumeralAlignment.Tabular);
