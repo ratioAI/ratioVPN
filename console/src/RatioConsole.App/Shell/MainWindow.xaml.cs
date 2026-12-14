@@ -8,6 +8,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using RatioConsole.App.Services;
+using RatioConsole.App.Windows;
 using RatioConsole.Core.Input;
 
 namespace RatioConsole.App.Shell;
@@ -191,6 +192,8 @@ public partial class MainWindow : Window, INavigator
         };
         if (action is null) return;
         e.Handled = true;
+        // Eigene Tasten bleiben geschluckt und lösen nichts aus; durchgelassen nähme ein fokussierter Knopf Enter als Klick.
+        if (InputSender.IsOwnInput()) return;
         _context.Input.Dispatch(action.Value);
     }
 }
