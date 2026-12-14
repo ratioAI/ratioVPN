@@ -37,7 +37,7 @@ internal sealed class PreviewHarness
             Left = -30000,
             Top = -30000,
             ShowInTaskbar = false,
-            ShowActivated = false,
+            ShowActivated = true,
         };
         Composition.Attach(Context, Window);
     }
@@ -48,6 +48,8 @@ internal sealed class PreviewHarness
     public void Show()
     {
         Window.Show();
+        // Nur ein aktives Fenster bekommt den Tastaturfokus; ohne ihn wechseln etwa die Einstellungen ihren Bereich nicht.
+        Window.Activate();
         // Zweimal: Reihen bauen sich nach dem ersten Layout noch einmal auf und setzen dabei den Fokus.
         Pump();
         Pump();
