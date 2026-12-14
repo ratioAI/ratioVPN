@@ -18,6 +18,9 @@ public static class Icons
     public const string Volume = "\uE767";
     public const string Mute = "\uE74F";
     public const string Keyboard = "\uE765";
+    public const string KeyBackspace = "\uE750";
+    public const string KeyEnter = "\uE751";
+    public const string KeyShift = "\uE752";
     public const string Camera = "\uE722";
     public const string Record = "\uE7C8";
     public const string Gamepad = "\uE7FC";

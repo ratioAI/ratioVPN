@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using RatioConsole.App.Services;
 using RatioConsole.Core.Input;
 
 namespace RatioConsole.Preview;
@@ -25,6 +26,19 @@ internal static class Scenes
             {
                 h.Show();
                 h.Press(UiAction.Down, UiAction.Down, UiAction.Down, UiAction.Down);
+            },
+            ["tastatur"] = h =>
+            {
+                h.Show();
+                h.Context.PromptText!(new TextPromptRequest("Suchen", "wetter berl", IsPassword: false, Done: _ => { }));
+                h.Press(UiAction.Right, UiAction.Right, UiAction.Right, UiAction.Right, UiAction.Right, UiAction.Right, UiAction.Right);
+                h.Press(UiAction.Confirm);
+            },
+            ["tastatur-symbole"] = h =>
+            {
+                h.Show();
+                h.Context.PromptText!(new TextPromptRequest("WLAN-Passwort", "Sommer2026", IsPassword: true, Done: _ => { }));
+                h.Press(UiAction.Info, UiAction.Right, UiAction.Right);
             },
         };
 }

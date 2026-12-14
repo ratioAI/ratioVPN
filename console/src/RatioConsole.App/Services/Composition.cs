@@ -1,4 +1,5 @@
 using System;
+using RatioConsole.App.Overlay;
 using RatioConsole.App.Pages;
 using RatioConsole.App.Pages.Home;
 using RatioConsole.App.Services.Demo;
@@ -53,6 +54,14 @@ public static class Composition
         context.HomeRows.Add(new LibraryRowSource(context));
         context.HomeRows.Add(new WebRowSource(context));
         context.HomeRows.Add(new SystemRowSource(context));
+        AttachKeyboard(context);
         window.Navigate(new HomePage(context));
+    }
+
+    /// <summary>Texteingabe über das Blatt; die Tastatur über Spielen nur außerhalb der Demo, weil sie echte Tasten sendet.</summary>
+    private static void AttachKeyboard(ConsoleContext context)
+    {
+        context.PromptText = request => context.Navigator.ShowSheet(new TextPromptSheet(context, request));
+        if (!context.IsDemo) context.Keyboard = new KeyboardWindow(context);
     }
 }
