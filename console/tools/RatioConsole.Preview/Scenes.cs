@@ -29,12 +29,13 @@ internal static class Scenes
             ["start-streaming"] = h =>
             {
                 h.Show();
-                h.Press(UiAction.Down, UiAction.Down, UiAction.Down);
+                // Der erste Druck setzt in der Vorschau erst den Fokus; darüber liegen Weiterspielen, Alle Spiele und Party.
+                h.Press(UiAction.Down, UiAction.Down, UiAction.Down, UiAction.Down, UiAction.Down, UiAction.Right);
             },
             ["streaming-optionen"] = h =>
             {
                 h.Show();
-                h.Press(UiAction.Down, UiAction.Down, UiAction.Down, UiAction.Options);
+                h.Press(UiAction.Down, UiAction.Down, UiAction.Down, UiAction.Down, UiAction.Options);
             },
             ["start-web"] = h =>
             {
@@ -44,7 +45,7 @@ internal static class Scenes
             ["start-system"] = h =>
             {
                 h.Show();
-                h.Press(UiAction.Down, UiAction.Down, UiAction.Down, UiAction.Down, UiAction.Down);
+                h.Press(UiAction.Down, UiAction.Down, UiAction.Down, UiAction.Down, UiAction.Down, UiAction.Down);
             },
             ["tastatur"] = h =>
             {

@@ -32,6 +32,7 @@
     <SolidColorBrush x:Key="CoralBrush" Color="{StaticResource CoralColor}" />
     <SolidColorBrush x:Key="CoralSoftBrush" Color="#26FF5D6C" />
     <SolidColorBrush x:Key="DimBrush" Color="#B3000000" />
-    <SolidColorBrush x:Key="SheetBrush" Color="#F2141821" />
+    <!-- Deckend: durchscheinende Kacheltitel hinter dem Text eines Blattes stören beim Lesen aus drei Metern. -->
+    <SolidColorBrush x:Key="SheetBrush" Color="#FF161A24" />
 
 </ResourceDictionary>

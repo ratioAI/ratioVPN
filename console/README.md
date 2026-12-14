@@ -74,7 +74,7 @@ Von Hand bleibt danach:
 | A | OK / Starten | Klick | Taste drücken |
 | B | Zurück | Browser schließen (Tabs bleiben) | Tastatur schließen |
 | X | Kontextblatt | Tastatur ein/aus | ⌫ |
-| Y | Suchen / ⓘ | Suchfeld | Leertaste |
+| Y | Suchen | Suchfeld | Leertaste |
 | + | Menü (Ein/Aus) | Tab-Liste | ↵ |
 | − | ⓘ Infotext | neuer Tab | Ebene `?123` |
 | L / R | Seite links/rechts | zurück / vor | Cursor |

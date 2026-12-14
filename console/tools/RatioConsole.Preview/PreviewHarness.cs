@@ -97,7 +97,11 @@ internal sealed class PreviewHarness
         Pump();
         var bitmap = new RenderTargetBitmap((int)MainWindow.StageWidth, (int)MainWindow.StageHeight, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(DrawStage(Window.Stage));
-        if (TopWindow is { } top && StageOf(top) is { } topStage) bitmap.Render(DrawStage(topStage));
+        if (TopWindow is { } top && StageOf(top) is { } topStage)
+        {
+            if (top.Content is Panel { Background: { } dim }) bitmap.Render(Fill(dim));
+            bitmap.Render(DrawStage(topStage));
+        }
         WritePng(bitmap, path);
     }
 
@@ -119,6 +123,15 @@ internal sealed class PreviewHarness
             if (FindViewbox(VisualTreeHelper.GetChild(root, i)) is { } found) return found;
         }
         return null;
+    }
+
+    /// <summary>Abdunklung eines Overlay-Fensters; sie liegt außerhalb seiner Bühne über dem ganzen Bildschirm.</summary>
+    private static DrawingVisual Fill(Brush brush)
+    {
+        var visual = new DrawingVisual();
+        using var drawing = visual.RenderOpen();
+        drawing.DrawRectangle(brush, null, new Rect(0, 0, MainWindow.StageWidth, MainWindow.StageHeight));
+        return visual;
     }
 
     /// <summary>Niedrigere Bühnen (Tastatur) liegen unten, wie am Bildschirm.</summary>
