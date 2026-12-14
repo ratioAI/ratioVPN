@@ -13,6 +13,10 @@ static partial class BridgeTests
         void Check(string name, bool ok, string? detail = null) => check(name, ok, detail);
         PortRules(Check);
         ControllerPortRules(Check);
+        Socks5Messages(Check);
+        DnsParsing(Check);
+        DnsResolver(Check).GetAwaiter().GetResult();
+        Socks5EndToEnd(Check).GetAwaiter().GetResult();
     }
 
     static void Rx(WgTunnel t, byte[] pkt)
