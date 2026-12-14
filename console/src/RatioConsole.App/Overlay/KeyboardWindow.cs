@@ -40,6 +40,7 @@ public sealed class KeyboardWindow : Window, IKeyboardService
         _keyboard.Closed += HideSystemKeyboard;
         _keyboard.Submitted += HideSystemKeyboard;
         SourceInitialized += (_, _) => PreventActivation();
+        context.Launcher.RunningGameChanged += OnRunningGameChanged;
     }
 
     public bool IsSystemKeyboardOpen => IsVisible;
@@ -61,6 +62,12 @@ public sealed class KeyboardWindow : Window, IKeyboardService
         _context.Input.RemoveModal(_keyboard);
         _keyboard.Target = null;
         Hide();
+    }
+
+    /// <summary>Endet das Spiel, kommt die Konsole nach vorn; eine offene Tastatur finge dann deren Eingaben ab.</summary>
+    private void OnRunningGameChanged()
+    {
+        if (IsVisible && _context.Launcher.RunningGame is null) HideSystemKeyboard();
     }
 
     /// <summary>Volle Breite, Höhe wie die Tastatur auf der skalierten Bühne.</summary>

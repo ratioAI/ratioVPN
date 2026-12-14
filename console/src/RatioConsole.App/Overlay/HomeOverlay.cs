@@ -63,6 +63,8 @@ public sealed class HomeOverlay
     public void ReturnToConsole()
     {
         Hide();
+        // Eine Tastatur über dem Spiel würde sonst die Eingaben des Startbildschirms abfangen.
+        if (_context.Keyboard.IsSystemKeyboardOpen) _context.Keyboard.HideSystemKeyboard();
         ShowConsole();
         _context.Navigator.GoHome();
     }
