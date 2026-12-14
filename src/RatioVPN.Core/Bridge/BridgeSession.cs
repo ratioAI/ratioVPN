@@ -10,7 +10,7 @@ public sealed class BridgeSession
     private readonly Action<string>? _log;
     private readonly object _sendLock = new();
     private Task _sending = Task.CompletedTask;
-    private volatile bool _broken;
+    private volatile bool _isBroken;
 
     internal BridgeSession(Func<string, Task> sendLine, Action<string>? log)
     {
@@ -21,9 +21,9 @@ public sealed class BridgeSession
     /// <summary>Freigaben je Proxy-Port (Anzahl der assign ohne release). Geschützt durch die Sperre des BridgeService.</summary>
     internal Dictionary<int, int> Leases { get; } = new();
 
-    internal bool Subscribed { get; set; }
+    internal bool IsSubscribed { get; set; }
 
-    internal bool Closed { get; set; }
+    internal bool IsClosed { get; set; }
 
     /// <summary>Hängt die Zeile an die Sendereihe; die Aufgabe endet, wenn sie geschrieben ist, und wirft nie.</summary>
     internal Task SendAsync(string line)
@@ -38,7 +38,7 @@ public sealed class BridgeSession
     private async Task SendAfterAsync(Task previous, string line)
     {
         await previous.ConfigureAwait(false);
-        if (_broken) return;
+        if (_isBroken) return;
         try
         {
             await _sendLine(line).ConfigureAwait(false);
@@ -46,7 +46,7 @@ public sealed class BridgeSession
         catch (Exception ex)
         {
             // Die Gegenseite ist weg; weitere Zeilen wären vergeblich. Schließen muss der Pipe-Server die Sitzung.
-            _broken = true;
+            _isBroken = true;
             _log?.Invoke($"Ratio Console: Senden fehlgeschlagen: {ex.Message}");
         }
     }

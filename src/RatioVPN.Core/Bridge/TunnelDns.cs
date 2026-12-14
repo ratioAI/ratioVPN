@@ -24,6 +24,16 @@ public sealed class TunnelDns
     private const int ReceiveBufferSize = 4096;
 
     private const int HeaderLength = 12;
+    private const int FlagsOffset = 2;
+    private const int QuestionCountOffset = 4;
+    private const int AnswerCountOffset = 6;
+    /// <summary>Nach dem Namen einer Frage: QTYPE und QCLASS.</summary>
+    private const int QuestionFixedLength = 4;
+    /// <summary>Nach dem Namen eines Eintrags: TYPE, CLASS, TTL, RDLENGTH.</summary>
+    private const int RecordFixedLength = 10;
+    private const int RecordClassOffset = 2;
+    private const int RecordTtlOffset = 4;
+    private const int RecordLengthOffset = 8;
     private const int MaxNameLength = 253;
     private const int MaxLabelLength = 63;
     private const ushort TypeA = 1;
@@ -34,7 +44,6 @@ public sealed class TunnelDns
     private const int RcodeMask = 0x000F;
     private const byte PointerMask = 0xC0;
     private const int PointerOffsetMask = 0x3F;
-    private const int RecordFixedLength = 10;
     private const int IPv4Length = 4;
 
     private static readonly IReadOnlyList<IPAddress> None = Array.Empty<IPAddress>();
@@ -77,7 +86,7 @@ public sealed class TunnelDns
         var answer = await QueryAsync(tunnelId, server, name, ct).ConfigureAwait(false);
         if (answer == null) return None;
         if (answer.Value.Addresses.Count > 0 && answer.Value.Ttl > TimeSpan.Zero)
-            Store(key, new CacheEntry(answer.Value.Addresses, now + (long)answer.Value.Ttl.TotalMilliseconds));
+            StoreInCache(key, new CacheEntry(answer.Value.Addresses, now + (long)answer.Value.Ttl.TotalMilliseconds));
         return answer.Value.Addresses;
     }
 
@@ -94,7 +103,7 @@ public sealed class TunnelDns
             var target = new IPEndPoint(server, ServerPort);
             for (int attempt = 0; attempt < Attempts; attempt++)
             {
-                var answer = await TryOnceAsync(socket, query, target, id, ct).ConfigureAwait(false);
+                var answer = await QueryOnceAsync(socket, query, target, id, ct).ConfigureAwait(false);
                 if (answer != null) return answer;
             }
             return null;
@@ -108,7 +117,7 @@ public sealed class TunnelDns
     }
 
     /// <summary>Anfrage senden und bis zur passenden Antwort warten; null nach Zeitablauf oder Netzfehler.</summary>
-    private async Task<DnsAnswer?> TryOnceAsync(Socket socket, byte[] query, IPEndPoint server, ushort id, CancellationToken ct)
+    private async Task<DnsAnswer?> QueryOnceAsync(Socket socket, byte[] query, IPEndPoint server, ushort id, CancellationToken ct)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(AttemptTimeout);
@@ -136,7 +145,7 @@ public sealed class TunnelDns
         }
     }
 
-    private void Store((string, string) key, CacheEntry entry)
+    private void StoreInCache((string, string) key, CacheEntry entry)
     {
         if (_cache.Count >= MaxCacheEntries)
         {
@@ -175,11 +184,11 @@ public sealed class TunnelDns
     public static byte[] BuildQuery(string name, ushort id)
     {
         if (!IsValidName(name)) throw new ArgumentException("Ungültiger DNS-Name.", nameof(name));
-        var bytes = new List<byte>(HeaderLength + name.Length + 6);
+        var bytes = new List<byte>();
         var header = new byte[HeaderLength];
         BinaryPrimitives.WriteUInt16BigEndian(header, id);
-        BinaryPrimitives.WriteUInt16BigEndian(header.AsSpan(2), FlagRecursionDesired);
-        BinaryPrimitives.WriteUInt16BigEndian(header.AsSpan(4), 1);
+        BinaryPrimitives.WriteUInt16BigEndian(header.AsSpan(FlagsOffset), FlagRecursionDesired);
+        BinaryPrimitives.WriteUInt16BigEndian(header.AsSpan(QuestionCountOffset), 1);
         bytes.AddRange(header);
         foreach (var label in name.Split('.'))
         {
@@ -199,7 +208,7 @@ public sealed class TunnelDns
     {
         answer = default;
         if (msg.Length < HeaderLength || BinaryPrimitives.ReadUInt16BigEndian(msg) != id) return false;
-        ushort flags = BinaryPrimitives.ReadUInt16BigEndian(msg[2..]);
+        ushort flags = BinaryPrimitives.ReadUInt16BigEndian(msg[FlagsOffset..]);
         if ((flags & FlagResponse) == 0 || (flags & OpcodeMask) != 0) return false;
         if ((flags & RcodeMask) != 0)
         {
@@ -207,13 +216,13 @@ public sealed class TunnelDns
             return true;
         }
 
-        int questions = BinaryPrimitives.ReadUInt16BigEndian(msg[4..]);
-        int answers = BinaryPrimitives.ReadUInt16BigEndian(msg[6..]);
+        int questions = BinaryPrimitives.ReadUInt16BigEndian(msg[QuestionCountOffset..]);
+        int answers = BinaryPrimitives.ReadUInt16BigEndian(msg[AnswerCountOffset..]);
         int offset = HeaderLength;
         for (int i = 0; i < questions; i++)
         {
             if (!TrySkipName(msg, ref offset)) return false;
-            offset += 4;
+            offset += QuestionFixedLength;
             if (offset > msg.Length) return false;
         }
 
@@ -223,9 +232,9 @@ public sealed class TunnelDns
         {
             if (!TrySkipName(msg, ref offset) || offset + RecordFixedLength > msg.Length) return false;
             ushort type = BinaryPrimitives.ReadUInt16BigEndian(msg[offset..]);
-            ushort cls = BinaryPrimitives.ReadUInt16BigEndian(msg[(offset + 2)..]);
-            uint recordTtl = BinaryPrimitives.ReadUInt32BigEndian(msg[(offset + 4)..]);
-            int length = BinaryPrimitives.ReadUInt16BigEndian(msg[(offset + 8)..]);
+            ushort cls = BinaryPrimitives.ReadUInt16BigEndian(msg[(offset + RecordClassOffset)..]);
+            uint recordTtl = BinaryPrimitives.ReadUInt32BigEndian(msg[(offset + RecordTtlOffset)..]);
+            int length = BinaryPrimitives.ReadUInt16BigEndian(msg[(offset + RecordLengthOffset)..]);
             offset += RecordFixedLength;
             if (offset + length > msg.Length) return false;
             if (type == TypeA && cls == ClassIn && length == IPv4Length)

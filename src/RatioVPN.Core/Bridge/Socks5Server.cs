@@ -22,6 +22,8 @@ public sealed class Socks5Server : IAsyncDisposable
     /// <summary>Begrüßung höchstens 257, Anfrage höchstens 262 Byte.</summary>
     private const int HandshakeBufferSize = 512;
     private const int PumpBufferSize = 16 * 1024;
+    private const int IPv4Length = 4;
+    private const byte ThisNetworkFirstOctet = 0;
     private const byte LoopbackFirstOctet = 127;
     private const byte MulticastFirstOctet = 224;
 
@@ -74,7 +76,7 @@ public sealed class Socks5Server : IAsyncDisposable
         if (Interlocked.Exchange(ref _disposed, 1) == 1) return;
         _stop.Cancel();
         _listener.Stop();
-        foreach (var socket in _open.Keys) Close(socket);
+        foreach (var socket in _open.Keys) CloseSocket(socket);
         await _acceptLoop.ConfigureAwait(false);
     }
 
@@ -107,7 +109,7 @@ public sealed class Socks5Server : IAsyncDisposable
                 client.Dispose();
                 continue;
             }
-            _ = ServeAsync(client);
+            _ = ServeClientAsync(client);
         }
     }
 
@@ -124,7 +126,7 @@ public sealed class Socks5Server : IAsyncDisposable
         }
     }
 
-    private async Task ServeAsync(Socket client)
+    private async Task ServeClientAsync(Socket client)
     {
         _open[client] = 0;
         try
@@ -139,14 +141,14 @@ public sealed class Socks5Server : IAsyncDisposable
         }
         finally
         {
-            Close(client);
+            CloseSocket(client);
             Interlocked.Decrement(ref _clients);
         }
     }
 
     private async Task RunClientAsync(Socket client)
     {
-        var handshake = await HandshakeAsync(client).ConfigureAwait(false);
+        var handshake = await ReadHandshakeAsync(client).ConfigureAwait(false);
         if (handshake == null) return;
         var (request, early) = handshake.Value;
 
@@ -164,7 +166,7 @@ public sealed class Socks5Server : IAsyncDisposable
         }
         finally
         {
-            Close(target.Remote);
+            CloseSocket(target.Remote);
             ScheduleRuleRemoval(target.LocalPort);
         }
     }
@@ -172,47 +174,46 @@ public sealed class Socks5Server : IAsyncDisposable
     // ---------------- Handshake ----------------
 
     /// <summary>Begrüßung und Anfrage lesen. null: Verbindung schließen (eine nötige Antwort ist schon gesendet).</summary>
-    private async Task<(Socks5Request Request, byte[] Early)?> HandshakeAsync(Socket client)
+    private async Task<(Socks5Request Request, byte[] Early)?> ReadHandshakeAsync(Socket client)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
         timeout.CancelAfter(HandshakeTimeout);
         var ct = timeout.Token;
         var buffer = new byte[HandshakeBufferSize];
-        int filled = 0;
 
-        int consumed;
-        byte method;
-        while (true)
-        {
-            var status = Socks5Handshake.ParseGreeting(buffer.AsSpan(0, filled), out consumed, out method);
-            if (status == Socks5ParseStatus.Invalid) return null;
-            if (status == Socks5ParseStatus.Ok) break;
-            int read = await ReceiveMoreAsync(client, buffer, filled, ct).ConfigureAwait(false);
-            if (read == 0) return null;
-            filled += read;
-        }
+        int consumed = 0;
+        byte method = Socks5Handshake.MethodNoAcceptable;
+        var (status, filled) = await ReceiveUntilParsedAsync(client, buffer, 0,
+            length => Socks5Handshake.ParseGreeting(buffer.AsSpan(0, length), out consumed, out method), ct).ConfigureAwait(false);
+        if (status != Socks5ParseStatus.Ok) return null;
         if (!await SendAsync(client, Socks5Handshake.MethodReply(method), ct).ConfigureAwait(false)) return null;
         if (method != Socks5Handshake.MethodNoAuth) return null;
         Buffer.BlockCopy(buffer, consumed, buffer, 0, filled - consumed);
         filled -= consumed;
 
-        while (true)
-        {
-            var status = Socks5Handshake.ParseRequest(buffer.AsSpan(0, filled), out consumed, out var request, out var reply);
-            if (status == Socks5ParseStatus.Invalid)
-            {
-                await SendAsync(client, Socks5Handshake.BuildReply(reply), ct).ConfigureAwait(false);
-                return null;
-            }
-            if (status == Socks5ParseStatus.Ok) return (request!, buffer.AsSpan(consumed, filled - consumed).ToArray());
-            int read = await ReceiveMoreAsync(client, buffer, filled, ct).ConfigureAwait(false);
-            if (read == 0) return null;
-            filled += read;
-        }
+        Socks5Request? request = null;
+        var reply = Socks5Reply.GeneralFailure;
+        (status, filled) = await ReceiveUntilParsedAsync(client, buffer, filled,
+            length => Socks5Handshake.ParseRequest(buffer.AsSpan(0, length), out consumed, out request, out reply), ct).ConfigureAwait(false);
+        if (status == Socks5ParseStatus.Invalid) await SendAsync(client, Socks5Handshake.BuildReply(reply), ct).ConfigureAwait(false);
+        if (status != Socks5ParseStatus.Ok) return null;
+        return (request!, buffer.AsSpan(consumed, filled - consumed).ToArray());
     }
 
-    private static Task<int> ReceiveMoreAsync(Socket socket, byte[] buffer, int filled, CancellationToken ct) =>
-        filled == buffer.Length ? Task.FromResult(0) : ReceiveAsync(socket, buffer.AsMemory(filled), ct);
+    /// <summary>Liest weiter, solange parse NeedMore meldet. Bleibt es dabei, ist die Verbindung zu, die Zeit um oder der Puffer voll.</summary>
+    private static async Task<(Socks5ParseStatus Status, int Filled)> ReceiveUntilParsedAsync(
+        Socket socket, byte[] buffer, int filled, Func<int, Socks5ParseStatus> parse, CancellationToken ct)
+    {
+        var status = parse(filled);
+        while (status == Socks5ParseStatus.NeedMore && filled < buffer.Length)
+        {
+            int read = await ReceiveAsync(socket, buffer.AsMemory(filled), ct).ConfigureAwait(false);
+            if (read == 0) break;
+            filled += read;
+            status = parse(filled);
+        }
+        return (status, filled);
+    }
 
     // ---------------- Verbinden ----------------
 
@@ -252,18 +253,18 @@ public sealed class Socks5Server : IAsyncDisposable
         var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
         _open[socket] = 0;
         ushort port = 0;
-        bool ruled = false;
+        bool hasRule = false;
         try
         {
             socket.Bind(new IPEndPoint(IPAddress.Any, 0));
             port = (ushort)((IPEndPoint)socket.LocalEndPoint!).Port;
-            ruled = _rules.AddPortRule(IpProto.Tcp, port, tunnel);
+            hasRule = _rules.AddPortRule(IpProto.Tcp, port, tunnel);
         }
         finally
         {
-            if (!ruled) Close(socket);
+            if (!hasRule) CloseSocket(socket);
         }
-        if (!ruled) return Target.Failed(Socks5Reply.NotAllowed);
+        if (!hasRule) return Target.Failed(Socks5Reply.NotAllowed);
 
         try
         {
@@ -272,21 +273,24 @@ public sealed class Socks5Server : IAsyncDisposable
         }
         catch (Exception ex) when (IsConnectionEnd(ex))
         {
-            Close(socket);
+            CloseSocket(socket);
             ScheduleRuleRemoval(port);
             return Target.Failed(ReplyFor(ex));
         }
     }
 
-    private static Socks5Reply ReplyFor(Exception ex) => ex is SocketException se
-        ? se.SocketErrorCode switch
+    private static Socks5Reply ReplyFor(Exception ex)
+    {
+        // Ohne SocketException war es der Abbruch nach ConnectTimeout: das Ziel hat nicht geantwortet.
+        if (ex is not SocketException socketError) return Socks5Reply.HostUnreachable;
+        return socketError.SocketErrorCode switch
         {
             SocketError.ConnectionRefused => Socks5Reply.ConnectionRefused,
             SocketError.NetworkUnreachable or SocketError.NetworkDown => Socks5Reply.NetworkUnreachable,
             SocketError.HostUnreachable or SocketError.HostDown or SocketError.TimedOut => Socks5Reply.HostUnreachable,
             _ => Socks5Reply.GeneralFailure,
-        }
-        : Socks5Reply.HostUnreachable;
+        };
+    }
 
     /// <summary>
     /// Ziele auf diesem Rechner erreicht der Proxy nie: Loopback fängt WinDivert nicht ab, eine Seite, deren Name auf
@@ -295,7 +299,7 @@ public sealed class Socks5Server : IAsyncDisposable
     private bool IsAllowedTarget(IPAddress address)
     {
         var bytes = address.GetAddressBytes();
-        if (bytes.Length != 4 || bytes[0] == 0 || bytes[0] >= MulticastFirstOctet) return false;
+        if (bytes.Length != IPv4Length || bytes[0] == ThisNetworkFirstOctet || bytes[0] >= MulticastFirstOctet) return false;
         if (bytes[0] == LoopbackFirstOctet) return AllowLoopbackForTest;
         return !IsOwnAddress(address);
     }
@@ -339,8 +343,8 @@ public sealed class Socks5Server : IAsyncDisposable
         var down = CopyAsync(remote, client, _stop.Token);
         await Task.WhenAny(up, down).ConfigureAwait(false);
         // Endet eine Richtung, ist die Verbindung vorbei: beide schließen, damit auch die andere Kopie aufwacht.
-        Close(client);
-        Close(remote);
+        CloseSocket(client);
+        CloseSocket(remote);
         await Task.WhenAll(up, down).ConfigureAwait(false);
     }
 
@@ -394,7 +398,7 @@ public sealed class Socks5Server : IAsyncDisposable
 
     private static bool IsConnectionEnd(Exception ex) => ex is SocketException or OperationCanceledException or ObjectDisposedException;
 
-    private void Close(Socket socket)
+    private void CloseSocket(Socket socket)
     {
         _open.TryRemove(socket, out _);
         socket.Dispose();

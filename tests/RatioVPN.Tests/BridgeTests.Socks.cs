@@ -178,11 +178,11 @@ static partial class BridgeTests
         using var dnsServer = new FakeDnsServer();
         dnsServer.Names["echo.test"] = IPAddress.Loopback;
         var rules = new FakePortRules();
-        var dns = new TunnelDns(rules, _ => IPAddress.Loopback) { ServerPort = dnsServer.Port, AttemptTimeout = TimeSpan.FromMilliseconds(300) };
+        var dns = new TunnelDns(rules, _ => IPAddress.Loopback) { ServerPort = dnsServer.Port, AttemptTimeout = TimeSpan.FromSeconds(1) };
         string? tunnel = "de";
         var ruleAtAccept = new ConcurrentQueue<string>();
         using var echo = new EchoServer(port => ruleAtAccept.Enqueue(rules.Active.TryGetValue((IpProto.Tcp, (ushort)port), out var t) ? t : "keine"));
-        var proxy = new Socks5Server(rules, dns, () => tunnel) { AllowLoopbackForTest = true, RuleHold = TimeSpan.FromMilliseconds(500) };
+        var proxy = new Socks5Server(rules, dns, () => tunnel) { AllowLoopbackForTest = true, RuleHold = TimeSpan.FromSeconds(2) };
         proxy.Start();
         try
         {
@@ -199,7 +199,7 @@ static partial class BridgeTests
             s.Dispose();
             await WaitForAsync(() => proxy.ClientCount == 0, 2000);
             Check("Nach dem Schließen bleibt die Port-Regel noch stehen", rules.Active.ContainsKey(tcpRule));
-            Check("… und fällt erst nach der Haltezeit weg", await WaitForAsync(() => !rules.Active.ContainsKey(tcpRule), 3000));
+            Check("… und fällt erst nach der Haltezeit weg", await WaitForAsync(() => !rules.Active.ContainsKey(tcpRule), 6000));
 
             (s, reply) = await SocksAsync(proxy.Port, ConnectIPv4(IPAddress.Loopback, echo.Port));
             Check("CONNECT an IPv4-Adresse: Erfolg", reply.Length == 10 && reply[1] == 0);

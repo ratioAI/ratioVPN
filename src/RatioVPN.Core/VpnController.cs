@@ -38,9 +38,9 @@ public sealed class VpnController : IDisposable
     private bool _captureWanted;
     private bool _captureDnsOnly;
     /// <summary>Filter des laufenden Fangs (true = nur DNS). Port-Regeln greifen nur mit vollem Filter.</summary>
-    private bool _activeDnsOnly = true;
+    private bool _isRunningDnsOnly = true;
     /// <summary>Programm- oder Fensterregeln mit Verbindung vorhanden (zuletzt von ApplyRules ermittelt).</summary>
-    private volatile bool _programRules;
+    private volatile bool _hasProgramRules;
     /// <summary>Nutzer je Port-Regel: ein Port kann wiederverwendet werden, während die Regel seines Vorgängers noch steht.</summary>
     private readonly Dictionary<(byte Protocol, ushort Port), int> _portRuleUsers = new();
     /// <summary>Nach Dispose darf nichts die Umleitung wieder öffnen (z. B. eine noch laufende IP-Prüfung).</summary>
@@ -403,7 +403,7 @@ public sealed class VpnController : IDisposable
         lock (_tempRules) all.AddRange(_tempRules);
         Engine.SetRules(all);
         Engine.SetPidRules(Settings.WindowRules.Select(r => new KeyValuePair<int, string>(r.Pid, r.TunnelId)));
-        _programRules = all.Count > 0 || Settings.WindowRules.Any(r => r.TunnelId.Length > 0);
+        _hasProgramRules = all.Count > 0 || Settings.WindowRules.Any(r => r.TunnelId.Length > 0);
         UpdateCapture();
     }
 
@@ -445,7 +445,7 @@ public sealed class VpnController : IDisposable
 
     private bool PortRulesEnforced()
     {
-        lock (_captureLock) return _capture != null && _captureUsable && !_disposed && _capture.IsRunning && !_activeDnsOnly;
+        lock (_captureLock) return _capture != null && _captureUsable && !_disposed && _capture.IsRunning && !_isRunningDnsOnly;
     }
 
     /// <summary>DNS-Anfragen von Windows durch diesen Tunnel leiten (null = direkt); schaltet die Umleitung bei Bedarf ein oder aus.</summary>
@@ -466,7 +466,7 @@ public sealed class VpnController : IDisposable
         bool changed = false;
         lock (_captureLock)
         {
-            bool full = _programRules || Engine.LocalPortRuleCount > 0;
+            bool full = _hasProgramRules || Engine.LocalPortRuleCount > 0;
             bool wanted = full || Engine.DnsRouteTunnel != null;
             bool dnsOnly = !full;
             _captureWanted = wanted;
@@ -478,7 +478,7 @@ public sealed class VpnController : IDisposable
                 try
                 {
                     _capture.SetScope(dnsOnly);
-                    _activeDnsOnly = dnsOnly;
+                    _isRunningDnsOnly = dnsOnly;
                 }
                 catch (Exception ex)
                 {
@@ -493,7 +493,7 @@ public sealed class VpnController : IDisposable
                 {
                     _capture.SetScope(dnsOnly);
                     _capture.Start(Engine);
-                    _activeDnsOnly = dnsOnly;
+                    _isRunningDnsOnly = dnsOnly;
                     changed = CaptureError != null;
                     CaptureError = null;
                 }

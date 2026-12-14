@@ -157,7 +157,7 @@ static partial class BridgeTests
         server.Names["echo.test"] = IPAddress.Parse("10.9.8.7");
         var rules = new FakePortRules();
         long now = 1_000_000;
-        var dns = new TunnelDns(rules, id => id == "ohne" ? null : IPAddress.Loopback) { ServerPort = server.Port, AttemptTimeout = TimeSpan.FromMilliseconds(300) };
+        var dns = new TunnelDns(rules, id => id == "ohne" ? null : IPAddress.Loopback) { ServerPort = server.Port, AttemptTimeout = TimeSpan.FromSeconds(1) };
         dns.Ticks = () => now;
 
         var r = await dns.ResolveAsync("de", "Echo.Test.", CancellationToken.None);

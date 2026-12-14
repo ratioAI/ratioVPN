@@ -42,7 +42,6 @@ public static class Socks5Handshake
     public const byte CommandConnect = 0x01;
     public const byte AddressIPv4 = 0x01;
     public const byte AddressDomain = 0x03;
-    public const int MaxDomainLength = 255;
 
     private const int HeaderLength = 4;
     private const int PortLength = 2;
@@ -53,8 +52,8 @@ public static class Socks5Handshake
     {
         consumed = 0;
         method = MethodNoAcceptable;
-        if (data.Length < 2) return data.Length == 1 && data[0] != Version ? Socks5ParseStatus.Invalid : Socks5ParseStatus.NeedMore;
-        if (data[0] != Version) return Socks5ParseStatus.Invalid;
+        if (data.Length > 0 && data[0] != Version) return Socks5ParseStatus.Invalid;
+        if (data.Length < 2) return Socks5ParseStatus.NeedMore;
         int count = data[1];
         if (data.Length < 2 + count) return Socks5ParseStatus.NeedMore;
         if (data.Slice(2, count).Contains(MethodNoAuth)) method = MethodNoAuth;
@@ -68,8 +67,9 @@ public static class Socks5Handshake
         consumed = 0;
         request = null;
         reply = Socks5Reply.GeneralFailure;
-        if (data.Length < HeaderLength) return data.Length > 0 && data[0] != Version ? Socks5ParseStatus.Invalid : Socks5ParseStatus.NeedMore;
-        if (data[0] != Version || data[2] != 0) return Socks5ParseStatus.Invalid;
+        if (data.Length > 0 && data[0] != Version) return Socks5ParseStatus.Invalid;
+        if (data.Length < HeaderLength) return Socks5ParseStatus.NeedMore;
+        if (data[2] != 0) return Socks5ParseStatus.Invalid;
         if (data[1] != CommandConnect)
         {
             reply = Socks5Reply.CommandNotSupported;

@@ -144,7 +144,6 @@ static partial class BridgeTests
         r = await AskAsync(service, pipe, umlauts);
         Check("Grenze zählt UTF-8-Bytes, nicht Zeichen", Error(r) == "too-long");
 
-        bool badArgs = true;
         string[] invalid =
         {
             "{\"id\":9,\"op\":\"assign\"}", "{\"id\":9,\"op\":\"assign\",\"country\":\"de\"}", "{\"id\":9,\"op\":\"assign\",\"country\":\"DEU\"}",

@@ -41,8 +41,8 @@ public sealed class BridgeService : IAsyncDisposable
     {
         _host = host;
         _log = log;
-        _dns = new TunnelDns(host, DnsServerOf);
-        _lastCountries = TakeCountries();
+        _dns = new TunnelDns(host, FindDnsServer);
+        _lastCountries = ReadCountries();
         _lastKillSwitch = host.KillSwitch;
         host.Changed += OnHostChanged;
     }
@@ -83,8 +83,8 @@ public sealed class BridgeService : IAsyncDisposable
         List<Socks5Server> stop = new();
         lock (_lock)
         {
-            if (session.Closed) return;
-            session.Closed = true;
+            if (session.IsClosed) return;
+            session.IsClosed = true;
             _sessions.Remove(session);
             foreach (var (port, count) in session.Leases)
                 if (DropLeases(port, count) is { } server) stop.Add(server);
@@ -102,7 +102,7 @@ public sealed class BridgeService : IAsyncDisposable
             if (_disposed) return;
             _disposed = true;
             stop = TakeAllProxies();
-            foreach (var session in _sessions) session.Closed = true;
+            foreach (var session in _sessions) session.IsClosed = true;
             _sessions.Clear();
         }
         foreach (var server in stop) await server.DisposeAsync().ConfigureAwait(false);
@@ -162,7 +162,7 @@ public sealed class BridgeService : IAsyncDisposable
         int port;
         lock (_lock)
         {
-            if (session.Closed || _disposed) return new ErrorReply(BridgeErrors.Failed);
+            if (session.IsClosed || _disposed) return new ErrorReply(BridgeErrors.Failed);
             if (!_proxies.TryGetValue(country, out var proxy))
             {
                 proxy = new Proxy { Country = country, Server = StartProxy(country) };
@@ -173,8 +173,7 @@ public sealed class BridgeService : IAsyncDisposable
             session.Leases[port] = session.Leases.GetValueOrDefault(port) + 1;
         }
         var tunnel = _host.CurrentTunnelFor(country);
-        var publicIp = tunnel == null ? null : connections.FirstOrDefault(c => c.Id == tunnel)?.PublicIp;
-        return new AssignReply(port, tunnel, publicIp);
+        return new AssignReply(port, tunnel, PublicIpOf(connections, tunnel));
     }
 
     private Socks5Server StartProxy(string country)
@@ -226,11 +225,14 @@ public sealed class BridgeService : IAsyncDisposable
 
     private OkReply Subscribe(BridgeSession session)
     {
-        lock (_lock) session.Subscribed = true;
+        lock (_lock) session.IsSubscribed = true;
         return new OkReply();
     }
 
-    private IPAddress? DnsServerOf(string tunnelId) => _host.Connections.FirstOrDefault(c => c.Id == tunnelId)?.DnsServer;
+    private static string? PublicIpOf(IReadOnlyList<BridgeConnectionInfo> connections, string? tunnelId) =>
+        tunnelId == null ? null : connections.FirstOrDefault(c => c.Id == tunnelId)?.PublicIp;
+
+    private IPAddress? FindDnsServer(string tunnelId) => _host.Connections.FirstOrDefault(c => c.Id == tunnelId)?.DnsServer;
 
     // ---------------- Ereignisse ----------------
 
@@ -251,9 +253,9 @@ public sealed class BridgeService : IAsyncDisposable
             lock (_changeLock)
             {
                 Volatile.Write(ref _changeQueued, 0);
-                var countries = TakeCountries();
+                var countries = ReadCountries();
                 bool killSwitch = _host.KillSwitch;
-                var events = Diff(_lastCountries, countries, _lastKillSwitch, killSwitch);
+                var events = CollectEvents(_lastCountries, countries, _lastKillSwitch, killSwitch);
                 _lastCountries = countries;
                 _lastKillSwitch = killSwitch;
                 if (_host.IsEnabled) Broadcast(events);
@@ -267,20 +269,19 @@ public sealed class BridgeService : IAsyncDisposable
         }
     }
 
-    private Dictionary<string, CountryView> TakeCountries()
+    private Dictionary<string, CountryView> ReadCountries()
     {
         var connections = _host.Connections;
         var countries = new Dictionary<string, CountryView>(StringComparer.Ordinal);
         foreach (var country in connections.Select(c => c.Country).Where(c => c.Length > 0).Distinct())
         {
             var tunnel = _host.CurrentTunnelFor(country);
-            var publicIp = tunnel == null ? null : connections.FirstOrDefault(c => c.Id == tunnel)?.PublicIp;
-            countries[country] = new CountryView(tunnel, publicIp);
+            countries[country] = new CountryView(tunnel, PublicIpOf(connections, tunnel));
         }
         return countries;
     }
 
-    private static List<BridgeEvent> Diff(IReadOnlyDictionary<string, CountryView> before, IReadOnlyDictionary<string, CountryView> after,
+    private static List<BridgeEvent> CollectEvents(IReadOnlyDictionary<string, CountryView> before, IReadOnlyDictionary<string, CountryView> after,
         bool killSwitchBefore, bool killSwitchAfter)
     {
         var events = new List<BridgeEvent>();
@@ -302,7 +303,7 @@ public sealed class BridgeService : IAsyncDisposable
     {
         if (events.Count == 0) return;
         List<BridgeSession> targets;
-        lock (_lock) targets = _sessions.Where(s => s.Subscribed).ToList();
+        lock (_lock) targets = _sessions.Where(s => s.IsSubscribed).ToList();
         foreach (var ev in events)
         {
             var line = BridgeProtocol.Serialize(ev);
