@@ -12,6 +12,8 @@ using RatioVPN.Core.Update;
 //                                    latest.json + latest.json.sig neben den Installer schreiben
 //                                    (privater Schlüssel aus der Umgebungsvariable UPDATE_SIGNING_KEY)
 //   verify <Ordner>                  latest.json, Signatur und Installer-Hash in einem Ordner prüfen
+//   sign <Datei>                     <Datei>.sig schreiben, etwa für console-latest.json von Ratio Console
+//                                    (privater Schlüssel aus UPDATE_SIGNING_KEY, gegengeprüft mit UpdateKey.cs)
 
 const string KeyEnv = "UPDATE_SIGNING_KEY";
 const string PrivateKeyFile = "update-signing-key.private.txt";
@@ -27,6 +29,7 @@ try
         "print" => Print(args.ElementAtOrDefault(1) ?? ""),
         "manifest" => Manifest(args),
         "verify" => Verify(args.ElementAtOrDefault(1) ?? "."),
+        "sign" => Sign(args.ElementAtOrDefault(1) ?? throw new ArgumentException("Pfad zur Datei fehlt.")),
         _ => Usage(),
     };
 }
@@ -38,7 +41,7 @@ catch (Exception ex) when (ex is FormatException or CryptographicException or In
 
 static int Usage()
 {
-    Console.Error.WriteLine("Befehle: keygen [--force] | set-support <url> | check | print support|key | manifest <Installer.exe> --version V [--notes-de T] [--notes-en T] [--min V] | verify <Ordner>");
+    Console.Error.WriteLine("Befehle: keygen [--force] | set-support <url> | check | print support|key | manifest <Installer.exe> --version V [--notes-de T] [--notes-en T] [--min V] | verify <Ordner> | sign <Datei>");
     return 2;
 }
 
@@ -156,6 +159,19 @@ int Manifest(string[] args)
     }
     var manifest = ReleaseBuilder.Write(installer, version, notesDe, notesEn, min, key, UpdateKey.PublicKey);
     Console.WriteLine($"latest.json und latest.json.sig geschrieben: Version {manifest.Version}, {manifest.Installer}, SHA-256 {manifest.Sha256}");
+    return 0;
+}
+
+int Sign(string path)
+{
+    var key = Environment.GetEnvironmentVariable(KeyEnv);
+    if (string.IsNullOrWhiteSpace(key)) throw new InvalidOperationException($"Die Umgebungsvariable {KeyEnv} (privater Schlüssel) ist nicht gesetzt.");
+    var bytes = File.ReadAllBytes(path);
+    var signature = UpdateSigner.Sign(bytes, key);
+    // Eine Signatur, die keine installierte App annimmt, soll gar nicht erst entstehen.
+    if (!UpdateSigner.Verify(bytes, signature, UpdateKey.PublicKey)) throw new CryptographicException("Der private Schlüssel passt nicht zum öffentlichen Schlüssel in UpdateKey.cs.");
+    File.WriteAllText(path + ".sig", signature + "\n");
+    Console.WriteLine($"{Path.GetFileName(path)}.sig geschrieben");
     return 0;
 }
 

@@ -160,6 +160,30 @@ Längere Texte lassen sich auf dem Handy tippen. In den Einstellungen einschalte
 - Ohne Netz oder bei einem Ratenlimit von GitHub bleibt es still; der Grund steht in `logs\konsole.log`.
 - Repo und Tag-Präfix stehen in `settings.json` (`system.updateRepository`, `system.updateTagPrefix`).
 
+### Release veröffentlichen
+
+Für die Konsole gibt es keinen Release-Workflow; ein Release entsteht von Hand unter Windows, im Ordner `console\`:
+
+1. Mit Version bauen: `build.bat 0.2.0`. Ohne Version trägt das Programm `0.1.0` aus `Directory.Build.props`, und die Konsole böte dasselbe Update immer wieder an.
+2. Paket und Manifest in PowerShell schreiben (Version wie in Schritt 1):
+
+   ```
+   Compress-Archive -Path publish\* -DestinationPath RatioConsole-win-x64.zip
+   $sha = (Get-FileHash RatioConsole-win-x64.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+   [IO.File]::WriteAllText("$PWD\console-latest.json", '{ "version": "0.2.0", "zip": "RatioConsole-win-x64.zip", "sha256": "' + $sha + '" }')
+   ```
+
+   Das Paket muss aus `build.bat` stammen, denn nur das bringt die .NET-Laufzeit mit. Das CI-Artefakt `RatioConsole-ci-framework-dependent` läuft nur mit installierter Laufzeit und taugt nicht als Release.
+3. Mit dem Update-Schlüssel von Ratio VPN signieren (siehe `docs/RELEASE.md`). Das Werkzeug prüft die Signatur gegen den öffentlichen Schlüssel, den Konsole und Ratio VPN eingebaut haben:
+
+   ```
+   $env:UPDATE_SIGNING_KEY = Read-Host 'Privater Update-Schlüssel'
+   dotnet run --project ..\tools\RatioVPN.ReleaseTool -- sign console-latest.json
+   Remove-Item Env:UPDATE_SIGNING_KEY
+   ```
+
+4. Auf GitHub ein Release mit dem Tag `console-v0.2.0` anlegen, „Set as the latest release“ ausschalten, nicht als Vorabversion markieren und `RatioConsole-win-x64.zip`, `console-latest.json` und `console-latest.json.sig` anhängen.
+
 ## Wächter
 
 `RatioConsole.Watchdog.exe` ist die Shell des Kontos und hat kein Fenster.

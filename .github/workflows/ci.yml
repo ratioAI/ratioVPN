@@ -92,16 +92,17 @@ jobs:
             }
           }
           if ($failed) { exit 1 }
-      - name: Konsole veröffentlichen (win-x64)
+      - name: Konsole veröffentlichen (win-x64, ohne .NET-Laufzeit)
         run: dotnet publish console/src/RatioConsole.App/RatioConsole.App.csproj -c Release -r win-x64 --self-contained false -o console-publish
       - name: Wächter und Setup-Skripte dazulegen
         run: |
           dotnet publish console/src/RatioConsole.Watchdog/RatioConsole.Watchdog.csproj -c Release -r win-x64 --self-contained false -o console-publish
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Copy-Item console/setup/*.ps1 console-publish/
+      # Nicht wie das Release-Paket benannt: Ohne Laufzeit startet es nur, wo .NET installiert ist.
       - uses: actions/upload-artifact@v4
         with:
-          name: RatioConsole-win-x64
+          name: RatioConsole-ci-framework-dependent
           path: console-publish/
       - name: Vorschaubilder rendern
         shell: pwsh
