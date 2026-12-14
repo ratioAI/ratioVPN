@@ -381,7 +381,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         _autostart = _options.QueryAutostart && AutostartTask.IsEnabled();
 
-        Controller.Changed += () => Application.Current?.Dispatcher.BeginInvoke(new Action(RefreshFast));
+        Controller.Changed += () => Application.Current?.Dispatcher.BeginInvoke(new Action(OnControllerChanged));
 
         RebuildTunnels();
         RefreshPrograms();
@@ -743,6 +743,13 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     // ---------------- Laufende Aktualisierung ----------------
+
+    /// <summary>Den Kill-Switch kann auch Ratio Console umschalten: der Schalter in den Einstellungen soll das zeigen.</summary>
+    private void OnControllerChanged()
+    {
+        RefreshFast();
+        Raise(nameof(KillSwitch));
+    }
 
     internal void RefreshFast()
     {

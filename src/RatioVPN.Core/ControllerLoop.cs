@@ -19,7 +19,7 @@ public interface IControllerLoop
 /// <summary>
 /// Der Takt von Ratio VPN ohne Fenster: alle zwei Sekunden Fensterregeln aufräumen, Paketumleitung erneut versuchen,
 /// Programme suchen, Länderwahl, Automatik, DNS-Wahl und IP-Prüfung. Oberfläche und Hintergrundmodus nutzen dieselbe
-/// Schleife; mit Synchronisationskontext läuft alles dort (in der Oberfläche im UI-Thread, wie bisher).
+/// Schleife; mit Synchronisationskontext läuft alles dort (in der Oberfläche im UI-Thread).
 /// </summary>
 public sealed class ControllerLoop : IControllerLoop, IDisposable
 {
@@ -128,7 +128,7 @@ public sealed class ControllerLoop : IControllerLoop, IDisposable
         }
     }
 
-    /// <summary>Erst nach dem Durchlauf neu stellen (wie der Zeitgeber der Oberfläche bisher): Durchläufe stauen sich nie.</summary>
+    /// <summary>Erst nach dem Durchlauf neu stellen (wie ein DispatcherTimer): Durchläufe stauen sich nie.</summary>
     private void Arm()
     {
         lock (_timerLock)
