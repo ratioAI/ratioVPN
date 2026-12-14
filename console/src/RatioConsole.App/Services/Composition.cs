@@ -40,6 +40,8 @@ public static class Composition
             ReduceMotion = reduceMotion,
         };
         context.CreateSettingsPage = () => new PlaceholderPage(context, "Einstellungen", Icons.Settings);
+        // Vor dem Fenster, weil die obere Leiste sich beim Erstellen an context.Vpn hängt.
+        if (!demo) context.Vpn = BridgeConnection.Start(context);
         return context;
     }
 

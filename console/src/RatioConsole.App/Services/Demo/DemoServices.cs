@@ -67,11 +67,13 @@ public sealed class DemoLibrary : ILibrary
     public Task RescanAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 }
 
+/// <summary>VPN für Vorschau und „--demo“: immer verbunden, bis eine Szene etwas anderes simuliert. Öffnet keine Pipe.</summary>
 public sealed class DemoVpn : IVpnBridge
 {
     public VpnSnapshot Current { get; private set; } = new(VpnState.Connected, "DE", "185.107.56.12", "wg-DE-275");
 
     public event Action? Changed;
+    public event Action<VpnSignal>? Signal;
 
     public IReadOnlyList<VpnConnection> Connections { get; } =
     [
@@ -98,8 +100,7 @@ public sealed class DemoVpn : IVpnBridge
 
     public Task SelectCountryAsync(string country, CancellationToken cancellationToken = default)
     {
-        Current = Current with { Country = country };
-        Changed?.Invoke();
+        Simulate(Current with { Country = country });
         return Task.CompletedTask;
     }
 
@@ -108,6 +109,7 @@ public sealed class DemoVpn : IVpnBridge
     {
         Current = snapshot;
         Changed?.Invoke();
+        Signal?.Invoke(VpnSignal.ForStatus(snapshot, DateTimeOffset.UtcNow));
     }
 }
 

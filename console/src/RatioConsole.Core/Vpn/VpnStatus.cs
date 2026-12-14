@@ -15,6 +15,7 @@ public enum VpnState
 }
 
 /// <summary>Zustand der Verbindung für das gewählte Land, wie die obere Leiste und der Browser ihn brauchen.</summary>
+/// <param name="Problem">Fehlercode von Ratio VPN zu diesem Zustand, z. B. „no-server“ (<see cref="BridgeErrors"/>).</param>
 public sealed record VpnSnapshot(VpnState State, string Country, string? PublicIp = null, string? TunnelName = null, string? Problem = null)
 {
     public static VpnSnapshot Initial(string country) => new(VpnState.Unknown, country);
@@ -47,4 +48,7 @@ public interface IVpnBridge : IVpnStatus
     Task SetKillSwitchAsync(bool on, CancellationToken cancellationToken = default);
     /// <summary>Wählt das Land für Browser und obere Leiste und speichert es.</summary>
     Task SelectCountryAsync(string country, CancellationToken cancellationToken = default);
+
+    /// <summary>Jede Nachricht für die Browser-Sperre, auch ohne Änderung. Kann aus einem Hintergrund-Thread kommen.</summary>
+    event Action<VpnSignal>? Signal;
 }
