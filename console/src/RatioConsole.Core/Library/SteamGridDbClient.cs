@@ -51,8 +51,20 @@ public sealed class SteamGridDbClient : IDisposable
 
         using var search = await GetJsonAsync($"search/autocomplete/{Uri.EscapeDataString(title)}", key, cancellationToken);
         if (FirstResult(search, "id") is not { ValueKind: JsonValueKind.Number } id || !id.TryGetInt64(out var gameId)) return null;
+        return await FindGridAsync($"grids/game/{gameId}", key, cancellationToken);
+    }
 
-        using var grids = await GetJsonAsync($"grids/game/{gameId}?dimensions=600x900&types=static", key, cancellationToken);
+    /// <summary>Cover zu einer Steam-App-ID; anders als die Titelsuche trifft das immer die richtige Ausgabe des Spiels.</summary>
+    public async Task<CoverImage?> FindCoverForSteamAppAsync(string appId, CancellationToken cancellationToken)
+    {
+        var key = _secrets.SteamGridDbKey?.Trim();
+        if (string.IsNullOrEmpty(key)) return null;
+        return await FindGridAsync($"grids/steam/{Uri.EscapeDataString(appId)}", key, cancellationToken);
+    }
+
+    private async Task<CoverImage?> FindGridAsync(string gridsPath, string key, CancellationToken cancellationToken)
+    {
+        using var grids = await GetJsonAsync($"{gridsPath}?dimensions=600x900&types=static", key, cancellationToken);
         if (FirstResult(grids, "url") is not { ValueKind: JsonValueKind.String } url) return null;
         if (!Uri.TryCreate(url.GetString(), UriKind.Absolute, out var imageUrl) || !IsTrustedImageUrl(imageUrl)) return null;
 
