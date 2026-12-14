@@ -131,6 +131,8 @@ public sealed class DemoLauncher : IGameLauncher
         return Task.CompletedTask;
     }
 
+    public Task<bool> ResumeRunningGameAsync() => Task.FromResult(RunningGame is not null);
+
     public Task StopRunningGameAsync()
     {
         RunningGame = null;

@@ -13,7 +13,11 @@ public interface IGameLauncher
     /// <summary>Ein Spiel wurde gestartet oder ist beendet. Kommt auf dem UI-Thread.</summary>
     event Action? RunningGameChanged;
 
+    /// <summary>Startet ein Spiel; läuft es schon, kommt sein Fenster wieder nach vorn.</summary>
     Task LaunchAsync(GameEntry game);
+
+    /// <summary>Holt das laufende Spiel wieder nach vorn; false, wenn keines läuft oder es kein Fenster zeigt.</summary>
+    Task<bool> ResumeRunningGameAsync();
 
     /// <summary>Beendet das laufende Spiel: erst das Fenster schließen, nach einer Frist die Prozesse.</summary>
     Task StopRunningGameAsync();

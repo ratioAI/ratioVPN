@@ -1,6 +1,7 @@
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
@@ -20,6 +21,8 @@ public sealed class GameLauncher : IGameLauncher
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(1);
     /// <summary>So lange bekommt ein Spiel nach „Fenster schließen“ zum Speichern, bevor es hart beendet wird.</summary>
     private static readonly TimeSpan CloseTimeout = TimeSpan.FromSeconds(5);
+    /// <summary>ERROR_ELEVATION_REQUIRED: Das Programm verlangt Adminrechte, CreateProcess fragt aber nie danach.</summary>
+    private const int ErrorElevationRequired = 740;
 
     private readonly ConsoleContext _context;
     private readonly DispatcherTimer _timer;
@@ -41,15 +44,15 @@ public sealed class GameLauncher : IGameLauncher
 
     public event Action? RunningGameChanged;
 
-    public Task LaunchAsync(GameEntry game)
+    public async Task LaunchAsync(GameEntry game)
     {
         if (_session?.Game.Id == game.Id)
         {
             // Ein zweiter Start desselben Spiels öffnet bei vielen Spielen eine zweite Instanz.
-            _context.Navigator.ShowToast("Läuft bereits", Icons.Play);
-            return Task.CompletedTask;
+            if (!await ResumeRunningGameAsync()) _context.Navigator.ShowToast("Läuft bereits", Icons.Play);
+            return;
         }
-        if (!TryStart(game, out int? processId)) return Task.CompletedTask;
+        if (!TryStart(game, out int? processId)) return;
 
         // Ein neues Spiel ersetzt die alte Sitzung, sonst bliebe eine hängende Erkennung für immer stehen.
         if (_session is { } previous) SavePlayTime(previous);
@@ -57,7 +60,19 @@ public sealed class GameLauncher : IGameLauncher
         _timer.Start();
         _context.Navigator.ShowToast($"„{game.Title}“ startet", Icons.Play);
         RunningGameChanged?.Invoke();
-        return Task.CompletedTask;
+    }
+
+    public async Task<bool> ResumeRunningGameAsync()
+    {
+        if (_session is not { } session) return false;
+        var running = await Task.Run(ProcessSnapshot.Take);
+        if (_session != session) return false;
+
+        var processIds = session.ProcessesToClose(running).Select(process => process.Id).ToHashSet();
+        var window = ProcessWindows.FindMainWindow(processIds);
+        if (window == IntPtr.Zero) return false;
+        Foreground.BringToFront(window);
+        return true;
     }
 
     public async Task StopRunningGameAsync()
@@ -75,19 +90,38 @@ public sealed class GameLauncher : IGameLauncher
 
     private bool TryStart(GameEntry game, out int? processId)
     {
-        processId = null;
-        try
+        var start = CreateStartInfo(game.Launch);
+        var error = TryStartProcess(start, out processId);
+        if (error?.NativeErrorCode == ErrorElevationRequired && !start.UseShellExecute)
         {
-            using var process = Process.Start(CreateStartInfo(game.Launch));
-            processId = process?.Id;
+            // Über die Shell erscheint die Adminabfrage wie bei einem Doppelklick; die Argumente bleiben eine Liste.
+            _context.Log.Write($"{game.Id} verlangt Adminrechte, neuer Start über die Shell");
+            start.UseShellExecute = true;
+            error = TryStartProcess(start, out processId);
+        }
+        if (error is null)
+        {
             _context.Log.Write($"Gestartet: {game.Id} ({game.Launch.Target})");
             return true;
         }
+        _context.Log.Write($"Start von {game.Id} fehlgeschlagen ({error.NativeErrorCode}): {error.Message}");
+        _context.Navigator.ShowToast("Start fehlgeschlagen", Icons.Warning, ToastKind.Error);
+        return false;
+    }
+
+    /// <summary>Null, wenn der Start geklappt hat; sonst der Fehler von Windows, den der Aufrufer meldet.</summary>
+    private static Win32Exception? TryStartProcess(ProcessStartInfo start, out int? processId)
+    {
+        processId = null;
+        try
+        {
+            using var process = Process.Start(start);
+            processId = process?.Id;
+            return null;
+        }
         catch (Win32Exception ex)
         {
-            _context.Log.Write($"Start von {game.Id} fehlgeschlagen ({ex.NativeErrorCode}): {ex.Message}");
-            _context.Navigator.ShowToast("Start fehlgeschlagen", Icons.Warning, ToastKind.Error);
-            return false;
+            return ex;
         }
     }
 
@@ -146,19 +180,23 @@ public sealed class GameLauncher : IGameLauncher
         }
     }
 
+    /// <summary>
+    /// Nur dieser Prozess, nicht sein Baum: Jeder Prozess im Spielordner steht ohnehin auf der Liste, und Kinder außerhalb
+    /// (ein gestarteter Launcher, der Browser) gehören nicht zum Spiel.
+    /// </summary>
     private void Kill(ProcessInfo info)
     {
         try
         {
             using var process = Process.GetProcessById(info.Id);
-            process.Kill(entireProcessTree: true);
+            process.Kill();
             _context.Log.Write($"Hart beendet: {info.Path}");
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
             _context.Log.Write($"Schon beendet: {info.Path}");
         }
-        catch (Exception ex) when (ex is Win32Exception or AggregateException or NotSupportedException)
+        catch (Exception ex) when (ex is Win32Exception or NotSupportedException)
         {
             _context.Log.Write($"Nicht beendet: {info.Path}: {ex.Message}");
         }

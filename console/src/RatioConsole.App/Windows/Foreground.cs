@@ -22,10 +22,16 @@ public static class Foreground
         if (handle == IntPtr.Zero) return;
         if (GetForegroundWindow() == handle) return;
         ShowWindow(handle, SW_RESTORE);
-        keybd_event(VK_MENU, 0, 0, UIntPtr.Zero);
-        keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
-        SetForegroundWindow(handle);
+        UnlockAndActivate(handle);
         window.Activate();
+    }
+
+    /// <summary>Fenster eines anderen Programms, etwa des laufenden Spiels; nur ein minimiertes wird wiederhergestellt.</summary>
+    public static void BringToFront(IntPtr handle)
+    {
+        if (GetForegroundWindow() == handle) return;
+        if (IsIconic(handle)) ShowWindow(handle, SW_RESTORE);
+        UnlockAndActivate(handle);
     }
 
     public static bool IsForeground(Window window) =>
@@ -40,8 +46,19 @@ public static class Foreground
         return processId == 0 ? null : (int)processId;
     }
 
+    private static void UnlockAndActivate(IntPtr handle)
+    {
+        keybd_event(VK_MENU, 0, 0, UIntPtr.Zero);
+        keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+        SetForegroundWindow(handle);
+    }
+
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsIconic(IntPtr hWnd);
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
