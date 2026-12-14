@@ -49,6 +49,7 @@ public partial class App : Application
 
         _controller = new ControllerService(Dispatcher, log, settings.Input);
         var context = Composition.Create(paths, settings, store, log, _controller, demo);
+        context.RestartControllers = _controller.Restart;
         var window = new MainWindow(context, windowed);
         MainWindow = window;
         Composition.Attach(context, window);

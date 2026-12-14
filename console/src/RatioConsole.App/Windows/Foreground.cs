@@ -1,0 +1,47 @@
+using System;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Interop;
+
+namespace RatioConsole.App.Windows;
+
+/// <summary>
+/// Holt ein Fenster zuverlässig nach vorn. Windows erlaubt SetForegroundWindow nur dem Programm mit der letzten
+/// Eingabe; ein kurzer simulierter Alt-Druck hebt diese Sperre auf, ohne dass ein Menü aufgeht.
+/// </summary>
+public static class Foreground
+{
+    private const int SW_RESTORE = 9;
+    private const byte VK_MENU = 0x12;
+    private const uint KEYEVENTF_KEYUP = 0x0002;
+
+    public static void BringToFront(Window window)
+    {
+        if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Maximized;
+        var handle = new WindowInteropHelper(window).Handle;
+        if (handle == IntPtr.Zero) return;
+        if (GetForegroundWindow() == handle) return;
+        ShowWindow(handle, SW_RESTORE);
+        keybd_event(VK_MENU, 0, 0, UIntPtr.Zero);
+        keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+        SetForegroundWindow(handle);
+        window.Activate();
+    }
+
+    public static bool IsForeground(Window window) =>
+        GetForegroundWindow() == new WindowInteropHelper(window).Handle;
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
+    private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+}

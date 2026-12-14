@@ -56,6 +56,18 @@ public sealed class ConsoleContext
     /// <summary>Zeigt QR-Code und Einmal-Code für die Handy-Tastatur (vom Tastaturmodul gesetzt).</summary>
     public Action? ShowPhonePairing { get; set; }
 
+    /// <summary>Wohin Bildschirm- und Handy-Tastatur gerade tippen; der Browser setzt sein Textfeld, sonst das Vordergrundfenster.</summary>
+    public Func<ITextTarget> ActiveTextTarget { get; set; } = () => new Windows.ForegroundTextTarget();
+
+    /// <summary>Fragt einen Text ab (Bildschirmtastatur; vom Tastaturmodul gesetzt).</summary>
+    public Action<TextPromptRequest>? PromptText { get; set; }
+
+    /// <summary>Startet die Controller-Erkennung neu (nach „Joy-Cons zusammen/getrennt“).</summary>
+    public Action RestartControllers { get; set; } = () => { };
+
+    /// <summary>Läuft gerade Streaming (Edge im App-Modus)? Dann bleibt der Bildschirm an (vom Streaming-Modul gesetzt).</summary>
+    public Func<bool> IsStreaming { get; set; } = () => false;
+
     /// <summary>Öffnet das Ein/Aus-Menü (vom Overlay-Modul gesetzt).</summary>
     public Action ShowPowerMenu { get; set; } = () => { };
 
