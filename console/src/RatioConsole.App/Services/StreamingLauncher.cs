@@ -201,7 +201,10 @@ public sealed class StreamingLauncher : IStreamingLauncher
         _context.Log.Write($"Streaming: {session.Title} beendet");
         bool isLastSession = Interlocked.Decrement(ref _runningSessions) == 0;
         // Ein Edge im Hintergrund, das endet, darf kein laufendes Spiel verdrängen.
-        if (isLastSession && _context.Launcher.RunningGame is null) Foreground.BringToFront(_window);
+        if (!isLastSession || _context.Launcher.RunningGame is not null) return;
+        // Eine offene Tastatur über Edge finge sonst die Eingaben des Startbildschirms ab.
+        if (_context.Keyboard.IsSystemKeyboardOpen) _context.Keyboard.HideSystemKeyboard();
+        Foreground.BringToFront(_window);
     }
 
     private async Task ReleaseAsync(int port, int generation)

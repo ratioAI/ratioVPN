@@ -65,6 +65,7 @@ public sealed class HomeOverlay
         Hide();
         // Eine Tastatur über dem Spiel würde sonst die Eingaben des Startbildschirms abfangen.
         if (_context.Keyboard.IsSystemKeyboardOpen) _context.Keyboard.HideSystemKeyboard();
+        if (!_context.IsDemo && OwnedDialogs.CloseForeign(_console) > 0) _context.Log.Write("Fremden Dialog über der Konsole geschlossen");
         ShowConsole();
         _context.Navigator.GoHome();
     }
