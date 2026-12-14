@@ -130,7 +130,7 @@ public static class Composition
             return;
         }
         string code = server.BeginPairing();
-        context.Navigator.ShowSheet(new PhonePairingSheet(context, code, $"http://{address}:{server.Port}/"));
+        context.Navigator.ShowSheet(new PhonePairingSheet(context, code, $"http://{address}:{server.Port}/", server.EndPairing));
     }
 
     private static void OnPhonePaired(ConsoleContext context)

@@ -58,6 +58,9 @@ public sealed class PhoneKeyboardServer
     /// <summary>Neuer Einmal-Code für die Kopplung; ein vorher gezeigter verfällt.</summary>
     public string BeginPairing() => _pairing.Renew();
 
+    /// <summary>Der Code galt nur, solange er zu sehen war; danach soll ihn niemand mehr einlösen können.</summary>
+    public void EndPairing() => _pairing.Revoke();
+
     /// <summary>Muss auf dem UI-Thread laufen, weil ein Fehler als Meldung erscheint.</summary>
     public bool Start()
     {
@@ -85,6 +88,7 @@ public sealed class PhoneKeyboardServer
     /// <summary>Schließt den Port; gekoppelte Handys müssen sich danach neu koppeln.</summary>
     public void Stop()
     {
+        EndPairing();
         var listener = _listener;
         _listener = null;
         if (listener is null) return;

@@ -44,6 +44,12 @@ public sealed class PairingCode
         return code;
     }
 
+    /// <summary>Der Code steht groß auf dem Fernseher; nach dem Schließen des Blatts darf ihn niemand mehr einlösen.</summary>
+    public void Revoke()
+    {
+        lock (_lock) _code = null;
+    }
+
     /// <summary>Löst den Code ein; danach ist er verbraucht.</summary>
     public bool TryRedeem(string? candidate)
     {

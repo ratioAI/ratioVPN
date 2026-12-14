@@ -30,8 +30,12 @@ public sealed class PhonePairingSheet : ConsoleSheet
     /// <summary>Die Ziffern stehen in zwei Dreiergruppen, das liest sich aus drei Metern leichter.</summary>
     private const int CodeGroupLength = 3;
 
-    public PhonePairingSheet(ConsoleContext context, string code, string address) : base(context)
+    /// <summary>Läuft, sobald das Blatt verschwindet; dort verfällt der Code, der groß auf dem Fernseher stand.</summary>
+    private readonly Action? _onHidden;
+
+    public PhonePairingSheet(ConsoleContext context, string code, string address, Action? onHidden = null) : base(context)
     {
+        _onHidden = onHidden;
         var qr = BuildQrCode(address + "?c=" + code);
         var text = BuildText(code, address);
         Grid.SetColumn(text, 1);
@@ -57,6 +61,12 @@ public sealed class PhonePairingSheet : ConsoleSheet
 
     /// <summary>Das Blatt hat keine Knöpfe; es nimmt selbst den Fokus, damit der Sucher nicht an der Kachel dahinter hängt.</summary>
     public override void OnShown() => Focus();
+
+    public override void OnHidden()
+    {
+        base.OnHidden();
+        _onHidden?.Invoke();
+    }
 
     private static StackPanel BuildText(string code, string address)
     {
