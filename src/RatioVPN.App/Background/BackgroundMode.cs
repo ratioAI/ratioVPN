@@ -81,6 +81,7 @@ internal sealed class BackgroundMode
         _discord = new DiscordNotifier(() => _controller.Settings.AutoPilot.DiscordWebhookUrl);
         _loop = new ControllerLoop(_controller, ScanProcesses, new WindowsDnsSystem(), checkPublicIps: true,
             new DispatcherSynchronizationContext(_dispatcher, DispatcherPriority.Background), _log);
+        _loop.AutoPilot.SeesWindows = false;
         _loop.AutoPilot.EventRaised += OnAutoPilotEvent;
         _bridge = new ConsoleBridge(_controller, _loop, _log);
         _bridge.Start();

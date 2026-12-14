@@ -31,6 +31,7 @@ static partial class BridgeTests
         SettingsLocations(Check);
         SettingsTransfers(Check);
         BackgroundSetupSettings(Check);
+        BackgroundTitleRuleBlocks(Check);
     }
 
     static void Rx(WgTunnel t, byte[] pkt)

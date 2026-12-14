@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Xml.Linq;
+using RatioVPN.Core;
+using RatioVPN.Core.Routing;
 using RatioVPN.Core.Settings;
 using RatioVPN.Core.Windows;
 
@@ -206,6 +208,40 @@ static partial class BridgeTests
         finally
         {
             Directory.Delete(root, true);
+        }
+    }
+
+    // ------------------------------------------------------------ Automatik ohne Fenster
+    static void BackgroundTitleRuleBlocks(Checker Check)
+    {
+        Console.WriteLine("Hintergrundmodus – Blockaden von Automatik-Regeln mit Fenstertitel:");
+        var dir = Path.Combine(Path.GetTempPath(), "ratiovpn-titleblock-" + Guid.NewGuid().ToString("N"));
+        var c = new VpnController(new SettingsStore(Path.Combine(dir, "settings.json")), new PlainProtector(), new FakeLookup(), null);
+        try
+        {
+            c.Start();
+            c.Settings.AutoRules = new List<AutoRuleEntry> { new() { Name = "Minecraft", ExeNames = "javaw.exe", TitlePattern = "^Minecraft", Country = "DE" } };
+            const string javaw = @"C:\Java\javaw.exe";
+            int pid = Environment.ProcessId;
+            var background = new AutoPilot(c) { SeesWindows = false };
+
+            c.AssignWindow(pid, javaw, "Minecraft 1.21", RoutingEngine.BlockRule, auto: true);
+            background.Step(SystemSnapshot.Empty);
+            Check("Ohne Fenster bleibt die Blockade einer Regel mit Fenstertitel (keine echte IP)",
+                c.WindowRuleFor(pid) == RoutingEngine.BlockRule, c.WindowRuleFor(pid) ?? "(keine Regel)");
+
+            c.AssignWindow(pid, @"C:\Tools\bot.exe", "Bot", RoutingEngine.BlockRule, auto: true);
+            background.Step(SystemSnapshot.Empty);
+            Check("… eine Blockade für ein Programm ohne solche Regel geht wie bisher", c.WindowRuleFor(pid) == null);
+
+            c.AssignWindow(pid, javaw, "Minecraft 1.21", RoutingEngine.BlockRule, auto: true);
+            new AutoPilot(c).Step(SystemSnapshot.Empty);
+            Check("Mit Fenstern (Oberfläche): ein Fenster, das nicht mehr passt, wird wie bisher freigegeben", c.WindowRuleFor(pid) == null);
+        }
+        finally
+        {
+            c.Dispose();
+            Directory.Delete(dir, true);
         }
     }
 }
