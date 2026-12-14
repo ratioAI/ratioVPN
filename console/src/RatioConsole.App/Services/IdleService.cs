@@ -43,8 +43,11 @@ public sealed class IdleService
         if (_blanker.IsBlank) return;
         bool isDue = _watch.ShouldBlank(now,
             isGameRunning: _context.Launcher.RunningGame is not null,
-            isStreaming: _context.IsStreaming(),
+            isStreaming: _context.IsStreaming() || IsBrowserInFront(),
             isConsoleInFront: Foreground.IsForeground(_console));
         if (isDue) _blanker.Blank();
     }
+
+    /// <summary>Im Browser läuft oft ein Video (YouTube TV, Twitch) ohne Eingabe; das ist kein Menü, das schwarz werden darf.</summary>
+    private bool IsBrowserInFront() => _context.Navigator.CurrentPage is Pages.BrowserPage && _context.Navigator.CurrentSheet is null;
 }

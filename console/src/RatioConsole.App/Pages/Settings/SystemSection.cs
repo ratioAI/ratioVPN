@@ -40,6 +40,15 @@ public sealed class SystemSection : SettingsSection
         if (Context.StartDesktopMode is { } startDesktop)
             yield return SettingRow.Action("desktop", "Desktop-Modus", null, "Starten", startDesktop).WithInfo(DesktopInfo);
         foreach (var row in PhoneRows()) yield return row;
+        if (Context.ShowHiddenStreamingTiles is { } showHidden && Context.Settings.Streaming.HiddenTiles.Count > 0)
+        {
+            yield return SettingRow.Action("streamhidden", "Ausgeblendete Streaming-Kacheln",
+                Context.Settings.Streaming.HiddenTiles.Count.ToString(), "Einblenden", () =>
+                {
+                    showHidden();
+                    RaiseRowsChanged();
+                });
+        }
         yield return IdleRow();
         yield return SettingRow.Toggle("steam", "Steam beim Start", () => system.StartSteamSilently, isOn =>
         {

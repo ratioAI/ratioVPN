@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -21,19 +22,21 @@ internal static class EdgeProcesses
     /// <summary>Läuft noch ein msedge.exe mit diesem Profilordner? Prozesse anderer Benutzer zählen nicht.</summary>
     public static bool AnyUsing(string profileDirectory)
     {
-        var processes = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(EdgeLocator.ExecutableName));
-        try
+        var found = FindUsing(profileDirectory);
+        foreach (var process in found) process.Dispose();
+        return found.Count > 0;
+    }
+
+    /// <summary>Alle msedge.exe mit diesem Profilordner; der Aufrufer gibt sie frei.</summary>
+    public static List<Process> FindUsing(string profileDirectory)
+    {
+        var matches = new List<Process>();
+        foreach (var process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(EdgeLocator.ExecutableName)))
         {
-            foreach (var process in processes)
-            {
-                if (ReadCommandLine(process.Id) is { } commandLine && EdgeArguments.UsesProfile(commandLine, profileDirectory)) return true;
-            }
-            return false;
+            if (ReadCommandLine(process.Id) is { } commandLine && EdgeArguments.UsesProfile(commandLine, profileDirectory)) matches.Add(process);
+            else process.Dispose();
         }
-        finally
-        {
-            foreach (var process in processes) process.Dispose();
-        }
+        return matches;
     }
 
     /// <returns>Die Kommandozeile oder null, wenn Windows sie nicht herausgibt (beendet, anderer Benutzer).</returns>

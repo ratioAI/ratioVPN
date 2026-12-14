@@ -22,6 +22,8 @@ public sealed class StreamingLauncher : IStreamingLauncher
     /// <summary>Endet der gestartete Prozess so schnell, hat er das Fenster an ein laufendes Edge mit demselben Profil übergeben.</summary>
     private static readonly TimeSpan HandOffWindow = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan ProfilePollInterval = TimeSpan.FromSeconds(2);
+    /// <summary>So lange darf Edge nach dem Schließen der Fenster noch aufräumen, bevor es beendet wird.</summary>
+    private static readonly TimeSpan CloseGrace = TimeSpan.FromSeconds(5);
 
     private readonly ConsoleContext _context;
     private readonly MainWindow _window;
@@ -56,6 +58,40 @@ public sealed class StreamingLauncher : IStreamingLauncher
         finally
         {
             _isStarting = false;
+        }
+    }
+
+    public async Task StopAsync()
+    {
+        string root = _context.Paths.EdgeProfileDirectory;
+        var profiles = new[] { EdgeArguments.ProfileFor(root, useVpn: true), EdgeArguments.ProfileFor(root, useVpn: false) };
+        await Task.Run(() => CloseEdge(profiles));
+    }
+
+    /// <summary>Erst höflich schließen, damit Edge die Wiedergabeposition speichert; hängt es, wird es beendet.</summary>
+    private void CloseEdge(IReadOnlyList<string> profiles)
+    {
+        foreach (var profile in profiles)
+        {
+            var processes = EdgeProcesses.FindUsing(profile);
+            try
+            {
+                foreach (var process in processes) process.CloseMainWindow();
+                foreach (var process in processes)
+                {
+                    if (process.WaitForExit(CloseGrace)) continue;
+                    _context.Log.Write($"Streaming: Edge {process.Id} reagiert nicht und wird beendet");
+                    process.Kill(entireProcessTree: true);
+                }
+            }
+            catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
+            {
+                _context.Log.Write($"Streaming: Edge nicht beendet: {ex.Message}");
+            }
+            finally
+            {
+                foreach (var process in processes) process.Dispose();
+            }
         }
     }
 

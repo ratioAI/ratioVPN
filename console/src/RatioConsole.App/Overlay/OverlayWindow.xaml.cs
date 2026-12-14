@@ -29,8 +29,10 @@ public partial class OverlayWindow : Window, IActionHandler
     /// <summary>Zwei Symbole teilen sich einen runden Knopf und sind deshalb kleiner.</summary>
     private const double PlayPauseIconSize = 20;
     private const string QuitText = "Spiel beenden";
+    private const string QuitStreamingText = "Streaming beenden";
     private const string QuitConfirmText = "Wirklich beenden?";
     private const string HomeTitle = "Startbildschirm";
+    private const string StreamingTitle = "Streaming";
     private static readonly TimeSpan QuitConfirmTime = TimeSpan.FromSeconds(4);
 
     private readonly ConsoleContext _context;
@@ -260,24 +262,26 @@ public partial class OverlayWindow : Window, IActionHandler
             return;
         }
         DisarmQuit();
-        _owner.QuitGame();
+        if (_context.Launcher.RunningGame is not null) _owner.QuitGame();
+        else _owner.QuitStreaming();
     }
 
     private void DisarmQuit()
     {
         _quitTimer.Stop();
-        _quitLabel.Text = QuitText;
+        _quitLabel.Text = _context.Launcher.RunningGame is null ? QuitStreamingText : QuitText;
     }
 
     private void ShowGame()
     {
         var game = _context.Launcher.RunningGame;
-        var visibility = game is null ? Visibility.Collapsed : Visibility.Visible;
-        _gameTitle.Text = game?.Title ?? HomeTitle;
+        bool isStreaming = game is null && _context.StopStreaming is not null && _context.IsStreaming();
+        _gameTitle.Text = game?.Title ?? (isStreaming ? StreamingTitle : HomeTitle);
         _gameTime.Text = _context.Launcher.RunningSince is { } since ? RunningTime.Describe(DateTimeOffset.Now - since) : "";
-        _gameTime.Visibility = visibility;
-        _quitButton.Visibility = visibility;
-        if (game is null && ReferenceEquals(Keyboard.FocusedElement, _quitButton)) _consoleButton.Focus();
+        _gameTime.Visibility = game is null ? Visibility.Collapsed : Visibility.Visible;
+        _quitButton.Visibility = game is not null || isStreaming ? Visibility.Visible : Visibility.Collapsed;
+        _quitLabel.Text = game is null ? QuitStreamingText : QuitText;
+        if (_quitButton.Visibility != Visibility.Visible && ReferenceEquals(Keyboard.FocusedElement, _quitButton)) _consoleButton.Focus();
     }
 
     private void ShowPads()

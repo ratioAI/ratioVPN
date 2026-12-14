@@ -174,6 +174,8 @@ public sealed class DemoStreamingLauncher : IStreamingLauncher
         else _context.Navigator.ShowToast($"Demo: {tile.Title} in Edge", Icons.Movie);
         return Task.CompletedTask;
     }
+
+    public Task StopAsync() => Task.CompletedTask;
 }
 
 public sealed class DemoKeyboard : IKeyboardService

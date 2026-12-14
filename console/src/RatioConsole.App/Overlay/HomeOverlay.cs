@@ -96,6 +96,14 @@ public sealed class HomeOverlay
         ReturnToConsole();
     }
 
+    public void QuitStreaming()
+    {
+        _context.StopStreaming?.Invoke().ContinueWith(
+            task => _context.Log.Write($"Streaming nicht beendet: {task.Exception?.GetBaseException().Message}"),
+            TaskContinuationOptions.OnlyOnFaulted);
+        ReturnToConsole();
+    }
+
     private void ShowConsole()
     {
         if (_context.IsDemo) _console.Activate();

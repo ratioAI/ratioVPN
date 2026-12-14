@@ -11,4 +11,7 @@ public interface IStreamingLauncher
 
     /// <summary>Muss auf dem UI-Thread gerufen werden; Fehler erscheinen als Meldung.</summary>
     Task LaunchAsync(StreamingTile tile);
+
+    /// <summary>Schließt die Edge-Fenster der Konsole und beendet Edge nach einer Frist, falls es nicht reagiert.</summary>
+    Task StopAsync();
 }

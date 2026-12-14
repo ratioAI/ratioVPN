@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using RatioConsole.App.Shell;
 using RatioConsole.Core.Diagnostics;
 using RatioConsole.Core.Library;
@@ -71,6 +72,12 @@ public sealed class ConsoleContext
 
     /// <summary>Läuft gerade Streaming (Edge im App-Modus)? Dann bleibt der Bildschirm an (vom Streaming-Modul gesetzt).</summary>
     public Func<bool> IsStreaming { get; set; } = () => false;
+
+    /// <summary>Schließt laufendes Edge-Streaming; der Controller hat dort keinen eigenen Weg hinaus (vom Streaming-Modul gesetzt).</summary>
+    public Func<Task>? StopStreaming { get; set; }
+
+    /// <summary>Holt ausgeblendete Streaming-Kacheln zurück (vom Streaming-Modul gesetzt).</summary>
+    public Action? ShowHiddenStreamingTiles { get; set; }
 
     /// <summary>Öffnet das Ein/Aus-Menü (vom Overlay-Modul gesetzt).</summary>
     public Action ShowPowerMenu { get; set; } = () => { };

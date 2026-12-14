@@ -79,7 +79,15 @@ public static class Composition
     {
         IStreamingLauncher launcher = context.IsDemo ? new DemoStreamingLauncher(context) : new StreamingLauncher(context, window);
         context.IsStreaming = () => launcher.IsStreaming;
-        context.HomeRows.Add(new StreamingRowSource(context, launcher));
+        context.StopStreaming = launcher.StopAsync;
+        var streamingRow = new StreamingRowSource(context, launcher);
+        context.HomeRows.Add(streamingRow);
+        context.ShowHiddenStreamingTiles = () =>
+        {
+            context.Settings.Streaming.HiddenTiles = [];
+            context.SaveSettings();
+            streamingRow.Refresh();
+        };
     }
 
     /// <summary>Texteingabe über das Blatt; die Tastatur über Spielen nur außerhalb der Demo, weil sie echte Tasten sendet.</summary>
