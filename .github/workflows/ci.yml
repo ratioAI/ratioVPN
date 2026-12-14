@@ -117,13 +117,3 @@ jobs:
         with:
           name: console-vorschau
           path: console-vorschau/
-      - name: Vorschaubilder ins Protokoll (nur Feature-Branches)
-        if: always() && github.ref != 'refs/heads/main'
-        shell: pwsh
-        run: |
-          if (-not (Test-Path console-vorschau)) { exit 0 }
-          Compress-Archive -Path console-vorschau/*.png -DestinationPath vorschau.zip -Force
-          $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes("vorschau.zip"))
-          Write-Output "VORSCHAU-BEGIN"
-          for ($i = 0; $i -lt $b64.Length; $i += 4000) { Write-Output $b64.Substring($i, [Math]::Min(4000, $b64.Length - $i)) }
-          Write-Output "VORSCHAU-END"
