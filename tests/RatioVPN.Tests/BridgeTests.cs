@@ -5,7 +5,7 @@ using RatioVPN.Core.Routing;
 using RatioVPN.Core.Settings;
 using RatioVPN.Core.WireGuard;
 
-/// <summary>Tests für die Anbindung von Ratio Console (Port-Regeln, SOCKS5-Proxy, DNS durch den Tunnel, Protokoll, Host, Pipe, Takt).</summary>
+/// <summary>Tests für die Anbindung von Ratio Console (Port-Regeln, SOCKS5-Proxy, DNS durch den Tunnel, Protokoll, Host, Pipe, Takt, Hintergrundmodus).</summary>
 static partial class BridgeTests
 {
     public static void Run(Checker check)
@@ -26,6 +26,9 @@ static partial class BridgeTests
         ControllerView(Check);
         Loop(Check).GetAwaiter().GetResult();
         StreamFraming(Check).GetAwaiter().GetResult();
+        BackgroundTaskDefinition(Check);
+        SettingsLocations(Check);
+        SettingsTransfers(Check);
     }
 
     static void Rx(WgTunnel t, byte[] pkt)

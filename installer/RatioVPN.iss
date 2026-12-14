@@ -105,24 +105,46 @@ begin
   Result := '';
 end;
 
+{ Hintergrund für Ratio Console nach einem Update wieder starten (gibt es die Aufgabe nicht, scheitert der Aufruf folgenlos). }
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  rc: Integer;
+begin
+  if CurStep = ssPostInstall then
+    Exec(ExpandConstant('{sys}\schtasks.exe'), '/Run /TN "Ratio VPN Hintergrund"', '', SW_HIDE, ewWaitUntilTerminated, rc);
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   rc: Integer;
-  dataDir: String;
+  dataDir, machineDir, paths: String;
 begin
   if CurUninstallStep = usUninstall then
   begin
     StopApp;
-    { Autostart-Aufgabe und WinDivert-Dienst entfernen (Fehler sind in Ordnung: gab es dann nicht) }
+    { Autostart, Hintergrund-Aufgabe und WinDivert-Dienst entfernen (Fehler sind in Ordnung: gab es dann nicht) }
     Exec(ExpandConstant('{sys}\schtasks.exe'), '/Delete /TN "Ratio VPN" /F', '', SW_HIDE, ewWaitUntilTerminated, rc);
+    Exec(ExpandConstant('{sys}\schtasks.exe'), '/Delete /TN "Ratio VPN Hintergrund" /F', '', SW_HIDE, ewWaitUntilTerminated, rc);
     Exec(ExpandConstant('{sys}\sc.exe'), 'stop WinDivert', '', SW_HIDE, ewWaitUntilTerminated, rc);
     Exec(ExpandConstant('{sys}\sc.exe'), 'delete WinDivert', '', SW_HIDE, ewWaitUntilTerminated, rc);
   end;
   if CurUninstallStep = usPostUninstall then
   begin
+    { Benutzerprofil und, falls der Hintergrundmodus eingerichtet war, die Maschinen-Einstellungen }
     dataDir := ExpandConstant('{userappdata}\RatioVPN');
-    if DirExists(dataDir) and not UninstallSilent then
-      if MsgBox(FmtMessage(CustomMessage('RemoveData'), [dataDir]), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+    machineDir := ExpandConstant('{commonappdata}\RatioVPN');
+    paths := '';
+    if DirExists(dataDir) then paths := dataDir;
+    if DirExists(machineDir) then
+    begin
+      if paths <> '' then paths := paths + #13#10;
+      paths := paths + machineDir;
+    end;
+    if (paths <> '') and not UninstallSilent then
+      if MsgBox(FmtMessage(CustomMessage('RemoveData'), [paths]), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+      begin
         DelTree(dataDir, True, True, True);
+        DelTree(machineDir, True, True, True);
+      end;
   end;
 end;

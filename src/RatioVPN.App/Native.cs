@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Windows;
 using System.Windows.Interop;
@@ -202,6 +203,22 @@ public sealed class DpapiProtector : ISecretProtector
             if (outBlob.pbData != IntPtr.Zero) LocalFree(outBlob.pbData);
         }
     }
+}
+
+/// <summary>
+/// DPAPI im Maschinenbereich für den Hintergrundmodus: SYSTEM und die Oberfläche (Administrator) öffnen dieselben Schlüssel.
+/// Entschlüsseln könnte damit jedes Konto des PCs; die Datei schützen die Ordnerrechte (nur SYSTEM und Administratoren).
+/// </summary>
+public sealed class MachineDpapiProtector : ISecretProtector
+{
+    /// <summary>Fester Zusatzwert: ein anderes Programm braucht ihn zusätzlich, um die Schlüssel mit DPAPI zu öffnen.</summary>
+    private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("RatioVPN.Hintergrund.1");
+
+    public string Protect(string plain) =>
+        Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(plain), Entropy, DataProtectionScope.LocalMachine));
+
+    public string Unprotect(string p) =>
+        Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(p), Entropy, DataProtectionScope.LocalMachine));
 }
 
 /// <summary>Autostart über die Aufgabenplanung (nötig, weil die App Adminrechte braucht).</summary>

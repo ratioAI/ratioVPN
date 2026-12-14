@@ -6,6 +6,7 @@
   "about.title": "Über",
   "about.trademark": "Kompatibel mit WireGuard®. WireGuard ist eine eingetragene Marke von Jason A. Donenfeld.",
   "about.windivert": "Paketumleitung: WinDivert © basil00, LGPL v3",
+  "app.backgroundRunning": "Ratio VPN läuft im Hintergrund für Ratio Console und hat sich nicht beendet.\nBitte in ein paar Sekunden erneut starten.",
   "app.divertLoad": "WinDivert.dll konnte nicht geladen werden.",
   "app.divertMissing": "WinDivert.dll / WinDivert64.sys fehlen neben RatioVPN.exe – Programme können nicht umgeleitet werden.",
   "app.oldRunning": "Eine ältere Ratio-VPN-Version läuft noch und ließ sich nicht beenden.\nBitte über das Symbol neben der Uhr → Beenden schließen und erneut starten.",
