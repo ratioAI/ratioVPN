@@ -117,7 +117,10 @@ internal static class TestFolders
         ProgramFiles: @"C:\Program Files",
         ProgramFilesX86: @"C:\Program Files (x86)",
         LocalAppData: @"C:\Users\Konsole\AppData\Local",
-        RoamingAppData: @"C:\Users\Konsole\AppData\Roaming");
+        RoamingAppData: @"C:\Users\Konsole\AppData\Roaming",
+        UserProfile: @"C:\Users\Konsole",
+        Desktop: @"C:\Users\Konsole\Desktop",
+        WindowsDirectory: @"C:\Windows");
 }
 
 internal static class ScannerExtensions

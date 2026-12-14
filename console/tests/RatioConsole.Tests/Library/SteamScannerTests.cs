@@ -1,9 +1,10 @@
+using System.Text.RegularExpressions;
 using RatioConsole.Core.Library;
 using RatioConsole.Core.Library.Scanners;
 
 namespace RatioConsole.Tests.Library;
 
-public class SteamScannerTests
+public partial class SteamScannerTests
 {
     private const string SteamDir = @"C:\Program Files (x86)\Steam";
     private const string SecondLibrary = @"D:\Zusätzliche Spiele\SteamLibrary";
@@ -99,6 +100,22 @@ public class SteamScannerTests
         Assert.Empty(problems);
     }
 
+    [Fact]
+    public void Steam_SkipsManifestsWithoutGameFolder()
+    {
+        var soundtrack = Samples.Read("Steam/appmanifest_1145360.acf")
+            .Replace("\"1145360\"", "\"1340480\"").Replace("\"Hades\"", "\"Hades Original Soundtrack\"");
+        var files = new FakeFileSystem()
+            .AddFile($@"{SteamDir}\steamapps\appmanifest_1340480.acf", soundtrack)
+            .AddDirectory($@"{SteamDir}\steamapps\music\Hades Original Soundtrack");
+        AddManifests(files, SteamDir, ["appmanifest_570.acf"], withGameFolders: false);
+
+        var games = CreateScanner(files).ScanAll(out var problems);
+
+        Assert.Empty(games);
+        Assert.Empty(problems);
+    }
+
     private static FakeFileSystem WithAllLibraries()
     {
         var files = new FakeFileSystem().AddSample($@"{SteamDir}\steamapps\libraryfolders.vdf", "Steam/libraryfolders.vdf");
@@ -107,10 +124,19 @@ public class SteamScannerTests
         return files;
     }
 
-    private static void AddManifests(FakeFileSystem files, string library, IEnumerable<string> names)
+    private static void AddManifests(FakeFileSystem files, string library, IEnumerable<string> names, bool withGameFolders = true)
     {
-        foreach (var name in names) files.AddSample($@"{library}\steamapps\{name}", $"Steam/{name}");
+        foreach (var name in names)
+        {
+            var manifest = Samples.Read($"Steam/{name}");
+            files.AddFile($@"{library}\steamapps\{name}", manifest);
+            if (withGameFolders && InstallDir().Match(manifest) is { Success: true } match)
+                files.AddDirectory($@"{library}\steamapps\common\{match.Groups[1].Value}");
+        }
     }
+
+    [GeneratedRegex("\"installdir\"\\s+\"([^\"]+)\"")]
+    private static partial Regex InstallDir();
 
     private static SteamScanner CreateScanner(FakeFileSystem files)
     {

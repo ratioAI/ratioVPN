@@ -11,5 +11,8 @@ public static class SystemFolderLocator
         ProgramFiles: Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
         ProgramFilesX86: Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
         LocalAppData: Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        RoamingAppData: Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData));
+        RoamingAppData: Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        UserProfile: Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+        Desktop: Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+        WindowsDirectory: Environment.GetFolderPath(Environment.SpecialFolder.Windows));
 }

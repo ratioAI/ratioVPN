@@ -97,7 +97,7 @@ public static class LibraryModule
             new XboxScanner(files, packages),
             new MinecraftScanner(files, packages, folders, settings),
             new ExtrasScanner(files, folders, settings),
-            new ManualScanner(files, settings),
+            new ManualScanner(files, registry, folders, settings),
         ];
 
         var state = new LibraryStateStore(context.Paths.LibraryFile);

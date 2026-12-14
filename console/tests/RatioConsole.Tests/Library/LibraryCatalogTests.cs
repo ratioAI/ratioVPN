@@ -39,6 +39,24 @@ public sealed class LibraryCatalogTests : IDisposable
     }
 
     [Fact]
+    public void Catalog_StoreCopyWinsOverPublisherLauncher()
+    {
+        var steam = new StubScanner(GameSource.Steam,
+            Game("steam:2208920", "Assassin's Creed Valhalla") with { InstallDirectory = @"D:\SteamLibrary\steamapps\common\Assassin's Creed Valhalla" });
+        var ubisoft = new StubScanner(GameSource.Ubisoft,
+            Game("ubisoft:13504", "Assassin's Creed Valhalla") with
+            {
+                Source = GameSource.Ubisoft,
+                InstallDirectory = @"d:/steamlibrary/steamapps/common/Assassin's Creed Valhalla/",
+            },
+            Game("ubisoft:5059", "Anno 1800") with { Source = GameSource.Ubisoft, InstallDirectory = @"C:\Games\Anno 1800" });
+
+        var result = LibraryCatalog.Scan([steam, ubisoft], new LibrarySettings());
+
+        Assert.Equal(["ubisoft:5059", "steam:2208920"], result.Games.Select(g => g.Id));
+    }
+
+    [Fact]
     public void Catalog_BrokenScannerReportedNotThrown()
     {
         var broken = new StubScanner(GameSource.Riot, () => throw new JsonException("Unerwartetes Ende"));

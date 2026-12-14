@@ -10,11 +10,15 @@ public sealed class ManualScanner : ILibraryScanner
     private const string ExecutableExtension = ".exe";
 
     private readonly IFileSystemReader _files;
+    private readonly IRegistryReader _registry;
+    private readonly SystemFolders _folders;
     private readonly LibrarySettings _settings;
 
-    public ManualScanner(IFileSystemReader files, LibrarySettings settings)
+    public ManualScanner(IFileSystemReader files, IRegistryReader registry, SystemFolders folders, LibrarySettings settings)
     {
         _files = files;
+        _registry = registry;
+        _folders = folders;
         _settings = settings;
     }
 
@@ -60,8 +64,25 @@ public sealed class ManualScanner : ILibraryScanner
             Title = string.IsNullOrWhiteSpace(manual.Title) ? WindowsPath.GetFileNameWithoutExtension(path) : manual.Title.Trim(),
             Source = Source,
             Launch = launch,
-            InstallDirectory = launch.Kind == LaunchKind.Executable ? folder : null,
+            InstallDirectory = launch.Kind == LaunchKind.Executable && folder is not null && !IsSharedFolder(folder) ? folder : null,
             CoverPath = string.IsNullOrWhiteSpace(manual.CoverPath) ? null : manual.CoverPath,
         };
+    }
+
+    /// <summary>
+    /// Ordner, in denen auch Windows, Launcher oder andere Spiele liegen. Als Spielordner zählte dort jeder fremde Prozess
+    /// zum Spiel, und „Spiel beenden“ träfe ihn; dann verfolgt die Sitzung nur den gestarteten Prozess.
+    /// </summary>
+    private bool IsSharedFolder(string folder)
+    {
+        if (WindowsPath.GetDirectoryName(folder) is null) return true;
+        if (WindowsPath.IsSameOrUnder(folder, _folders.WindowsDirectory)) return true;
+        string?[] shared =
+        [
+            _folders.ProgramFiles, _folders.ProgramFilesX86, _folders.ProgramData, _folders.LocalAppData, _folders.RoamingAppData,
+            _folders.UserProfile, _folders.Desktop, WindowsPath.Combine(_folders.UserProfile, "Downloads"),
+            SteamScanner.FindSteamDirectory(_registry),
+        ];
+        return shared.Any(known => !string.IsNullOrWhiteSpace(known) && WindowsPath.IsSameOrUnder(known, folder));
     }
 }

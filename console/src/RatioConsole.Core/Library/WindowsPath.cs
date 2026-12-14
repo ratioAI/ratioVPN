@@ -81,6 +81,9 @@ public static class WindowsPath
         return Normalize(path).StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
     }
 
+    public static bool IsSameOrUnder(string path, string directory) =>
+        string.Equals(Normalize(path), Normalize(directory), StringComparison.OrdinalIgnoreCase) || IsUnder(path, directory);
+
     /// <summary>Ein einzelner Ordner- oder Dateiname ohne Trenner und ohne „..“, damit Daten von außen nicht aus dem Ordner führen.</summary>
     public static bool IsPlainName([NotNullWhen(true)] string? name) =>
         !string.IsNullOrWhiteSpace(name) &&

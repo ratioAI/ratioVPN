@@ -89,6 +89,28 @@ public class RegistryScannerTests
     }
 
     [Fact]
+    public void Publishers_SkipSteamOwnUninstallEntries()
+    {
+        const string bf2042 = @"C:\Program Files (x86)\Steam\steamapps\common\Battlefield 2042";
+        const string overwatch = @"C:\Program Files (x86)\Steam\steamapps\common\Overwatch";
+        var registry = new FakeRegistry()
+            .AddKey(RegistryRoot.LocalMachine, $@"{Uninstall}\Steam App 1517290",
+                ("DisplayName", "Battlefield™ 2042"), ("Publisher", "Electronic Arts"), ("InstallLocation", bf2042),
+                ("UninstallString", "\"C:\\Program Files (x86)\\Steam\\steam.exe\" steam://uninstall/1517290"))
+            .AddKey(RegistryRoot.LocalMachine, $@"{Uninstall32}\Overwatch Steam",
+                ("DisplayName", "Overwatch® 2"), ("Publisher", "Blizzard Entertainment"), ("InstallLocation", overwatch),
+                ("UninstallString", "\"C:\\Program Files (x86)\\Steam\\steam.exe\" steam://uninstall/2357570"));
+        var files = new FakeFileSystem()
+            .AddSample($@"{bf2042}\__Installer\installerdata.xml", "EaApp/installerdata.xml")
+            .AddDirectory(overwatch);
+
+        Assert.Empty(new EaAppScanner(files, registry).ScanAll(out var eaProblems));
+        Assert.Empty(eaProblems);
+        Assert.Empty(new BattleNetScanner(files, registry).ScanAll(out var blizzardProblems));
+        Assert.Empty(blizzardProblems);
+    }
+
+    [Fact]
     public void Ea_InstallerDataWithDtdRejected()
     {
         var registry = new FakeRegistry().AddKey(RegistryRoot.LocalMachine, $@"{Uninstall}\{{X}}",
