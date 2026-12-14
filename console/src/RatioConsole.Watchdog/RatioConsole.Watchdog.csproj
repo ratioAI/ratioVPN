@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Wächter und Shell des Kontos „Konsole“: ohne Fenster, ohne WPF und WinForms. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>RatioConsole.Watchdog</AssemblyName>
+    <RootNamespace>RatioConsole.Watchdog</RootNamespace>
+    <ApplicationIcon>..\RatioConsole.App\Assets\console.ico</ApplicationIcon>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\RatioConsole.Core\RatioConsole.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Dieselbe Zerlegung wie in der Konsole, damit Autostart-Einträge überall gleich gelesen werden. -->
+    <Compile Include="..\RatioConsole.App\Windows\CommandLine.cs" Link="Windows\CommandLine.cs" />
+  </ItemGroup>
+
+</Project>
