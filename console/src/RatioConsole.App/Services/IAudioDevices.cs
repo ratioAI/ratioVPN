@@ -19,6 +19,6 @@ public interface IAudioDevices
 /// <summary>Lippensynchron-Verzögerung über Equalizer APO.</summary>
 public interface IEqualizerApo
 {
-    /// <returns>false, wenn Equalizer APO nicht installiert oder nicht eingerichtet ist.</returns>
+    /// <returns>false, wenn Equalizer APO nicht installiert ist oder das Konto die eingebundene Datei nicht ändern darf.</returns>
     bool TrySetDelay(int delayMs);
 }

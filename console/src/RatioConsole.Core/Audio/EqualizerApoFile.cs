@@ -20,8 +20,9 @@ public static class EqualizerApoFile
     }
 
     /// <summary>
-    /// Überschreibt die vorhandene Datei an Ort und Stelle. Das Konto „Konsole“ darf nur diese Datei ändern, aber im
-    /// Config-Ordner nichts anlegen; eine temporäre Datei mit Umbenennen ginge deshalb nicht.
+    /// Überschreibt die vorhandene Datei an Ort und Stelle und legt keine an. Das Setup gibt dem Konto „Konsole“ kein
+    /// Schreibrecht, weil Equalizer APO jede Zeile darin im Audiodienst ausführt; gelingen kann das also nur, wenn der
+    /// Config-Ordner von Equalizer APO selbst für alle beschreibbar ist.
     /// </summary>
     /// <exception cref="IOException">Datei fehlt (Equalizer APO nicht eingerichtet) oder ist gesperrt.</exception>
     /// <exception cref="UnauthorizedAccessException">Kein Schreibrecht auf die Datei.</exception>

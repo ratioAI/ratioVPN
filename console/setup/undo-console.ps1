@@ -4,7 +4,8 @@
     Macht die Einrichtung durch setup-console.ps1 rückgängig.
 .DESCRIPTION
     Entfernt Shell-Wert, Autologon, URL-Freigabe, Firewall-Regel, die Einbindung in Equalizer APO und den
-    Hintergrundmodus von Ratio VPN. Das Konto bleibt, außer mit -KontoLoeschen. Andere Konten fasst das Skript nicht an.
+    Hintergrundmodus von Ratio VPN und stellt Energieplan und Bluetooth-Energiesparen so her, wie das Setup sie vorfand.
+    Das Konto bleibt, außer mit -KontoLoeschen. Andere Konten fasst das Skript nicht an.
     Protokoll: %ProgramData%\RatioConsole\setup.log.
 .PARAMETER UserName
     Name des Kontos, das setup-console.ps1 eingerichtet hat.
@@ -24,15 +25,55 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$StepCount = 9
+$StepCount = 10
 $PhoneKeyboardPort = 47800
 $FirewallRuleName = 'Ratio Console Handy-Tastatur'
 $HiveMount = 'RatioKonsole'
 $WinlogonKey = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
 $Include = 'Include: ratio-console.txt'
+$AdministratorsGroupSid = 'S-1-5-32-544'
+$TrustedInstallerSid = 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464'
+$SystemSid = 'S-1-5-18'
+# Schreiben, Anlegen, Löschen, Rechte oder Besitz ändern, auch als generisches Recht: genug, um eine Datei zu ersetzen.
+$WriteRightsMask = 0x500D0046
+$InheritOnlyFlag = 2
+# Hier hat setup-console.ps1 vermerkt, was es an gemeinsamen Einstellungen vorfand und änderte.
+$StateKey = 'HKLM:\SOFTWARE\RatioConsole'
+$GuidPattern = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+$PowerSettings = @(
+    @{ State = 'StandbyTimeoutAc'; Group = 'SUB_SLEEP'; Setting = 'STANDBYIDLE' },
+    @{ State = 'MonitorTimeoutAc'; Group = 'SUB_VIDEO'; Setting = 'VIDEOIDLE' }
+)
 
 function Write-Step([int]$Number, [string]$Text) {
     Write-Host ('[{0,2}/{1}] {2}' -f $Number, $StepCount, $Text)
+}
+
+# Dürfen andere Konten als SYSTEM, Administratoren, TrustedInstaller und der Aufrufer hier schreiben?
+function Test-WritableByOthers([string]$Path) {
+    $self = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $trusted = @($SystemSid, $AdministratorsGroupSid, $TrustedInstallerSid, $self)
+    $rules = (Get-Acl -LiteralPath $Path).GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])
+    foreach ($rule in $rules) {
+        if ($rule.AccessControlType -ne 'Allow') { continue }
+        if (([int]$rule.PropagationFlags -band $InheritOnlyFlag) -ne 0) { continue }
+        if (([int]$rule.FileSystemRights -band $WriteRightsMask) -eq 0) { continue }
+        if ($trusted -notcontains $rule.IdentityReference.Value) { return $true }
+    }
+    return $false
+}
+
+# Wer das Skript oder seinen Ordner ändern darf, liefe beim nächsten Start als Administrator mit.
+function Assert-AdminOnlyLocation {
+    foreach ($path in @($PSScriptRoot, $PSCommandPath)) {
+        if (-not (Test-WritableByOthers $path)) { continue }
+        throw "$path dürfen auch andere Konten ändern. Das Skript nur aus einem Ordner starten, den allein Administratoren ändern dürfen (etwa dem eigenen publish-Ordner), nie aus dem Programmordner der Konsole."
+    }
+}
+
+function Get-SetupState([string]$Name) {
+    if (-not (Test-Path -Path $StateKey)) { return $null }
+    return (Get-ItemProperty -Path $StateKey -Name $Name -ErrorAction SilentlyContinue).$Name
 }
 
 function Get-ProgramFiles {
@@ -149,17 +190,19 @@ function Reset-ConsoleUserRegistry($User) {
         Write-Step 1 "$UserName hat kein Profil; Shell-Wert und Verknüpfung gibt es nicht."
         return
     }
-    if (-not $PSCmdlet.ShouldProcess("Registry von $UserName", 'Shell-Wert, Benachrichtigungs-Sperre und Verknüpfung entfernen')) { return }
+    if (-not $PSCmdlet.ShouldProcess("Registry von $UserName", 'Shell-Wert, Benachrichtigungs-Sperre, Hintergrundaufnahme und Verknüpfung entfernen')) { return }
     $root = Mount-UserHive $User.SID.Value $profilePath
     try {
         Remove-RegistryValue "$root\Software\Microsoft\Windows NT\CurrentVersion\Winlogon" 'Shell'
         Remove-RegistryValue "$root\Software\Microsoft\Windows\CurrentVersion\PushNotifications" 'ToastEnabled'
+        Remove-RegistryValue "$root\Software\Microsoft\Windows\CurrentVersion\GameDVR" 'AppCaptureEnabled'
+        Remove-RegistryValue "$root\Software\Microsoft\Windows\CurrentVersion\GameDVR" 'HistoricalCaptureEnabled'
     }
     finally {
         Dismount-UserHive $root
     }
     Remove-Item -Path (Join-Path $profilePath 'Desktop\Ratio Console.lnk') -ErrorAction SilentlyContinue
-    Write-Step 1 "$UserName startet wieder mit dem normalen Desktop; Benachrichtigungen sind an, der Spielmodus bleibt an."
+    Write-Step 1 "$UserName startet wieder mit dem normalen Desktop; Benachrichtigungen und Hintergrundaufnahme wie Standard, der Spielmodus bleibt an."
 }
 
 function Disable-ConsoleAutologon {
@@ -175,10 +218,20 @@ function Disable-ConsoleAutologon {
     Write-Step 2 "Autologon für $UserName ist aus, das gespeicherte Passwort gelöscht."
 }
 
-function Remove-PhoneKeyboardAccess {
+# netsh beschriftet in der Sprache von Windows; Kontoname und SID stehen aber wörtlich in der Ausgabe.
+function Test-OwnReservation([string]$Text, $User) {
+    if ($Text -match ('(?im)\s' + [regex]::Escape("$env:COMPUTERNAME\$UserName") + '\s*$')) { return $true }
+    return ($null -ne $User) -and ($Text -match ([regex]::Escape($User.SID.Value) + '(?![-\d])'))
+}
+
+function Remove-PhoneKeyboardAccess($User) {
     $url = "http://+:$PhoneKeyboardPort/"
     $reservations = (& netsh.exe http show urlacl "url=$url") -join "`n"
-    if ($reservations -match [regex]::Escape($url) -and $PSCmdlet.ShouldProcess($url, 'URL-Freigabe löschen')) {
+    $isReserved = $reservations -match [regex]::Escape($url)
+    if ($isReserved -and -not (Test-OwnReservation $reservations $User)) {
+        Write-Warning "Die URL-Freigabe für $url gehört einem anderen Konto und bleibt."
+    }
+    elseif ($isReserved -and $PSCmdlet.ShouldProcess($url, 'URL-Freigabe löschen')) {
         & netsh.exe http delete urlacl "url=$url" | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "URL-Freigabe für $url nicht gelöscht (netsh $LASTEXITCODE)." }
     }
@@ -186,7 +239,7 @@ function Remove-PhoneKeyboardAccess {
     if ($null -ne $rule -and $PSCmdlet.ShouldProcess($FirewallRuleName, 'Firewall-Regel löschen')) {
         $rule | Remove-NetFirewallRule
     }
-    Write-Step 3 "Handy-Tastatur: URL-Freigabe und Firewall-Regel für Port $PhoneKeyboardPort sind entfernt."
+    Write-Step 3 "Handy-Tastatur: URL-Freigabe von $UserName und Firewall-Regel für Port $PhoneKeyboardPort sind entfernt."
 }
 
 function Get-EqualizerApoConfig {
@@ -214,12 +267,22 @@ function Unregister-EqualizerApoInclude {
     Write-Step 4 'Equalizer APO bindet die Verzögerung der Konsole nicht mehr ein.'
 }
 
+# Ohne Vermerk stammt die Einrichtung von einer älteren Fassung, die nichts gemerkt hat; dann wie früher alle Geräte.
+function Get-RecordedBluetoothDevices {
+    if ($null -eq (Get-SetupState 'BluetoothRecorded')) { return $null }
+    return ,([string[]]@(Get-SetupState 'BluetoothPowerDevices' | Where-Object { $_ }))
+}
+
 function Enable-BluetoothPowerSaving {
     $devices = @(Get-PnpDevice -Class Bluetooth -PresentOnly -ErrorAction SilentlyContinue)
     $settings = @(Get-CimInstance -Namespace root\wmi -ClassName MSPower_DeviceEnable -ErrorAction SilentlyContinue)
+    $recorded = Get-RecordedBluetoothDevices
     $changed = 0
     foreach ($device in $devices) {
-        $matching = $settings | Where-Object { -not $_.Enable -and $_.InstanceName.StartsWith($device.InstanceId, [StringComparison]::OrdinalIgnoreCase) }
+        $matching = $settings | Where-Object {
+            -not $_.Enable -and $_.InstanceName.StartsWith($device.InstanceId, [StringComparison]::OrdinalIgnoreCase) -and
+            ($null -eq $recorded -or $recorded -contains $_.InstanceName)
+        }
         foreach ($setting in @($matching)) {
             if (-not $PSCmdlet.ShouldProcess($device.FriendlyName, 'Energiesparen wieder erlauben')) { continue }
             Set-CimInstance -InputObject $setting -Property @{ Enable = $true }
@@ -229,29 +292,58 @@ function Enable-BluetoothPowerSaving {
     Write-Step 5 "Bluetooth: Windows darf $changed Gerät(e) wieder zum Energiesparen abschalten (Standard)."
 }
 
+function Invoke-PowerCfg([string[]]$Arguments) {
+    $output = & powercfg.exe @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "powercfg $($Arguments -join ' ') fehlgeschlagen ($LASTEXITCODE)." }
+    return $output
+}
+
+function Get-ActivePowerScheme {
+    $text = (Invoke-PowerCfg @('/getactivescheme')) -join "`n"
+    if ($text -notmatch $GuidPattern) { throw 'Aktiver Energieplan nicht lesbar.' }
+    return $Matches[0]
+}
+
+function Restore-PowerPlan {
+    $scheme = "$(Get-SetupState 'PowerScheme')"
+    if ($scheme -notmatch "^$GuidPattern$") {
+        Write-Step 6 'Energieplan: Das Setup hat nichts vermerkt; er bleibt, wie er ist.'
+        return
+    }
+    if (-not $PSCmdlet.ShouldProcess($scheme, 'Ruhezustand und Bildschirm-aus im Netzbetrieb zurückstellen')) { return }
+    foreach ($setting in $PowerSettings) {
+        $value = "$(Get-SetupState $setting.State)"
+        if ($value -notmatch '^\d{1,10}$') { continue }
+        Invoke-PowerCfg @('/setacvalueindex', $scheme, $setting.Group, $setting.Setting, $value) | Out-Null
+    }
+    # Erst setactive übernimmt geänderte Werte in den laufenden Plan; einen anderen aktiven Plan lässt das Skript in Ruhe.
+    if ((Get-ActivePowerScheme) -eq $scheme) { Invoke-PowerCfg @('/setactive', $scheme) | Out-Null }
+    Write-Step 6 'Energieplan: Ruhezustand und Bildschirm-aus im Netzbetrieb wie vor der Einrichtung.'
+}
+
 function Disable-RatioVpnBackground {
     $vpn = Join-Path (Get-ProgramFiles) 'Ratio VPN\RatioVPN.exe'
     if (-not (Test-Path -Path $vpn)) {
-        Write-Step 6 'Ratio VPN ist nicht installiert.'
+        Write-Step 7 'Ratio VPN ist nicht installiert.'
         return
     }
     if (-not $PSCmdlet.ShouldProcess($vpn, 'Hintergrundmodus entfernen')) { return }
     $process = Start-Process -FilePath $vpn -ArgumentList '--hintergrund-entfernen' -Wait -PassThru
     if ($process.ExitCode -ne 0) {
-        Write-Step 6 "Ratio VPN Hintergrundmodus: Fehler $($process.ExitCode), Details im Protokoll von Ratio VPN."
+        Write-Step 7 "Ratio VPN Hintergrundmodus: Fehler $($process.ExitCode), Details im Protokoll von Ratio VPN."
         return
     }
-    Write-Step 6 'Ratio VPN läuft nicht mehr im Hintergrund; Einstellungen liegen wieder im Benutzerprofil.'
+    Write-Step 7 'Ratio VPN läuft nicht mehr im Hintergrund; Einstellungen liegen wieder im Benutzerprofil.'
 }
 
 function Show-ActiveHoursNote {
-    Write-Step 7 'Die Nutzungszeit von Windows Update (17 bis 24 Uhr) bleibt; ändern unter Einstellungen, Windows Update.'
+    Write-Step 8 'Die Nutzungszeit von Windows Update (17 bis 24 Uhr) bleibt; ändern unter Einstellungen, Windows Update.'
 }
 
 function Remove-ConsoleAccount($User) {
     if (-not $KontoLoeschen) {
         $target = '%LocalAppData%\Programs\RatioConsole'
-        Write-Step 8 "Konto $UserName bleibt; die Konsole liegt weiter in dessen $target."
+        Write-Step 9 "Konto $UserName bleibt; die Konsole liegt weiter in dessen $target."
         return
     }
     if ($User.SID.Value -eq [Security.Principal.WindowsIdentity]::GetCurrent().User.Value) {
@@ -262,25 +354,28 @@ function Remove-ConsoleAccount($User) {
     if (-not $PSCmdlet.ShouldProcess($UserName, 'Konto und Profil löschen')) { return }
     if ($null -ne $userProfile) { Remove-CimInstance -InputObject $userProfile }
     Remove-LocalUser -SID $User.SID
-    Write-Step 8 "Konto $UserName und sein Profil sind gelöscht."
+    Write-Step 9 "Konto $UserName und sein Profil sind gelöscht."
 }
 
 $logFolder = Join-Path $env:ProgramData 'RatioConsole'
 New-Item -ItemType Directory -Path $logFolder -Force -WhatIf:$false | Out-Null
 Start-Transcript -Path (Join-Path $logFolder 'setup.log') -Append -WhatIf:$false | Out-Null
 try {
+    Assert-AdminOnlyLocation
     $user = Get-LocalUser -Name $UserName -ErrorAction SilentlyContinue
     if ($null -ne $user) { Reset-ConsoleUserRegistry $user }
     else { Write-Step 1 "Konto $UserName gibt es nicht; Shell-Wert und Verknüpfung entfallen." }
     Disable-ConsoleAutologon
-    Remove-PhoneKeyboardAccess
+    Remove-PhoneKeyboardAccess $user
     Unregister-EqualizerApoInclude
     Enable-BluetoothPowerSaving
+    Restore-PowerPlan
     Disable-RatioVpnBackground
     Show-ActiveHoursNote
     if ($null -ne $user) { Remove-ConsoleAccount $user }
-    else { Write-Step 8 "Konto $UserName gibt es nicht." }
-    Write-Step 9 'Fertig. Nach einem Neustart meldet sich Windows wieder normal an.'
+    else { Write-Step 9 "Konto $UserName gibt es nicht." }
+    if ((Test-Path -Path $StateKey) -and $PSCmdlet.ShouldProcess($StateKey, 'Vermerke des Setups löschen')) { Remove-Item -Path $StateKey -Recurse }
+    Write-Step 10 'Fertig. Nach einem Neustart meldet sich Windows wieder normal an.'
 }
 finally {
     Stop-Transcript | Out-Null
