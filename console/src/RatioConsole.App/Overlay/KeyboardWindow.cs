@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
@@ -7,6 +8,7 @@ using System.Windows.Media;
 using RatioConsole.App.Controls;
 using RatioConsole.App.Services;
 using RatioConsole.App.Shell;
+using RatioConsole.App.Windows;
 
 namespace RatioConsole.App.Overlay;
 
@@ -22,6 +24,8 @@ public sealed class KeyboardWindow : Window, IKeyboardService
 
     private readonly ConsoleContext _context;
     private readonly OnScreenKeyboard _keyboard = new() { Width = MainWindow.StageWidth };
+    /// <summary>Zählt jedes Öffnen mit, damit eine späte Antwort zum Passwortfeld nicht die nächste Eingabe trifft.</summary>
+    private int _openCount;
 
     public KeyboardWindow(ConsoleContext context)
     {
@@ -51,10 +55,12 @@ public sealed class KeyboardWindow : Window, IKeyboardService
         if (IsVisible) return;
         _keyboard.Target = _context.ActiveTextTarget();
         _keyboard.InitialText = "";
+        _keyboard.IsPassword = false;
         _keyboard.ShowHintColumn(_context.Settings.Input.Layout, _context.Pads.PrimaryFamily);
         PlaceAtBottom();
         Show();
         _context.Input.PushModal(_keyboard);
+        _ = MaskPasswordFieldAsync(++_openCount);
     }
 
     public void HideSystemKeyboard()
@@ -62,6 +68,13 @@ public sealed class KeyboardWindow : Window, IKeyboardService
         _context.Input.RemoveModal(_keyboard);
         _keyboard.Target = null;
         Hide();
+    }
+
+    /// <summary>Anmeldungen in Launchern laufen über diese Tastatur; ihr Passwort soll nicht groß auf dem Beamer stehen.</summary>
+    private async Task MaskPasswordFieldAsync(int openCount)
+    {
+        bool isPassword = await Task.Run(() => FocusedField.IsPassword(_context.Log));
+        if (isPassword && IsVisible && openCount == _openCount) _keyboard.IsPassword = true;
     }
 
     /// <summary>Endet das Spiel, kommt die Konsole nach vorn; eine offene Tastatur finge dann deren Eingaben ab.</summary>
