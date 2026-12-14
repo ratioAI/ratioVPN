@@ -67,13 +67,44 @@ internal sealed class PreviewHarness
         }
     }
 
+    /// <summary>Zweites Fenster der Szene (Overlay, Tastatur); Save legt es über das Hauptfenster.</summary>
+    public Window? TopWindow { get; set; }
+
     public void Save(string path)
     {
+        if (TopWindow is { } top)
+        {
+            SaveWindow(top, path);
+            return;
+        }
         Pump();
-        var root = (FrameworkElement)Window.Content;
+        var bitmap = NewStageBitmap();
+        bitmap.Render(LaidOutRoot(Window));
+        WritePng(bitmap, path);
+    }
+
+    /// <summary>Hauptfenster und ein zweites Fenster darüber in einem Bild, so wie sie am Bildschirm übereinanderliegen.</summary>
+    public void SaveWindow(Window window, string path)
+    {
+        Pump();
+        var bitmap = NewStageBitmap();
+        bitmap.Render(LaidOutRoot(Window));
+        bitmap.Render(LaidOutRoot(window));
+        WritePng(bitmap, path);
+    }
+
+    private static RenderTargetBitmap NewStageBitmap() =>
+        new((int)MainWindow.StageWidth, (int)MainWindow.StageHeight, 96, 96, PixelFormats.Pbgra32);
+
+    private static FrameworkElement LaidOutRoot(Window window)
+    {
+        var root = (FrameworkElement)window.Content;
         root.UpdateLayout();
-        var bitmap = new RenderTargetBitmap((int)MainWindow.StageWidth, (int)MainWindow.StageHeight, 96, 96, PixelFormats.Pbgra32);
-        bitmap.Render(root);
+        return root;
+    }
+
+    private static void WritePng(BitmapSource bitmap, string path)
+    {
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
         using var file = File.Create(path);

@@ -28,6 +28,8 @@ public sealed class ConsoleContext
     public required IGameLauncher Launcher { get; set; }
     public required IBrowserService Browser { get; set; }
     public required IKeyboardService Keyboard { get; set; }
+    /// <summary>Lautstärke des Standard-Ausgabegeräts (Overlay, Einstellungen); ohne Demo das echte Gerät.</summary>
+    public required IVolumeControl Volume { get; set; }
 
     /// <summary>Reihen des Startbildschirms; jedes Modul trägt seine ein.</summary>
     public List<IHomeRowSource> HomeRows { get; } = [];

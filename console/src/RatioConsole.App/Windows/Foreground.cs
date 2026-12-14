@@ -11,6 +11,7 @@ namespace RatioConsole.App.Windows;
 /// </summary>
 public static class Foreground
 {
+    private const int SW_SHOW = 5;
     private const int SW_RESTORE = 9;
     private const byte VK_MENU = 0x12;
     private const uint KEYEVENTF_KEYUP = 0x0002;
@@ -21,7 +22,8 @@ public static class Foreground
         var handle = new WindowInteropHelper(window).Handle;
         if (handle == IntPtr.Zero) return;
         if (GetForegroundWindow() == handle) return;
-        ShowWindow(handle, SW_RESTORE);
+        // SW_RESTORE würde das maximierte Vollbildfenster auf Normalgröße verkleinern.
+        ShowWindow(handle, SW_SHOW);
         keybd_event(VK_MENU, 0, 0, UIntPtr.Zero);
         keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
         SetForegroundWindow(handle);
@@ -30,6 +32,21 @@ public static class Foreground
 
     public static bool IsForeground(Window window) =>
         GetForegroundWindow() == new WindowInteropHelper(window).Handle;
+
+    /// <summary>Fenster, das gerade vorn ist (Spiel, Edge, Explorer), um es später zurückzugeben.</summary>
+    public static IntPtr Capture() => GetForegroundWindow();
+
+    /// <summary>
+    /// Gibt einem gemerkten Fenster den Vordergrund zurück. Spiele im exklusiven Vollbild minimieren sich, wenn die
+    /// Konsole nach vorn kommt; sie werden deshalb erst wiederhergestellt.
+    /// </summary>
+    /// <returns>false, wenn das Fenster nicht mehr existiert.</returns>
+    public static bool Restore(IntPtr handle)
+    {
+        if (handle == IntPtr.Zero || !IsWindow(handle)) return false;
+        if (IsIconic(handle)) ShowWindow(handle, SW_RESTORE);
+        return SetForegroundWindow(handle);
+    }
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
@@ -41,6 +58,14 @@ public static class Foreground
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsIconic(IntPtr hWnd);
 
     [DllImport("user32.dll")]
     private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);

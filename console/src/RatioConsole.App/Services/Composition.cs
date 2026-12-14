@@ -1,9 +1,11 @@
 using System;
+using RatioConsole.App.Overlay;
 using RatioConsole.App.Pages;
 using RatioConsole.App.Pages.Home;
 using RatioConsole.App.Services.Demo;
 using RatioConsole.App.Shell;
 using RatioConsole.App.Theme;
+using RatioConsole.App.Windows;
 using RatioConsole.Core.Diagnostics;
 using RatioConsole.Core.Settings;
 
@@ -34,6 +36,7 @@ public static class Composition
             Launcher = new DemoLauncher(),
             Browser = new DemoBrowser(),
             Keyboard = new DemoKeyboard(),
+            Volume = new DemoVolume(),
             IsDemo = demo,
             ReduceMotion = reduceMotion,
         };
@@ -45,14 +48,32 @@ public static class Composition
     public static void Attach(ConsoleContext context, MainWindow window)
     {
         context.Input = new InputRouter(context, window);
-        context.HomePressed = () =>
-        {
-            window.Activate();
-            context.Navigator.GoHome();
-        };
+        AttachSystem(context, window);
         context.HomeRows.Add(new LibraryRowSource(context));
         context.HomeRows.Add(new WebRowSource(context));
         context.HomeRows.Add(new SystemRowSource(context));
         window.Navigate(new HomePage(context));
+    }
+
+    /// <summary>Overlay, Ein/Aus, Bildschirm aus, Desktop-Modus und Lautstärke; mit Demo ohne Registry, Monitor und Herunterfahren.</summary>
+    private static void AttachSystem(ConsoleContext context, MainWindow window)
+    {
+        if (!context.IsDemo) context.Volume = new SystemVolume(context.Log);
+        var blanker = new ScreenBlanker(context, window);
+        var actions = new SystemActions(context, blanker);
+        var overlay = new HomeOverlay(context, window, actions);
+        context.StartDesktopMode = context.IsDemo
+            ? () => context.Navigator.ShowToast("Desktop-Modus (Demo)", Icons.Desktop)
+            : new DesktopMode(context, window).Start;
+        context.ShowPowerMenu = () => context.Navigator.ShowSheet(new PowerSheet(context, actions));
+        context.HomePressed = () =>
+        {
+            // Home weckt einen schwarzen Bildschirm nur auf, statt gleich das Overlay zu öffnen.
+            if (blanker.IsBlank) blanker.Wake();
+            else overlay.Toggle();
+        };
+        if (context.IsDemo) return;
+        var idle = new IdleService(context, window, blanker);
+        idle.Start();
     }
 }
