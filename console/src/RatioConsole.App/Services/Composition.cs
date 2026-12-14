@@ -5,6 +5,7 @@ using RatioConsole.App.Pages.Home;
 using RatioConsole.App.Services.Demo;
 using RatioConsole.App.Shell;
 using RatioConsole.App.Theme;
+using RatioConsole.App.Windows;
 using RatioConsole.Core.Diagnostics;
 using RatioConsole.Core.Settings;
 
@@ -55,6 +56,7 @@ public static class Composition
         context.HomeRows.Add(new WebRowSource(context));
         context.HomeRows.Add(new SystemRowSource(context));
         AttachKeyboard(context);
+        AttachPhoneKeyboard(context, window);
         window.Navigate(new HomePage(context));
     }
 
@@ -63,5 +65,54 @@ public static class Composition
     {
         context.PromptText = request => context.Navigator.ShowSheet(new TextPromptSheet(context, request));
         if (!context.IsDemo) context.Keyboard = new KeyboardWindow(context);
+    }
+
+    /// <summary>Handy-Tastatur; in der Demo ohne Server, weil er einen Port im Heimnetz öffnet.</summary>
+    private static void AttachPhoneKeyboard(ConsoleContext context, MainWindow window)
+    {
+        if (context.IsDemo)
+        {
+            context.SetPhoneKeyboard = on => SavePhoneKeyboardEnabled(context, on);
+            context.ShowPhonePairing = () => context.Navigator.ShowSheet(new PhonePairingSheet(context, DemoPhonePairing.Code, DemoPhonePairing.Address));
+            return;
+        }
+        var server = new PhoneKeyboardServer(context, window.Dispatcher);
+        server.Paired += () => OnPhonePaired(context);
+        context.SetPhoneKeyboard = on =>
+        {
+            if (on) server.Start();
+            else server.Stop();
+            SavePhoneKeyboardEnabled(context, server.IsRunning);
+        };
+        context.ShowPhonePairing = () => ShowPhonePairing(context, server);
+        if (context.Settings.System.PhoneKeyboardEnabled) server.Start();
+        window.Closed += (_, _) => server.Stop();
+    }
+
+    /// <summary>Koppeln heißt, die Handy-Tastatur benutzen zu wollen; deshalb schaltet es sie bei Bedarf ein.</summary>
+    private static void ShowPhonePairing(ConsoleContext context, PhoneKeyboardServer server)
+    {
+        if (!server.IsRunning) context.SetPhoneKeyboard?.Invoke(true);
+        if (!server.IsRunning) return;
+        if (LanAddress.Find() is not { } address)
+        {
+            context.Navigator.ShowToast("Kein Heimnetz", Icons.Warning, ToastKind.Warning);
+            return;
+        }
+        string code = server.BeginPairing();
+        context.Navigator.ShowSheet(new PhonePairingSheet(context, code, $"http://{address}:{server.Port}/"));
+    }
+
+    private static void OnPhonePaired(ConsoleContext context)
+    {
+        if (context.Navigator.CurrentSheet is PhonePairingSheet) context.Navigator.CloseSheet();
+        context.Navigator.ShowToast("Handy gekoppelt", Icons.Phone, ToastKind.Success);
+    }
+
+    private static void SavePhoneKeyboardEnabled(ConsoleContext context, bool on)
+    {
+        if (context.Settings.System.PhoneKeyboardEnabled == on) return;
+        context.Settings.System.PhoneKeyboardEnabled = on;
+        context.SaveSettings();
     }
 }

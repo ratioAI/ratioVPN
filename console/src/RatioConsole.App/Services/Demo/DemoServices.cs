@@ -149,6 +149,13 @@ public sealed class DemoKeyboard : IKeyboardService
     public void HideSystemKeyboard() => IsSystemKeyboardOpen = false;
 }
 
+/// <summary>Feste Kopplungsdaten für Vorschau und Demo; die Demo öffnet keinen Port.</summary>
+public static class DemoPhonePairing
+{
+    public const string Code = "482913";
+    public const string Address = "http://192.168.178.20:47800/";
+}
+
 public sealed class DemoPads : IPadHub
 {
     public IReadOnlyList<PadInfo> Pads { get; } =

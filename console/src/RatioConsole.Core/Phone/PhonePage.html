@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<title>Ratio Console</title>
+<style>
+  :root {
+    --ink: #090B10;
+    --surface: #141821;
+    --surface-high: #1B2030;
+    --line: #262C3D;
+    --text: #F2F4F8;
+    --text-dim: #A4ABBD;
+    --accent: #7C7FFF;
+    --mint: #3DDC97;
+    --coral: #FF5D6C;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--ink);
+    color: var(--text);
+    font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    font-size: 18px;
+    display: flex;
+    flex-direction: column;
+    padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
+    gap: 16px;
+  }
+  h1 { font-size: 22px; font-weight: 600; margin: 0; }
+  h1 span { font-weight: 300; }
+  section { display: flex; flex-direction: column; gap: 12px; }
+  [hidden] { display: none !important; }
+  textarea, input {
+    width: 100%;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 14px 16px;
+    font: inherit;
+    outline: none;
+  }
+  textarea:focus, input:focus { border-color: var(--accent); }
+  textarea { min-height: 120px; resize: vertical; }
+  #code { font-size: 32px; letter-spacing: 0.3em; text-align: center; font-variant-numeric: tabular-nums; }
+  .keys { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; }
+  button {
+    height: 56px;
+    border: 0;
+    border-radius: 28px;
+    background: var(--surface-high);
+    color: var(--text);
+    font: inherit;
+    font-weight: 500;
+  }
+  button.primary { background: var(--accent); color: var(--ink); }
+  button:active { opacity: 0.7; }
+  #status { min-height: 24px; color: var(--text-dim); font-size: 16px; }
+  #status.ok { color: var(--mint); }
+  #status.error { color: var(--coral); }
+</style>
+</head>
+<body>
+<h1><span>Ratio</span> Console</h1>
+
+<section id="pairing" hidden>
+  <label for="code">Code von der Konsole</label>
+  <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*">
+  <button id="pair" class="primary" type="button">Koppeln</button>
+</section>
+
+<section id="typing">
+  <textarea id="text" maxlength="2000" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Text"></textarea>
+  <div class="keys">
+    <button id="send" class="primary" type="button">Senden</button>
+    <button id="backspace" type="button" aria-label="Löschen">&#x232B;</button>
+    <button id="enter" type="button" aria-label="Enter">&#x21B5;</button>
+  </div>
+</section>
+
+<div id="status" role="status"></div>
+
+<script>
+"use strict";
+const pairing = document.getElementById("pairing");
+const typing = document.getElementById("typing");
+const codeInput = document.getElementById("code");
+const textInput = document.getElementById("text");
+const status = document.getElementById("status");
+
+const messages = {
+  403: "Bitte neu koppeln.",
+  413: "Text zu lang.",
+  429: "Zu schnell, kurz warten.",
+};
+
+function show(text, kind) {
+  status.textContent = text;
+  status.className = kind || "";
+}
+
+function showPairing(text) {
+  typing.hidden = true;
+  pairing.hidden = false;
+  show(text, "error");
+  codeInput.focus();
+}
+
+async function post(path, body) {
+  try {
+    const response = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify(body),
+    });
+    return response.status;
+  } catch (error) {
+    return 0;
+  }
+}
+
+async function pair(code) {
+  const result = await post("/pair", { code: code });
+  if (result === 204) {
+    pairing.hidden = true;
+    typing.hidden = false;
+    show("Gekoppelt", "ok");
+    textInput.focus();
+    return;
+  }
+  showPairing(result === 429 ? messages[429] : "Code falsch oder abgelaufen.");
+}
+
+async function send(path, body) {
+  const result = await post(path, body);
+  if (result === 204) return true;
+  if (result === 403) showPairing(messages[403]);
+  else show(messages[result] || "Konsole nicht erreichbar.", "error");
+  return false;
+}
+
+document.getElementById("pair").addEventListener("click", () => pair(codeInput.value.trim()));
+codeInput.addEventListener("keydown", (e) => { if (e.key === "Enter") pair(codeInput.value.trim()); });
+
+document.getElementById("send").addEventListener("click", async () => {
+  const text = textInput.value;
+  if (!text) return;
+  if (await send("/type", { text: text })) {
+    textInput.value = "";
+    show("Gesendet", "ok");
+  }
+  textInput.focus();
+});
+document.getElementById("backspace").addEventListener("click", () => send("/key", { key: "backspace" }));
+document.getElementById("enter").addEventListener("click", () => send("/key", { key: "enter" }));
+
+const params = new URLSearchParams(window.location.search);
+const scanned = params.get("c");
+if (scanned) {
+  history.replaceState(null, "", "/");
+  pair(scanned);
+}
+</script>
+</body>
+</html>

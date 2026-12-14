@@ -40,5 +40,10 @@ internal static class Scenes
                 h.Context.PromptText!(new TextPromptRequest("WLAN-Passwort", "Sommer2026", IsPassword: true, Done: _ => { }));
                 h.Press(UiAction.Info, UiAction.Right, UiAction.Right);
             },
+            ["handy-kopplung"] = h =>
+            {
+                h.Show();
+                h.Context.ShowPhonePairing!();
+            },
         };
 }

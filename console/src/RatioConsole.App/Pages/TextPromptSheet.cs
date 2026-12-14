@@ -21,6 +21,7 @@ public sealed class TextPromptSheet : ConsoleSheet
     private readonly TextPromptRequest _request;
     private readonly OnScreenKeyboard _keyboard = new() { ShowSurface = false };
     private Func<ITextTarget>? _previousTarget;
+    private Func<ITextTarget>? _ownTarget;
     private bool _isFinished;
 
     public TextPromptSheet(ConsoleContext context, TextPromptRequest request) : base(context)
@@ -67,7 +68,8 @@ public sealed class TextPromptSheet : ConsoleSheet
         Focus();
         if (_isFinished || _previousTarget is not null) return;
         _previousTarget = Context.ActiveTextTarget;
-        Context.ActiveTextTarget = () => _keyboard;
+        _ownTarget = () => _keyboard;
+        Context.ActiveTextTarget = _ownTarget;
     }
 
     /// <summary>Läuft genau einmal, auch wenn das Blatt von außen geschlossen wird (Home, anderes Blatt).</summary>
@@ -75,7 +77,8 @@ public sealed class TextPromptSheet : ConsoleSheet
     {
         if (_isFinished) return;
         _isFinished = true;
-        if (_previousTarget is not null) Context.ActiveTextTarget = _previousTarget;
+        // Hat inzwischen ein anderes Modul das Ziel gesetzt, bleibt dessen Wert stehen.
+        if (_previousTarget is not null && Context.ActiveTextTarget == _ownTarget) Context.ActiveTextTarget = _previousTarget;
         if (ReferenceEquals(Context.Navigator.CurrentSheet, this)) Context.Navigator.CloseSheet();
         _request.Done(result);
     }
