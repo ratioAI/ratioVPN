@@ -55,6 +55,16 @@ public sealed class ScreenBlanker : IActionHandler
         MonitorPower.Off(window);
     }
 
+    /// <summary>
+    /// SC_MONITORPOWER schaltet nur einmal ab; schon eine kleine Mausbewegung macht den Bildschirm wieder an, ohne das
+    /// schwarze Fenster zu wecken. Solange es steht, geht der Bildschirm deshalb wieder aus.
+    /// </summary>
+    public void ReassertOff()
+    {
+        if (_window is not { } window || _context.IsDemo) return;
+        MonitorPower.Off(window);
+    }
+
     public void Wake()
     {
         if (_window is not { } window) return;
