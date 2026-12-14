@@ -17,6 +17,9 @@ static partial class BridgeTests
         DnsParsing(Check);
         DnsResolver(Check).GetAwaiter().GetResult();
         Socks5EndToEnd(Check).GetAwaiter().GetResult();
+        ProtocolParsing(Check).GetAwaiter().GetResult();
+        ProtocolOperations(Check).GetAwaiter().GetResult();
+        ProtocolEvents(Check).GetAwaiter().GetResult();
     }
 
     static void Rx(WgTunnel t, byte[] pkt)
