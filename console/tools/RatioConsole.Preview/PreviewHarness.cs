@@ -84,13 +84,32 @@ internal sealed class PreviewHarness
         }
     }
 
-    public void Save(string path)
+    public void Save(string path) => SaveStage(Window.Stage, path);
+
+    /// <summary>
+    /// Zeichnet eine Bühne über einen VisualBrush in voller Entwurfsgröße. Direkt gerendert käme sie in der Größe
+    /// heraus, auf die die Viewbox sie verkleinert hat, und der Bildschirm des CI-Rechners ist kleiner als 1920×1080.
+    /// </summary>
+    public static void SaveStage(FrameworkElement stage, string path)
     {
         Pump();
-        var root = (FrameworkElement)Window.Content;
-        root.UpdateLayout();
-        var bitmap = new RenderTargetBitmap((int)MainWindow.StageWidth, (int)MainWindow.StageHeight, 96, 96, PixelFormats.Pbgra32);
-        bitmap.Render(root);
+        stage.UpdateLayout();
+        var area = new Rect(0, 0, MainWindow.StageWidth, MainWindow.StageHeight);
+        var visual = new DrawingVisual();
+        using (var drawing = visual.RenderOpen())
+        {
+            var brush = new VisualBrush(stage)
+            {
+                Stretch = Stretch.None,
+                AlignmentX = AlignmentX.Left,
+                AlignmentY = AlignmentY.Top,
+                ViewboxUnits = BrushMappingMode.Absolute,
+                Viewbox = area,
+            };
+            drawing.DrawRectangle(brush, null, area);
+        }
+        var bitmap = new RenderTargetBitmap((int)area.Width, (int)area.Height, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
         using var file = File.Create(path);
