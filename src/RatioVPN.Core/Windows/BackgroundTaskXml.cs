@@ -3,8 +3,9 @@ using System.Xml.Linq;
 namespace RatioVPN.Core.Windows;
 
 /// <summary>
-/// Aufgabe „Ratio VPN Hintergrund“ für <c>schtasks /Create /XML</c>: als SYSTEM beim Systemstart, höchste Rechte, ohne Zeitlimit,
-/// bei einem Fehler jede Minute neu (dreimal). Plattformneutral, nur Text.
+/// Aufgabe „Ratio VPN Hintergrund“ für <c>schtasks /Create /XML</c>: als SYSTEM beim Systemstart, höchste Rechte, ohne Zeitlimit.
+/// Der Neustart bei Fehler (jede Minute, dreimal) greift nur, wenn sich der Prozess nicht starten lässt; scheitert danach die
+/// Paketumleitung, versucht es der Hintergrund selbst erneut. Plattformneutral, nur Text.
 /// </summary>
 public static class BackgroundTaskXml
 {

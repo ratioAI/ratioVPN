@@ -343,10 +343,10 @@ public partial class App : Application
     {
         if (settings.IsMachine) LogPath = Path.Combine(settings.Folder, LogFileName);
         _background = new BackgroundMode(Dispatcher, Log);
-        _background.StopRequested += () =>
+        _background.ExitRequested += exitCode =>
         {
             _background.Stop();
-            ExitWith(0);
+            ExitWith(exitCode);
         };
         try
         {
@@ -354,7 +354,7 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            // Ohne Fenster bliebe sonst ein Prozess stehen, der nichts tut; mit Exit-Code 1 startet die Aufgabenplanung neu.
+            // Ohne Fenster bliebe sonst ein Prozess stehen, der nichts tut; Exit-Code 1 steht im Verlauf der Aufgabenplanung.
             Log("Hintergrund startet nicht: " + ex);
         }
         _background.Stop();

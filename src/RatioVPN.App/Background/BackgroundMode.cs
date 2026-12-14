@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.IO;
 using System.Security.AccessControl;
 using System.Security.Principal;
@@ -28,6 +27,13 @@ internal sealed class BackgroundMode
     private static readonly TimeSpan InstanceTimeout = TimeSpan.FromSeconds(15);
 
     /// <summary>
+    /// Beim Systemstart ist die Paketumleitung manchmal noch nicht bereit. Die Aufgabenplanung startet einen Prozess, der nach
+    /// dem Start mit Fehler endet, nicht neu: deshalb selbst so oft in diesem Abstand neu versuchen.
+    /// </summary>
+    private const int StartAttempts = 10;
+    private static readonly TimeSpan StartRetryDelay = TimeSpan.FromMinutes(1);
+
+    /// <summary>
     /// SYSTEM und Administratoren voll: Objekte, die SYSTEM anlegt, dürfte die Oberfläche (Administrator) sonst nur sehen,
     /// aber weder setzen noch übernehmen.
     /// </summary>
@@ -46,6 +52,7 @@ internal sealed class BackgroundMode
     private ControllerLoop? _loop;
     private ConsoleBridge? _bridge;
     private DiscordNotifier? _discord;
+    private DispatcherTimer? _retryTimer;
     private bool _isStopped;
 
     public BackgroundMode(Dispatcher dispatcher, Action<string> log)
@@ -54,10 +61,13 @@ internal sealed class BackgroundMode
         _log = log;
     }
 
-    /// <summary>Oberfläche oder Installer verlangen das Ende; kommt im Takt-Thread.</summary>
-    public event Action? StopRequested;
+    /// <summary>Ende verlangt, mit Exit-Code: 0 von Oberfläche, Einrichtung oder Installer, 1 nach dem letzten Startversuch. Kommt im Takt-Thread.</summary>
+    public event Action<int>? ExitRequested;
 
-    /// <summary>Startet alles. false, wenn der Modus nicht laufen kann; der Grund steht im Protokoll, danach <see cref="Stop"/>.</summary>
+    /// <summary>
+    /// Startet alles; scheitert die Paketumleitung, folgen weitere Versuche. false, wenn der Modus gar nicht laufen kann; der
+    /// Grund steht im Protokoll, danach <see cref="Stop"/>.
+    /// </summary>
     public bool Start(SettingsLocation location)
     {
         if (location.MachineFolderUntrusted)
@@ -67,28 +77,8 @@ internal sealed class BackgroundMode
         var exeDir = AppContext.BaseDirectory;
         if (!File.Exists(Path.Combine(exeDir, "WinDivert.dll")) || !File.Exists(Path.Combine(exeDir, "WinDivert64.sys")))
             return Fail(L.T("app.divertMissing"));
-
-        _controller = new VpnController(new SettingsStore(location.SettingsPath), new MachineDpapiProtector(), new WindowsProcessLookup(),
-            new DivertService());
-        try
-        {
-            foreach (var problem in _controller.Start()) _log("Hintergrund: " + problem);
-        }
-        catch (Exception ex) when (ex is Win32Exception or DllNotFoundException)
-        {
-            return Fail("Paketumleitung ließ sich nicht starten: " + ex.Message);
-        }
-
-        _discord = new DiscordNotifier(() => _controller.Settings.AutoPilot.DiscordWebhookUrl);
-        _loop = new ControllerLoop(_controller, ScanProcesses, new WindowsDnsSystem(), checkPublicIps: true,
-            new DispatcherSynchronizationContext(_dispatcher, DispatcherPriority.Background), _log);
-        _loop.AutoPilot.SeesWindows = false;
-        _loop.AutoPilot.EventRaised += OnAutoPilotEvent;
-        _bridge = new ConsoleBridge(_controller, _loop, _log);
-        _bridge.Start();
-        _loop.Start();
         ListenForStop();
-        _log($"Hintergrund gestartet: {_controller.Tunnels.Count} Verbindungen, Ratio Console {(_controller.Settings.ConsoleBridgeEnabled ? "erlaubt" : "nicht erlaubt")}");
+        StartServices(location, attempt: 1);
         return true;
     }
 
@@ -97,18 +87,8 @@ internal sealed class BackgroundMode
     {
         if (_isStopped) return;
         _isStopped = true;
-        _loop?.Dispose();
-        _bridge?.Stop();
-        try
-        {
-            _controller?.Dispose();
-        }
-        catch (Exception ex)
-        {
-            // Beim Beenden: festhalten und weitermachen, die Sperre muss trotzdem frei werden.
-            _log("Hintergrund beenden: " + ex);
-        }
-        _discord?.Dispose();
+        _retryTimer?.Stop();
+        StopServices();
         _stopEvent?.Dispose();
         _exitEvent?.Dispose();
         _mutex?.ReleaseMutex();
@@ -122,6 +102,71 @@ internal sealed class BackgroundMode
         if (!EventWaitHandle.TryOpenExisting(StopEventName, out var stop)) return false;
         using (stop) stop.Set();
         return true;
+    }
+
+    /// <summary>Instanz-Sperre und Signale bleiben über alle Versuche: Oberfläche und Einrichtung können den Hintergrund jederzeit beenden.</summary>
+    private void StartServices(SettingsLocation location, int attempt)
+    {
+        try
+        {
+            StartController(location);
+        }
+        catch (Exception ex)
+        {
+            // Jeder Startfehler kann vorübergehend sein: Treiber, Filterdienst, die Pipe einer Oberfläche, die gerade endet.
+            _log($"Hintergrund startet nicht (Versuch {attempt} von {StartAttempts}): {ex}");
+            StopServices();
+            if (attempt < StartAttempts) RetryLater(location, attempt + 1);
+            else ExitRequested?.Invoke(1);
+        }
+    }
+
+    private void RetryLater(SettingsLocation location, int attempt)
+    {
+        _retryTimer = new DispatcherTimer(StartRetryDelay, DispatcherPriority.Background, (_, _) =>
+        {
+            _retryTimer?.Stop();
+            if (!_isStopped) StartServices(location, attempt);
+        }, _dispatcher);
+    }
+
+    private void StartController(SettingsLocation location)
+    {
+        var controller = new VpnController(new SettingsStore(location.SettingsPath), new MachineDpapiProtector(), new WindowsProcessLookup(),
+            new DivertService());
+        _controller = controller;
+        foreach (var problem in controller.Start()) _log("Hintergrund: " + problem);
+
+        _discord = new DiscordNotifier(() => controller.Settings.AutoPilot.DiscordWebhookUrl);
+        _loop = new ControllerLoop(controller, ScanProcesses, new WindowsDnsSystem(), checkPublicIps: true,
+            new DispatcherSynchronizationContext(_dispatcher, DispatcherPriority.Background), _log);
+        _loop.AutoPilot.SeesWindows = false;
+        _loop.AutoPilot.EventRaised += OnAutoPilotEvent;
+        _bridge = new ConsoleBridge(controller, _loop, _log);
+        _bridge.Start();
+        _loop.Start();
+        _log($"Hintergrund gestartet: {controller.Tunnels.Count} Verbindungen, Ratio Console {(controller.Settings.ConsoleBridgeEnabled ? "erlaubt" : "nicht erlaubt")}");
+    }
+
+    /// <summary>Takt, Pipe und Paketumleitung schließen, Paketumleitung zuletzt.</summary>
+    private void StopServices()
+    {
+        _loop?.Dispose();
+        _loop = null;
+        _bridge?.Stop();
+        _bridge = null;
+        try
+        {
+            _controller?.Dispose();
+        }
+        catch (Exception ex)
+        {
+            // Beim Beenden: festhalten und weitermachen, die Sperre muss trotzdem frei werden.
+            _log("Hintergrund beenden: " + ex);
+        }
+        _controller = null;
+        _discord?.Dispose();
+        _discord = null;
     }
 
     private bool Fail(string reason)
@@ -152,7 +197,7 @@ internal sealed class BackgroundMode
         {
             int signal = WaitHandle.WaitAny(signals);
             _log(signal == 0 ? "Hintergrund: Oberfläche übernimmt" : "Hintergrund: Beenden angefordert");
-            _dispatcher.BeginInvoke(new Action(() => StopRequested?.Invoke()));
+            _dispatcher.BeginInvoke(new Action(() => ExitRequested?.Invoke(0)));
         }) { IsBackground = true, Name = "Hintergrund-Signal" }.Start();
     }
 
