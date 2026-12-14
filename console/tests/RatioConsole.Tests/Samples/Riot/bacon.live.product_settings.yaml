@@ -1,0 +1,14 @@
+auto_patching_enabled_by_player: false
+locale_data:
+    available_locales:
+        - "de_DE"
+    default_locale: "de_DE"
+patching_policy: "manual"
+product_install_full_path: "C:/Riot Games/LoR"
+product_install_root: "C:/Riot Games"
+settings:
+    create_shortcut: false
+    create_uninstall_key: true
+    locale: "de_DE"
+shortcut_name: "Legends of Runeterra.lnk"
+should_repair: false

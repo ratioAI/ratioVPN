@@ -100,6 +100,16 @@ internal sealed class FakeRegistry : IRegistryReader
     }
 }
 
+/// <summary>Feste Liste installierter Store-Pakete.</summary>
+internal sealed class FakePackageSource : IPackageSource
+{
+    private readonly InstalledPackage[] _packages;
+
+    public FakePackageSource(params InstalledPackage[] packages) => _packages = packages;
+
+    public IReadOnlyList<InstalledPackage> GetPackages() => _packages;
+}
+
 internal static class TestFolders
 {
     public static readonly SystemFolders Windows = new(

@@ -1,0 +1,18 @@
+auto_patching_enabled_by_player: false
+dependencies:
+    vanguard: true
+locale_data:
+    available_locales:
+        - "de_DE"
+        - "en_US"
+    default_locale: "de_DE"
+patching_policy: "manual"
+patchline_patching_ask_policy: "ask"
+product_install_full_path: "D:/Riot Games/VALORANT/live"
+product_install_root: "D:/Riot Games"
+settings:
+    create_shortcut: true
+    create_uninstall_key: true
+    locale: "de_DE"
+shortcut_name: "VALORANT.lnk"
+should_repair: false

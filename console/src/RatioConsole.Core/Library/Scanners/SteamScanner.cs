@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using RatioConsole.Core.Library.Formats;
 
 namespace RatioConsole.Core.Library.Scanners;
@@ -74,7 +73,7 @@ public sealed class SteamScanner : ILibraryScanner
         }
         foreach (var (key, value) in folders.Values)
         {
-            if (IsDigits(key) && WindowsPath.IsRooted(value)) yield return WindowsPath.Normalize(value);
+            if (ScanInput.IsDigits(key) && WindowsPath.IsRooted(value)) yield return WindowsPath.Normalize(value);
         }
     }
 
@@ -105,7 +104,7 @@ public sealed class SteamScanner : ILibraryScanner
         var appId = state.Value("appid");
         var name = state.Value("name");
         var installDir = state.Value("installdir");
-        if (!IsDigits(appId)) throw new FormatException("appid fehlt oder ist keine Zahl.");
+        if (!ScanInput.IsDigits(appId)) throw new FormatException("appid fehlt oder ist keine Zahl.");
         if (string.IsNullOrWhiteSpace(name)) throw new FormatException("name fehlt.");
         if (!WindowsPath.IsPlainName(installDir)) throw new FormatException($"installdir „{installDir}“ ist kein Ordnername.");
         if (!IsFullyInstalled(state.Value("StateFlags")) || IsTool(appId, name)) return null;
@@ -126,7 +125,4 @@ public sealed class SteamScanner : ILibraryScanner
 
     private static bool IsTool(string appId, string name) =>
         appId == RedistributablesAppId || ToolPrefixes.Any(prefix => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
-
-    private static bool IsDigits([NotNullWhen(true)] string? value) =>
-        !string.IsNullOrEmpty(value) && value.All(char.IsAsciiDigit);
 }

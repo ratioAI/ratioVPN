@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10" xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10" xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities" IgnorableNamespaces="uap rescap">
+  <Identity Name="Microsoft.624F8B84B80" Publisher="CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US" Version="3.523.836.0" ProcessorArchitecture="x64"/>
+  <Properties>
+    <DisplayName>Forza Horizon 5</DisplayName>
+    <PublisherDisplayName>Xbox Game Studios</PublisherDisplayName>
+    <Logo>StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.22621.0"/>
+  </Dependencies>
+  <Resources>
+    <Resource Language="de-de"/>
+  </Resources>
+  <Applications>
+    <Application Id="Game" Executable="ForzaHorizon5.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Forza Horizon 5" Square150x150Logo="Logo.png" Square44x44Logo="SmallLogo.png" Description="Forza Horizon 5" BackgroundColor="#000000"/>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust"/>
+  </Capabilities>
+</Package>
