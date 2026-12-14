@@ -30,6 +30,8 @@ public sealed class ConsoleContext
     public required IKeyboardService Keyboard { get; set; }
     /// <summary>Lautstärke des Standard-Ausgabegeräts (Overlay, Einstellungen); ohne Demo das echte Gerät.</summary>
     public required IVolumeControl Volume { get; set; }
+    /// <summary>Update-Prüfung und Download für Einstellungen → System; ohne Demo gegen die GitHub-Releases.</summary>
+    public required IUpdateService Updates { get; set; }
 
     /// <summary>Reihen des Startbildschirms; jedes Modul trägt seine ein.</summary>
     public List<IHomeRowSource> HomeRows { get; } = [];

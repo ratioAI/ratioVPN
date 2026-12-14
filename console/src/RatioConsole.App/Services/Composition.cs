@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using RatioConsole.App.Overlay;
 using RatioConsole.App.Pages;
 using RatioConsole.App.Pages.Home;
@@ -17,6 +18,8 @@ namespace RatioConsole.App.Services;
 /// </summary>
 public static class Composition
 {
+    private static readonly TimeSpan UpdateCheckDelay = TimeSpan.FromSeconds(30);
+
     public static ConsoleContext Create(AppPaths paths, ConsoleSettings settings, JsonFileStore<ConsoleSettings> store,
         FileLog log, IPadHub pads, bool demo, bool reduceMotion = false)
     {
@@ -37,6 +40,7 @@ public static class Composition
             Browser = new DemoBrowser(),
             Keyboard = new DemoKeyboard(),
             Volume = new DemoVolume(),
+            Updates = new DemoUpdates(),
             IsDemo = demo,
             ReduceMotion = reduceMotion,
         };
@@ -49,6 +53,7 @@ public static class Composition
     {
         context.Input = new InputRouter(context, window);
         AttachSystem(context, window);
+        AttachUpdates(context);
         context.HomeRows.Add(new LibraryRowSource(context));
         context.HomeRows.Add(new WebRowSource(context));
         context.HomeRows.Add(new SystemRowSource(context));
@@ -75,5 +80,22 @@ public static class Composition
         if (context.IsDemo) return;
         var idle = new IdleService(context, window, blanker);
         idle.Start();
+    }
+
+    /// <summary>Echte Update-Prüfung ohne Demo; beim Start nur, wenn sie eingeschaltet ist, und gemeldet wird nur eine neue Version.</summary>
+    private static void AttachUpdates(ConsoleContext context)
+    {
+        if (context.IsDemo) return;
+        context.Updates = new UpdateService(context.Paths, context.Settings.System, context.Log);
+        if (context.Settings.System.CheckForUpdates) _ = AnnounceUpdateAsync(context);
+    }
+
+    private static async Task AnnounceUpdateAsync(ConsoleContext context)
+    {
+        // Direkt nach der Anmeldung ist das Netz oft noch nicht da, und der Startbildschirm soll zuerst kommen.
+        await Task.Delay(UpdateCheckDelay);
+        await context.Updates.CheckAsync();
+        if (context.Updates.State != UpdateState.Available) return;
+        context.Navigator.ShowToast($"Update {context.Updates.AvailableVersion} verfügbar", Icons.Download);
     }
 }
