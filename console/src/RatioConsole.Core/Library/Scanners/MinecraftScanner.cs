@@ -33,18 +33,29 @@ public sealed class MinecraftScanner : ILibraryScanner
     public IEnumerable<GameEntry> Scan(ICollection<ScanProblem> problems)
     {
         var packages = _packages.GetPackages();
+        var launcher = FromPackage(packages, LauncherFamily, LauncherAppId, "launcher", LauncherTitle)
+            ?? FixedProgram.Find(_files, Source, "launcher", LauncherTitle,
+                WindowsPath.Combine(_folders.ProgramFilesX86, "Minecraft Launcher", "MinecraftLauncher.exe"));
+        var lunar = FixedProgram.Find(_files, Source, "lunar-client", "Lunar Client",
+            WindowsPath.Combine(_folders.LocalAppData, "Programs", "lunarclient", "Lunar Client.exe"));
         GameEntry?[] candidates =
         [
-            FromPackage(packages, LauncherFamily, LauncherAppId, "launcher", LauncherTitle)
-                ?? FixedProgram.Find(_files, Source, "launcher", LauncherTitle,
-                    WindowsPath.Combine(_folders.ProgramFilesX86, "Minecraft Launcher", "MinecraftLauncher.exe")),
+            WithJavaRuntimes(launcher,
+                WindowsPath.Combine(_folders.LocalAppData, "Packages", LauncherFamily, "LocalCache", "Local", "runtime"),
+                WindowsPath.Combine(_folders.RoamingAppData, ".minecraft", "runtime")),
             FromPackage(packages, BedrockFamily, BedrockAppId, "bedrock", "Minecraft Bedrock"),
-            FixedProgram.Find(_files, Source, "lunar-client", "Lunar Client",
-                WindowsPath.Combine(_folders.LocalAppData, "Programs", "lunarclient", "Lunar Client.exe")),
+            WithJavaRuntimes(lunar, WindowsPath.Combine(_folders.UserProfile, ".lunarclient")),
             FindRatioLauncher(problems),
         ];
         return candidates.OfType<GameEntry>().ToList();
     }
+
+    /// <summary>
+    /// Java Edition läuft als javaw.exe aus einer eigenen Laufzeit außerhalb des Launcher-Ordners. Ohne diese Ordner verfolgte
+    /// die Sitzung nur den Launcher, der sich nach dem Start meist schließt.
+    /// </summary>
+    private static GameEntry? WithJavaRuntimes(GameEntry? game, params string[] runtimes) =>
+        game is null ? null : game with { TrackedDirectories = runtimes };
 
     private GameEntry? FromPackage(IReadOnlyList<InstalledPackage> packages, string family, string appId, string key, string title)
     {

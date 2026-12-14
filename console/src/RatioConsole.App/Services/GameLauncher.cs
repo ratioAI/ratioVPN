@@ -70,7 +70,7 @@ public sealed class GameLauncher : IGameLauncher
         if (_session != session) return;
         var remaining = await Task.Run(ProcessSnapshot.Take);
         foreach (var process in session.ProcessesToKill(remaining)) Kill(process);
-        if (_session == session) EndSession();
+        if (_session == session) EndSession(shouldReturnToConsole: true);
     }
 
     private bool TryStart(GameEntry game, out int? processId)
@@ -108,7 +108,9 @@ public sealed class GameLauncher : IGameLauncher
         {
             var snapshot = await Task.Run(ProcessSnapshot.Take);
             if (_session != session) return;
-            if (session.Update(snapshot, Foreground.ForegroundProcessId(), DateTimeOffset.Now) == SessionState.Ended) EndSession();
+            int? foreground = Foreground.ForegroundProcessId();
+            if (session.Update(snapshot, foreground, DateTimeOffset.Now) == SessionState.Ended)
+                EndSession(session.ShouldReturnToConsole(foreground));
         }
         finally
         {
@@ -116,14 +118,15 @@ public sealed class GameLauncher : IGameLauncher
         }
     }
 
-    private void EndSession()
+    /// <param name="shouldReturnToConsole">False, wenn nie ein Spiel lief und ein Launcher noch vorn ist und bedient wird.</param>
+    private void EndSession(bool shouldReturnToConsole)
     {
         if (_session is not { } session) return;
         _session = null;
         _timer.Stop();
         SavePlayTime(session);
         _context.Log.Write($"Beendet: {session.Game.Id}");
-        if (Window is { } window) Foreground.BringToFront(window);
+        if (shouldReturnToConsole && Window is { } window) Foreground.BringToFront(window);
         RunningGameChanged?.Invoke();
     }
 

@@ -137,6 +137,70 @@ public class LaunchSessionTests
         Assert.Equal(100, data.PlaySeconds);
     }
 
+    [Fact]
+    public void Launch_LauncherInFrontKeepsWaitingAndKeepsFocus()
+    {
+        var riotClient = new ProcessInfo(400, @"C:\Riot Games\Riot Client\RiotClientServices.exe", Launch);
+        var patching = new LaunchSession(SteamGame(), null, ConsolePid, Launch);
+
+        Assert.Equal(SessionState.Starting, patching.Update([riotClient], riotClient.Id, At(60)));
+        Assert.Equal(SessionState.Running, patching.Update([riotClient, Hades], Hades.Id, At(300)));
+
+        var stuck = new LaunchSession(SteamGame(), null, ConsolePid, Launch);
+        Assert.Equal(SessionState.Ended, stuck.Update([riotClient], riotClient.Id, At(600)));
+        Assert.False(stuck.ShouldReturnToConsole(riotClient.Id));
+        Assert.True(stuck.ShouldReturnToConsole(null));
+        Assert.True(stuck.ShouldReturnToConsole(ConsolePid));
+        Assert.True(patching.ShouldReturnToConsole(riotClient.Id));
+    }
+
+    [Fact]
+    public void Launch_ForegroundSkipsShellAndLaunchers()
+    {
+        var battleNet = new ProcessInfo(500, @"C:\Program Files (x86)\Battle.net\Battle.net.exe", Launch);
+        var explorer = new ProcessInfo(501, @"C:\Windows\explorer.exe", Launch.AddHours(-1));
+        var session = new LaunchSession(StoreGame(), null, ConsolePid, Launch);
+
+        Assert.Equal(SessionState.Starting, session.Update([battleNet, explorer], battleNet.Id, At(5)));
+        Assert.Equal(SessionState.Starting, session.Update([battleNet, explorer], explorer.Id, At(8)));
+        Assert.Equal(SessionState.Running, session.Update([battleNet, explorer, StoreApp], StoreApp.Id, At(12)));
+        Assert.Equal([StoreApp.Id], session.ProcessesToClose([battleNet, explorer, StoreApp]).Select(p => p.Id));
+    }
+
+    [Fact]
+    public void Launch_ForegroundStarterHandsOverToGameWithinGrace()
+    {
+        var starter = new ProcessInfo(600, @"E:\Spiel\starter.exe", At(2));
+        var game = new ProcessInfo(601, @"E:\Spiel\bin\spiel.exe", At(20));
+        var session = new LaunchSession(StoreGame(), null, ConsolePid, Launch);
+
+        Assert.Equal(SessionState.Running, session.Update([starter], starter.Id, At(5)));
+        Assert.Equal(SessionState.Running, session.Update([], null, At(19)));
+        Assert.Equal(SessionState.Running, session.Update([game], game.Id, At(20)));
+        Assert.Equal(SessionState.Running, session.Update([game], ConsolePid, At(200)));
+        Assert.Equal(At(5), session.StartedAt);
+
+        var other = new ProcessInfo(602, @"E:\Anderes\anderes.exe", At(190));
+        Assert.Equal(SessionState.Running, session.Update([other], other.Id, At(201)));
+        Assert.Equal(SessionState.Ended, session.Update([other], other.Id, At(205)));
+    }
+
+    [Fact]
+    public void Launch_TrackedDirectoriesCountAndAreStopped()
+    {
+        const string runtime = @"C:\Users\Konsole\AppData\Roaming\.minecraft\runtime";
+        var launcher = new ProcessInfo(700, @"C:\Program Files (x86)\Minecraft Launcher\MinecraftLauncher.exe", Launch);
+        var java = new ProcessInfo(701, $@"{runtime}\java-runtime-gamma\windows-x64\java-runtime-gamma\bin\javaw.exe", At(30));
+        var game = Entry(@"C:\Program Files (x86)\Minecraft Launcher",
+            LaunchTarget.ForExecutable(launcher.Path!, [], @"C:\Program Files (x86)\Minecraft Launcher")) with { TrackedDirectories = [runtime] };
+        var session = new LaunchSession(game, launcher.Id, ConsolePid, Launch);
+
+        Assert.Equal(SessionState.Running, session.Update([launcher], launcher.Id, At(5)));
+        Assert.Equal(SessionState.Running, session.Update([java], java.Id, At(100)));
+        Assert.Equal(SessionState.Running, session.Update([java], java.Id, At(1000)));
+        Assert.Equal([700, 701], session.ProcessesToKill([launcher, java, Steam]).Select(p => p.Id));
+    }
+
     private static GameEntry SteamGame() => Entry(HadesDir, LaunchTarget.ForUri("steam://rungameid/1145360"));
 
     private static GameEntry StoreGame() => Entry(null, LaunchTarget.ForPackagedApp("Studio.Spiel_abc!App"));

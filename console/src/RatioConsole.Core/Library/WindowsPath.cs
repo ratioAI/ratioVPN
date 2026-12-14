@@ -84,6 +84,21 @@ public static class WindowsPath
     public static bool IsSameOrUnder(string path, string directory) =>
         string.Equals(Normalize(path), Normalize(directory), StringComparison.OrdinalIgnoreCase) || IsUnder(path, directory);
 
+    /// <summary>
+    /// Macht aus einem Kernel-Pfad (\Device\HarddiskVolume3\Spiele\x.exe) einen Laufwerkspfad. Die Zuordnung Gerät →
+    /// Laufwerk („\Device\HarddiskVolume3“ → „C:“) liefert Windows; null, wenn kein Laufwerk passt.
+    /// </summary>
+    public static string? FromDevicePath(string devicePath, IReadOnlyDictionary<string, string> drivesByDevice)
+    {
+        foreach (var (device, drive) in drivesByDevice)
+        {
+            bool isOnDevice = devicePath.Length > device.Length && devicePath[device.Length] == Separator &&
+                devicePath.StartsWith(device, StringComparison.OrdinalIgnoreCase);
+            if (isOnDevice) return Normalize(drive + devicePath[device.Length..]);
+        }
+        return null;
+    }
+
     /// <summary>Ein einzelner Ordner- oder Dateiname ohne Trenner und ohne „..“, damit Daten von außen nicht aus dem Ordner führen.</summary>
     public static bool IsPlainName([NotNullWhen(true)] string? name) =>
         !string.IsNullOrWhiteSpace(name) &&
