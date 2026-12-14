@@ -163,6 +163,9 @@ public sealed class BridgeService : IAsyncDisposable
         lock (_lock)
         {
             if (session.IsClosed || _disposed) return new ErrorReply(BridgeErrors.Failed);
+            // Noch einmal unter der Sperre: ist die Freigabe seit der Prüfung aus, kann StopAllProxies schon gelaufen sein,
+            // und ein neuer Proxy bliebe offen. Entsteht er vorher, räumt das folgende StopAllProxies ihn mit ab.
+            if (!_host.IsEnabled) return new ErrorReply(BridgeErrors.Disabled);
             if (!_proxies.TryGetValue(country, out var proxy))
             {
                 proxy = new Proxy { Country = country, Server = StartProxy(country) };

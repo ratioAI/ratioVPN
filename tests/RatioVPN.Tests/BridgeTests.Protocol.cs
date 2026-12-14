@@ -15,10 +15,16 @@ sealed class FakeBridgeHost : IBridgeHost
 
     public bool IsEnabled { get; set; } = true;
     public bool KillSwitch { get; set; } = true;
+    /// <summary>Läuft bei jedem Lesen von <see cref="Connections"/> (Tests stellen damit Zwischenstände nach).</summary>
+    public Action? ConnectionsRead;
 
     public IReadOnlyList<BridgeConnectionInfo> Connections
     {
-        get { lock (_lock) return _connections; }
+        get
+        {
+            ConnectionsRead?.Invoke();
+            lock (_lock) return _connections;
+        }
     }
 
     public void SetConnections(params BridgeConnectionInfo[] connections)
@@ -244,7 +250,14 @@ static partial class BridgeTests
         Check("Freigabe ausgeschaltet → laufende Proxys schließen", await WaitForAsync(() => !Listening(port) && service.ProxyPorts.Count == 0, 3000));
         host.IsEnabled = true;
 
+        host.ConnectionsRead = () => host.IsEnabled = false;
         r = await AskAsync(service, b, "{\"id\":19,\"op\":\"assign\",\"country\":\"DE\"}");
+        host.ConnectionsRead = null;
+        Check("Freigabe geht während assign aus → disabled, kein Proxy bleibt offen",
+            Error(r) == "disabled" && IdIs(r, 19) && service.ProxyPorts.Count == 0, r.ToString());
+        host.IsEnabled = true;
+
+        r = await AskAsync(service, b, "{\"id\":20,\"op\":\"assign\",\"country\":\"DE\"}");
         port = r.GetProperty("port").GetInt32();
         await service.DisposeAsync();
         Check("Dienst beenden schließt alle Proxys", !Listening(port));
