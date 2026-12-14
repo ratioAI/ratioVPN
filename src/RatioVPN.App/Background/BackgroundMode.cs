@@ -60,8 +60,9 @@ internal sealed class BackgroundMode
     /// <summary>Startet alles. false, wenn der Modus nicht laufen kann; der Grund steht im Protokoll, danach <see cref="Stop"/>.</summary>
     public bool Start(SettingsLocation location)
     {
-        if (!location.IsMachine)
-            return Fail($"nicht eingerichtet ({SettingsLocation.MarkerPath(SettingsLocation.MachineFolder)} fehlt oder der Ordner gehört nicht SYSTEM/Administratoren)");
+        if (location.MachineFolderUntrusted)
+            return Fail($"{SettingsLocation.MachineFolder} ist nicht mehr nur für SYSTEM und Administratoren zugänglich; --hintergrund-einrichten erneut ausführen");
+        if (!location.IsMachine) return Fail($"nicht eingerichtet ({SettingsLocation.MarkerPath(SettingsLocation.MachineFolder)} fehlt)");
         if (!AcquireInstance()) return Fail("eine andere Ratio-VPN-Instanz läuft und hat sich nicht beendet");
         var exeDir = AppContext.BaseDirectory;
         if (!File.Exists(Path.Combine(exeDir, "WinDivert.dll")) || !File.Exists(Path.Combine(exeDir, "WinDivert64.sys")))

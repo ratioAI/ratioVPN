@@ -74,13 +74,14 @@ static partial class BridgeTests
                 return true;
             }
             var none = SettingsLocation.Select(user, machine, Trusted);
-            Check("Ohne Markierung: Benutzerprofil", !none.IsMachine && none.SettingsPath == Path.Combine(user, "settings.json"));
+            Check("Ohne Markierung: Benutzerprofil", !none.IsMachine && none.SettingsPath == Path.Combine(user, "settings.json") && !none.MachineFolderUntrusted);
             File.WriteAllText(SettingsLocation.MarkerPath(machine), "");
             var marked = SettingsLocation.Select(user, machine, Trusted);
             Check("Mit Markierung und abgesichertem Ordner: Maschine",
-                marked.IsMachine && marked.SettingsPath == Path.Combine(machine, "settings.json") && checkedFolders.SequenceEqual(new[] { machine }));
+                marked.IsMachine && marked.SettingsPath == Path.Combine(machine, "settings.json") && checkedFolders.SequenceEqual(new[] { machine })
+                && !marked.MachineFolderUntrusted);
             var foreign = SettingsLocation.Select(user, machine, _ => false);
-            Check("Markierung in einem fremden Ordner zählt nicht", !foreign.IsMachine && foreign.Folder == user);
+            Check("Markierung in einem fremden Ordner zählt nicht, wird aber gemeldet", !foreign.IsMachine && foreign.Folder == user && foreign.MachineFolderUntrusted);
             Check("Maschinenordner liegt unter ProgramData",
                 SettingsLocation.Machine.IsMachine && SettingsLocation.MachineFolder.EndsWith("RatioVPN")
                 && SettingsLocation.MachineFolder.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData)));

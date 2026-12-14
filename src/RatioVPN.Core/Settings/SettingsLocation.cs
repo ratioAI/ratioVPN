@@ -13,6 +13,12 @@ public sealed record SettingsLocation(string Folder, bool IsMachine)
 
     public string SettingsPath => Path.Combine(Folder, SettingsFileName);
 
+    /// <summary>
+    /// Die Markierung liegt da, aber der Ordner ist nicht mehr abgesichert (etwa weil jemand seine Rechte erweitert hat). Dann
+    /// gilt das Benutzerprofil, und Oberfläche und Hintergrund müssen sagen, dass die Einrichtung zu wiederholen ist.
+    /// </summary>
+    public bool MachineFolderUntrusted { get; init; }
+
     public static string UserFolder =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppFolderName);
 
@@ -26,8 +32,10 @@ public sealed record SettingsLocation(string Folder, bool IsMachine)
     public static string MarkerPath(string machineFolder) => Path.Combine(machineFolder, MarkerFileName);
 
     /// <param name="isTrusted">Prüft die Rechte des Maschinenordners (unter Windows: Besitz und Zugriff nur SYSTEM und Administratoren).</param>
-    public static SettingsLocation Select(string userFolder, string machineFolder, Func<string, bool> isTrusted) =>
-        File.Exists(MarkerPath(machineFolder)) && isTrusted(machineFolder)
-            ? new SettingsLocation(machineFolder, IsMachine: true)
-            : new SettingsLocation(userFolder, IsMachine: false);
+    public static SettingsLocation Select(string userFolder, string machineFolder, Func<string, bool> isTrusted)
+    {
+        if (!File.Exists(MarkerPath(machineFolder))) return new SettingsLocation(userFolder, IsMachine: false);
+        if (isTrusted(machineFolder)) return new SettingsLocation(machineFolder, IsMachine: true);
+        return new SettingsLocation(userFolder, IsMachine: false) { MachineFolderUntrusted = true };
+    }
 }

@@ -148,6 +148,8 @@ public partial class App : Application
             banner = L.T("app.divertLoad");
             Log(ex.ToString());
         }
+        var untrusted = UntrustedMachineFolderNotice(settings);
+        if (untrusted != null) banner = banner == null ? untrusted : untrusted + "\n" + banner;
 
         // Nach dem Umstieg auf eine neue Version: Autostart auf diese exe umstellen (im Hintergrund, blockiert den Start nicht).
         var self = Environment.ProcessPath;
@@ -309,6 +311,14 @@ public partial class App : Application
     {
         var started = BackgroundTask.Start();
         if (!started.Ok) Log("Hintergrund starten: " + started.Output);
+    }
+
+    /// <summary>Sonst arbeitet die Oberfläche still mit dem alten Stand im Benutzerprofil, und niemand erfährt, warum der Hintergrund fehlt.</summary>
+    private static string? UntrustedMachineFolderNotice(SettingsLocation settings)
+    {
+        if (!settings.MachineFolderUntrusted) return null;
+        Log($"Maschinen-Einstellungen nicht genutzt: {SettingsLocation.MachineFolder} ist nicht mehr nur für SYSTEM und Administratoren zugänglich");
+        return L.T("app.machineUntrusted", SettingsLocation.MachineFolder);
     }
 
     /// <summary>Maschinen-Einstellungen, solange der Hintergrundmodus eingerichtet ist, sonst die des Benutzers.</summary>

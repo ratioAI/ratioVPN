@@ -9,6 +9,7 @@
   "app.backgroundRunning": "Ratio VPN is running in the background for Ratio Console and did not stop.\nPlease start it again in a few seconds.",
   "app.divertLoad": "WinDivert.dll could not be loaded.",
   "app.divertMissing": "WinDivert.dll / WinDivert64.sys are missing next to RatioVPN.exe – programs cannot be redirected.",
+  "app.machineUntrusted": "Background mode is set up, but {0} is no longer restricted to SYSTEM and administrators (for example after “Continue” in Explorer). Ratio VPN therefore uses the settings from your profile, and the background for Ratio Console does not start. Fix: run RatioVPN.exe --hintergrund-einrichten again as administrator; the settings there are kept.",
   "app.oldRunning": "An older Ratio VPN version is still running and could not be closed.\nPlease quit it via the icon next to the clock → Quit and start again.",
   "app.tagline": "Split tunneling · 3.0",
   "app.unexpected": "Unexpected error:\n{0}\n\nDetails: {1}",
