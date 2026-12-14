@@ -48,6 +48,8 @@ internal sealed class PreviewHarness
     public void Show()
     {
         Window.Show();
+        // Zweimal: Reihen bauen sich nach dem ersten Layout noch einmal auf und setzen dabei den Fokus.
+        Pump();
         Pump();
     }
 
@@ -57,6 +59,7 @@ internal sealed class PreviewHarness
         foreach (var action in actions)
         {
             Context.Input.Dispatch(action);
+            Pump();
             Pump();
         }
     }
