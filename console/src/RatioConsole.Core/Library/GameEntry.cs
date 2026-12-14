@@ -45,6 +45,8 @@ public sealed record GameEntry
     public required LaunchTarget Launch { get; init; }
     /// <summary>Ordner, in dem die Programmdateien des Spiels liegen; daran erkennt die Konsole laufende Spielprozesse.</summary>
     public string? InstallDirectory { get; init; }
+    /// <summary>Weitere Ordner, die nur diesem Spiel gehören, etwa die Java-Laufzeit von Minecraft; ihre Prozesse zählen mit.</summary>
+    public IReadOnlyList<string> TrackedDirectories { get; init; } = [];
     public string? SteamAppId { get; init; }
     /// <summary>Cover, das der Scanner selbst gefunden hat (z. B. aus dem Launcher-Cache).</summary>
     public string? CoverPath { get; init; }

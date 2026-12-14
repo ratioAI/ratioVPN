@@ -108,6 +108,9 @@ public sealed class SteamScanner : ILibraryScanner
         if (string.IsNullOrWhiteSpace(name)) throw new FormatException("name fehlt.");
         if (!WindowsPath.IsPlainName(installDir)) throw new FormatException($"installdir „{installDir}“ ist kein Ordnername.");
         if (!IsFullyInstalled(state.Value("StateFlags")) || IsTool(appId, name)) return null;
+        // Soundtracks liegen unter steamapps\music, und nach abgebrochenen Deinstallationen bleiben Manifeste liegen.
+        var gameFolder = WindowsPath.Combine(steamApps, "common", installDir);
+        if (!_files.DirectoryExists(gameFolder)) return null;
 
         return new GameEntry
         {
@@ -115,7 +118,7 @@ public sealed class SteamScanner : ILibraryScanner
             Title = name.Trim(),
             Source = Source,
             Launch = LaunchTarget.ForUri($"steam://rungameid/{appId}"),
-            InstallDirectory = WindowsPath.Combine(steamApps, "common", installDir),
+            InstallDirectory = gameFolder,
             SteamAppId = appId,
         };
     }

@@ -54,4 +54,7 @@ public sealed record SystemFolders(
     string ProgramFiles,
     string ProgramFilesX86,
     string LocalAppData,
-    string RoamingAppData);
+    string RoamingAppData,
+    string UserProfile,
+    string Desktop,
+    string WindowsDirectory);

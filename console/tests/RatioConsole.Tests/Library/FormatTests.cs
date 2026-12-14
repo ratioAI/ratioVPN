@@ -126,6 +126,29 @@ public class FormatTests
         Assert.Equal(expected, WindowsPath.IsUnder(path, directory));
 
     [Theory]
+    [InlineData(@"C:\Games\Foo", @"c:/games/foo/", true)]
+    [InlineData(@"C:\Games\Foo\bin", @"C:\Games\Foo", true)]
+    [InlineData(@"C:\Games", @"C:\Games\Foo", false)]
+    public void WindowsPath_IsSameOrUnder(string path, string directory, bool expected) =>
+        Assert.Equal(expected, WindowsPath.IsSameOrUnder(path, directory));
+
+    [Fact]
+    public void WindowsPath_FromDevicePath()
+    {
+        var drives = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            [@"\Device\HarddiskVolume1"] = "E:",
+            [@"\Device\HarddiskVolume10"] = "C:",
+        };
+
+        Assert.Equal(@"C:\Games\Genshin Impact\GenshinImpact.exe",
+            WindowsPath.FromDevicePath(@"\Device\HarddiskVolume10\Games\Genshin Impact\GenshinImpact.exe", drives));
+        Assert.Equal(@"E:\spiel.exe", WindowsPath.FromDevicePath(@"\device\harddiskvolume1\spiel.exe", drives));
+        Assert.Null(WindowsPath.FromDevicePath(@"\Device\HarddiskVolume3\x.exe", drives));
+        Assert.Null(WindowsPath.FromDevicePath(@"\Device\HarddiskVolume1", drives));
+    }
+
+    [Theory]
     [InlineData("Dota 2", true)]
     [InlineData("..", false)]
     [InlineData(@"..\Windows", false)]

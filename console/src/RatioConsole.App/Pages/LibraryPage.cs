@@ -25,7 +25,7 @@ public sealed class LibraryPage : ConsolePage
 {
     private const int Columns = 8;
     private const double SideMargin = 96;
-    private const double ContentWidth = 1920 - 2 * SideMargin;
+    private const double ContentWidth = MainWindow.StageWidth - 2 * SideMargin;
     private const double TitleTop = 110;
     private const double CountTop = 130;
     private const double ChipsTop = 186;
@@ -58,17 +58,22 @@ public sealed class LibraryPage : ConsolePage
         Empty,
     }
 
+    /// <summary>Was Chips und Kacheln eines Spiels bestimmt, außer dem Cover; ein neuer Scan liefert neue Einträge.</summary>
+    private readonly record struct TileState(GameEntry Game, bool IsFavorite, bool IsHidden, string? CustomCover);
+
     private readonly TextBlock _count = new();
     private readonly Canvas _chipsViewport = new() { Width = ContentWidth, Height = ChipHeight, ClipToBounds = true };
     private readonly StackPanel _chips = new() { Orientation = Orientation.Horizontal };
     private readonly TranslateTransform _chipsShift = new();
     private readonly Canvas _grid = new();
     private readonly TranslateTransform _gridShift = new();
-    private readonly StackPanel _empty = new() { Width = 1920 };
+    private readonly StackPanel _empty = new() { Width = MainWindow.StageWidth };
     private readonly Button _addButton = new();
     private readonly List<(Button Button, LibraryFilter Filter)> _chipButtons = [];
     private readonly List<(Tile Tile, GameEntry Game)> _tiles = [];
     private LibraryFilter _filter = LibraryFilter.All;
+    private LibraryFilter? _shownFilter;
+    private IReadOnlyList<TileState>? _shownStates;
     private FocusArea _focusArea = FocusArea.Grid;
     private string? _focusedGameId;
     private int _focusedIndex;
@@ -187,14 +192,27 @@ public sealed class LibraryPage : ConsolePage
         }));
     }
 
+    /// <summary>
+    /// Ändern sich nur Cover (die Suche meldet sich alle paar Sekunden), bekommen die vorhandenen Kacheln das neue Bild.
+    /// Ein Neuaufbau ließe sonst jedes Cover kurz verschwinden und verschluckte einen Druck aufs Steuerkreuz.
+    /// </summary>
     private void Rebuild()
     {
         var entries = Context.Library.Games.Select(game => (Game: game, Data: Context.Library.DataFor(game.Id))).ToList();
+        var data = entries.ToDictionary(entry => entry.Game.Id, entry => entry.Data);
+        var states = entries.Select(entry => new TileState(entry.Game, entry.Data.Favorite, entry.Data.Hidden, entry.Data.CustomCover)).ToList();
+        if (_shownStates is not null && _shownFilter == _filter && states.SequenceEqual(_shownStates))
+        {
+            RefreshCovers(data);
+            return;
+        }
+        _shownStates = states;
+
         var filters = LibraryFilter.AvailableFor(entries);
         if (!filters.Contains(_filter)) _filter = LibraryFilter.All;
+        _shownFilter = _filter;
 
         BuildChips(entries.Count > 0 ? filters : []);
-        var data = entries.ToDictionary(entry => entry.Game.Id, entry => entry.Data);
         var games = _filter.Apply(entries);
         BuildGrid(games, data);
         _count.Text = entries.Count == 0 ? "" : CountText(games.Count);
@@ -258,9 +276,21 @@ public sealed class LibraryPage : ConsolePage
         Title = game.Title,
         Seed = game.Id,
         Shape = TileShape.Grid,
-        ImagePath = data.CustomCover ?? Context.CoverPathFor(game) ?? game.CoverPath,
+        ImagePath = CoverFor(game, data),
         Badge = data.Favorite ? Icons.Star : data.Hidden ? Icons.Hide : "",
     };
+
+    private string? CoverFor(GameEntry game, GameUserData data) => data.CustomCover ?? Context.CoverPathFor(game) ?? game.CoverPath;
+
+    /// <summary>Ein gleicher Pfad lädt nichts neu; nur Kacheln mit einem neu gefundenen Cover tauschen ihr Bild.</summary>
+    private void RefreshCovers(IReadOnlyDictionary<string, GameUserData> data)
+    {
+        foreach (var (tile, game) in _tiles) tile.ImagePath = CoverFor(game, data[game.Id]);
+        var focused = _tiles.FirstOrDefault(t => t.Tile.IsKeyboardFocused);
+        if (focused.Tile is null || focused.Tile.ImagePath == _ambientImage) return;
+        _ambientImage = focused.Tile.ImagePath;
+        Context.Navigator.SetAmbient(_ambientImage, focused.Game.Id);
+    }
 
     private void SetFocusArea(FocusArea area)
     {

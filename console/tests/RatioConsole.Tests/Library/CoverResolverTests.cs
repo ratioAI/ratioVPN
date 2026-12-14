@@ -92,6 +92,32 @@ public sealed class CoverResolverTests : IDisposable
     }
 
     [Fact]
+    public async Task Cover_SteamGameLooksUpByAppId()
+    {
+        const string steamGridsUrl = "https://www.steamgriddb.com/api/v2/grids/steam/570?dimensions=600x900&types=static";
+        _http.Respond(steamGridsUrl, Json($$"""{ "success": true, "data": [ { "id": 1, "url": "{{ImageUrl}}" } ] }"""));
+        _http.Respond(ImageUrl, () => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new ByteArrayContent(PngBytes) { Headers = { ContentType = new MediaTypeHeaderValue("image/png") } },
+        });
+
+        var path = await CreateResolver().ResolveAsync(Dota, new GameUserData(), CancellationToken.None);
+
+        Assert.Equal(Path.Combine(CoversDirectory, "steam_570.png"), path);
+        Assert.Equal([steamGridsUrl, ImageUrl], _http.Requests.Select(r => r.Url));
+    }
+
+    [Fact]
+    public async Task Cover_ExtrasAreNeverSearched()
+    {
+        RespondWithCover("image/png", PngBytes);
+        var moonlight = RocketLeague with { Id = "extra:moonlight", Title = "Haupt-PC", Source = GameSource.Extra };
+
+        Assert.Null(await CreateResolver().ResolveAsync(moonlight, new GameUserData(), CancellationToken.None));
+        Assert.Empty(_http.Requests);
+    }
+
+    [Fact]
     public async Task Cover_NoneMarkerSkipsLookup()
     {
         _http.Respond(SearchUrl, Json("""{ "success": true, "data": [] }"""));

@@ -20,20 +20,26 @@ public sealed class GameSessionTracker
     /// <summary>So lange nach dem Start darf es dauern, bis das Spiel wirklich läuft (Launcher-Umwege, Updates).</summary>
     public static readonly TimeSpan LaunchGrace = TimeSpan.FromSeconds(60);
 
+    /// <summary>
+    /// So lange wartet ein Start ohne Spielprozess höchstens, solange nicht die Konsole vorn ist: Launcher patchen, warten
+    /// auf eine Anmeldung oder Windows fragt nach Adminrechten.
+    /// </summary>
+    public static readonly TimeSpan BusyLaunchGrace = TimeSpan.FromMinutes(10);
+
     /// <summary>So lange darf das Spiel danach verschwunden sein, ohne dass die Sitzung endet.</summary>
     public static readonly TimeSpan EndAfterGap = TimeSpan.FromSeconds(5);
 
-    private readonly string? _installDirectory;
-    private readonly int? _fallbackProcessId;
+    private readonly IReadOnlyList<string> _directories;
     private readonly DateTimeOffset _launchedAt;
+    private int? _fallbackProcessId;
     private DateTimeOffset? _fallbackStartTime;
     private DateTimeOffset _lastSeen;
 
-    /// <param name="installDirectory">Spielordner; jeder Prozess darunter zählt als Spiel.</param>
+    /// <param name="directories">Spielordner; jeder Prozess darunter zählt als Spiel.</param>
     /// <param name="fallbackProcessId">Prozess, der ohne bekannten Ordner verfolgt wird (Store-Apps, Verknüpfungen).</param>
-    public GameSessionTracker(string? installDirectory, int? fallbackProcessId, DateTimeOffset launchedAt)
+    public GameSessionTracker(IReadOnlyList<string> directories, int? fallbackProcessId, DateTimeOffset launchedAt)
     {
-        _installDirectory = installDirectory;
+        _directories = directories;
         _fallbackProcessId = fallbackProcessId;
         _launchedAt = launchedAt;
     }
@@ -50,12 +56,20 @@ public sealed class GameSessionTracker
 
     public bool Matches(ProcessInfo process)
     {
-        if (_installDirectory is not null && process.Path is not null && WindowsPath.IsUnder(process.Path, _installDirectory))
-            return true;
+        if (process.Path is { } path && _directories.Any(directory => WindowsPath.IsUnder(path, directory))) return true;
         return IsFallbackProcess(process);
     }
 
-    public SessionState Update(IReadOnlyList<ProcessInfo> snapshot, DateTimeOffset now)
+    /// <summary>Verfolgt ab jetzt diesen Prozess statt des bisherigen Ersatzprozesses; der Beginn der Sitzung bleibt.</summary>
+    public void Follow(int processId)
+    {
+        _fallbackProcessId = processId;
+        _fallbackStartTime = null;
+    }
+
+    /// <param name="isConsoleInFront">Nur dann gibt ein Start ohne Spielprozess nach der normalen Frist auf; sonst ist
+    /// noch ein Launcher oder eine Abfrage vorn, und er bekommt bis zu <see cref="BusyLaunchGrace"/>.</param>
+    public SessionState Update(IReadOnlyList<ProcessInfo> snapshot, DateTimeOffset now, bool isConsoleInFront = true)
     {
         if (State == SessionState.Ended) return State;
         if (ContainsGame(snapshot))
@@ -68,7 +82,10 @@ public sealed class GameSessionTracker
         if (now - _launchedAt < LaunchGrace) return State;
 
         if (State == SessionState.Starting)
+        {
+            if (!isConsoleInFront && now - _launchedAt < BusyLaunchGrace) return State;
             End(now);
+        }
         else if (now - _lastSeen >= EndAfterGap)
             End(_lastSeen);
         return State;

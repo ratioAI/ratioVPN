@@ -6,7 +6,8 @@ using RatioConsole.Core.Settings;
 namespace RatioConsole.Core.Library;
 
 /// <summary>
-/// Findet das Cover eines Spiels: eigenes Cover, Cover des Scanners, Steam-Cache, eigener Cache, zuletzt SteamGridDB.
+/// Findet das Cover eines Spiels: eigenes Cover, Cover des Scanners, Steam-Cache, eigener Cache, zuletzt SteamGridDB
+/// (Steam-Spiele über ihre App-ID, andere über den Titel).
 /// Fremde Orte liest es über <see cref="IFileSystemReader"/>, den eigenen Cache-Ordner direkt.
 /// </summary>
 public sealed class CoverResolver : ICoverSource
@@ -50,11 +51,15 @@ public sealed class CoverResolver : ICoverSource
     public async Task<string?> ResolveAsync(GameEntry game, GameUserData data, CancellationToken cancellationToken)
     {
         if (FindLocal(game, data) is { } local) return local;
+        // Feste Programme tragen eigene Namen wie „Haupt-PC“; eine Titelsuche fände dazu irgendein fremdes Spiel.
+        if (game.Source == GameSource.Extra) return null;
         if (!_steamGridDb.HasKey || HasRecentNotFoundMarker(game.Id)) return null;
 
         try
         {
-            var image = await _steamGridDb.FindCoverAsync(game.Title, cancellationToken);
+            var image = ScanInput.IsDigits(game.SteamAppId)
+                ? await _steamGridDb.FindCoverForSteamAppAsync(game.SteamAppId, cancellationToken)
+                : await _steamGridDb.FindCoverAsync(game.Title, cancellationToken);
             if (image is not null) return SaveToCache(game.Id, image);
             WriteNotFoundMarker(game.Id);
             return null;

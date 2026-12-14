@@ -28,7 +28,7 @@ public sealed class FilePickerPage : ConsolePage
     private const double PathTop = 174;
     private const double ListTop = 220;
     private const double ListBottom = 980;
-    private const double ListWidth = 1920 - 2 * SideMargin;
+    private const double ListWidth = MainWindow.StageWidth - 2 * SideMargin;
     private const double RowHeight = 76;
     /// <summary>Innenabstand der ListButton-Zeilen; Statuszeile und „…“ richten sich danach aus.</summary>
     private const double ListPadding = 24;
@@ -56,12 +56,12 @@ public sealed class FilePickerPage : ConsolePage
     private double _offset;
     private bool _isFinished;
 
-    /// <param name="extensions">Wählbare Endungen mit Punkt, z. B. „.exe“.</param>
-    /// <param name="startFolder">Erster Ordner; null oder ein fehlender Ordner zeigt die Laufwerke.</param>
-    /// <param name="done">Bekommt den gewählten Pfad oder null bei Abbruch, nachdem die Auswahl geschlossen ist.</param>
     /// <summary>Bildformate, die WPF ohne Zusatzcodec lädt; für „Cover wählen“.</summary>
     public static readonly IReadOnlyList<string> PictureExtensions = [".jpg", ".jpeg", ".png"];
 
+    /// <param name="extensions">Wählbare Endungen mit Punkt, z. B. „.exe“.</param>
+    /// <param name="startFolder">Erster Ordner; null oder ein fehlender Ordner zeigt die Laufwerke.</param>
+    /// <param name="done">Bekommt den gewählten Pfad oder null bei Abbruch, nachdem die Auswahl geschlossen ist.</param>
     public FilePickerPage(ConsoleContext context, string title, IReadOnlyCollection<string> extensions, string? startFolder, Action<string?> done)
         : base(context)
     {

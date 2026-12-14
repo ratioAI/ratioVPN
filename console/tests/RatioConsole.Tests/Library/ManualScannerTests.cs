@@ -25,7 +25,7 @@ public class ManualScannerTests
             ],
         };
 
-        var games = new ManualScanner(files, settings).ScanAll(out var problems);
+        var games = CreateScanner(files, settings).ScanAll(out var problems);
 
         Assert.Empty(problems);
         var party = games.Find("manual:a1");
@@ -51,7 +51,7 @@ public class ManualScannerTests
             ManualGames = [new ManualGame { Id = "c3", Title = "USB-Spiel", Path = @"F:\Spiele\usb.exe" }],
         };
 
-        var games = new ManualScanner(new FakeFileSystem(), settings).ScanAll(out var problems);
+        var games = CreateScanner(new FakeFileSystem(), settings).ScanAll(out var problems);
 
         Assert.Equal("USB-Spiel", Assert.Single(games).Title);
         Assert.Contains(@"F:\Spiele\usb.exe", Assert.Single(problems).Message);
@@ -69,9 +69,48 @@ public class ManualScannerTests
             ],
         };
 
-        var games = new ManualScanner(new FakeFileSystem(), settings).ScanAll(out var problems);
+        var games = CreateScanner(new FakeFileSystem(), settings).ScanAll(out var problems);
 
         Assert.Empty(games);
         Assert.Equal(2, problems.Count);
+    }
+
+    [Theory]
+    [InlineData(@"E:\spiel.exe")]
+    [InlineData(@"\\nas\spiele\spiel.exe")]
+    [InlineData(@"C:\Program Files (x86)\Steam\steam.exe")]
+    [InlineData(@"C:\Windows\System32\mspaint.exe")]
+    [InlineData(@"C:\Program Files\spiel.exe")]
+    [InlineData(@"C:\Users\Konsole\spiel.exe")]
+    [InlineData(@"C:\Users\Konsole\Desktop\spiel.exe")]
+    [InlineData(@"C:\Users\Konsole\Downloads\spiel.exe")]
+    [InlineData(@"C:\Users\Konsole\AppData\Local\spiel.exe")]
+    public void Manual_SharedFolderIsNotTheGameFolder(string path)
+    {
+        var settings = new LibrarySettings { ManualGames = [new ManualGame { Id = "f6", Title = "Spiel", Path = path }] };
+
+        var game = Assert.Single(CreateScanner(new FakeFileSystem().AddFile(path), settings).ScanAll(out _));
+
+        Assert.Null(game.InstallDirectory);
+        Assert.Equal(LaunchKind.Executable, game.Launch.Kind);
+    }
+
+    [Theory]
+    [InlineData(@"C:\Program Files (x86)\Steam\steamapps\common\Celeste\Celeste.exe", @"C:\Program Files (x86)\Steam\steamapps\common\Celeste")]
+    [InlineData(@"C:\Program Files\Emulator\emu.exe", @"C:\Program Files\Emulator")]
+    [InlineData(@"C:\Users\Konsole\Desktop\Spiele\spiel.exe", @"C:\Users\Konsole\Desktop\Spiele")]
+    public void Manual_OwnFolderIsTheGameFolder(string path, string folder)
+    {
+        var settings = new LibrarySettings { ManualGames = [new ManualGame { Id = "g7", Title = "Spiel", Path = path }] };
+
+        var game = Assert.Single(CreateScanner(new FakeFileSystem().AddFile(path), settings).ScanAll(out _));
+
+        Assert.Equal(folder, game.InstallDirectory);
+    }
+
+    private static ManualScanner CreateScanner(FakeFileSystem files, LibrarySettings settings)
+    {
+        var registry = new FakeRegistry().AddKey(RegistryRoot.CurrentUser, @"Software\Valve\Steam", ("SteamPath", "c:/program files (x86)/steam"));
+        return new ManualScanner(files, registry, TestFolders.Windows, settings);
     }
 }

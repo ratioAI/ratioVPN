@@ -14,6 +14,13 @@ public class PackageScannerTests
     private const string MinecraftLauncherFamily = "Microsoft.4297127D64EC6_8wekyb3d8bbwe";
     private const string BedrockFamily = "Microsoft.MinecraftUWP_8wekyb3d8bbwe";
 
+    /// <summary>Java Edition läuft als javaw.exe aus diesen Ordnern, nicht aus dem Ordner des Launchers.</summary>
+    private static readonly string[] JavaRuntimes =
+    [
+        @"C:\Users\Konsole\AppData\Local\Packages\Microsoft.4297127D64EC6_8wekyb3d8bbwe\LocalCache\Local\runtime",
+        @"C:\Users\Konsole\AppData\Roaming\.minecraft\runtime",
+    ];
+
     [Fact]
     public void Riot_ProductsFromYaml()
     {
@@ -119,9 +126,11 @@ public class PackageScannerTests
         var launcher = games.Find("minecraft:launcher");
         Assert.Equal(GameSource.Minecraft, launcher.Source);
         Assert.Equal(LaunchTarget.ForPackagedApp($"{MinecraftLauncherFamily}!Minecraft"), launcher.Launch);
+        Assert.Equal(JavaRuntimes, launcher.TrackedDirectories);
         var lunar = games.Find("minecraft:lunar-client");
         Assert.Equal("Lunar Client", lunar.Title);
         Assert.Equal(@"C:\Users\Konsole\AppData\Local\Programs\lunarclient", lunar.InstallDirectory);
+        Assert.Equal([@"C:\Users\Konsole\.lunarclient"], lunar.TrackedDirectories);
         Assert.Contains(@"D:\Ratio\RatioLauncher.exe", Assert.Single(problems).Message);
     }
 
@@ -138,6 +147,8 @@ public class PackageScannerTests
 
         Assert.Empty(problems);
         Assert.Equal(["minecraft:bedrock", "minecraft:launcher", "minecraft:ratio-launcher"], games.Select(g => g.Id).Order());
+        Assert.Equal(JavaRuntimes, games.Find("minecraft:launcher").TrackedDirectories);
+        Assert.Empty(games.Find("minecraft:bedrock").TrackedDirectories);
         Assert.Equal(LaunchTarget.ForPackagedApp($"{BedrockFamily}!App"), games.Find("minecraft:bedrock").Launch);
         Assert.Equal(@"C:\Program Files (x86)\Minecraft Launcher\MinecraftLauncher.exe", games.Find("minecraft:launcher").Launch.Target);
         var ratio = games.Find("minecraft:ratio-launcher");

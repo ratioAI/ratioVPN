@@ -24,10 +24,16 @@ public static class Foreground
         if (GetForegroundWindow() == handle) return;
         // SW_RESTORE würde das maximierte Vollbildfenster auf Normalgröße verkleinern.
         ShowWindow(handle, SW_SHOW);
-        keybd_event(VK_MENU, 0, 0, UIntPtr.Zero);
-        keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
-        SetForegroundWindow(handle);
+        UnlockAndActivate(handle);
         window.Activate();
+    }
+
+    /// <summary>Fenster eines anderen Programms, etwa des laufenden Spiels; nur ein minimiertes wird wiederhergestellt.</summary>
+    public static void BringToFront(IntPtr handle)
+    {
+        if (GetForegroundWindow() == handle) return;
+        if (IsIconic(handle)) ShowWindow(handle, SW_RESTORE);
+        UnlockAndActivate(handle);
     }
 
     public static bool IsForeground(Window window) =>
@@ -55,6 +61,13 @@ public static class Foreground
         if (handle == IntPtr.Zero || !IsWindow(handle)) return false;
         if (IsIconic(handle)) ShowWindow(handle, SW_RESTORE);
         return SetForegroundWindow(handle);
+    }
+
+    private static void UnlockAndActivate(IntPtr handle)
+    {
+        keybd_event(VK_MENU, 0, 0, UIntPtr.Zero);
+        keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+        SetForegroundWindow(handle);
     }
 
     [DllImport("user32.dll")]
