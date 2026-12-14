@@ -90,12 +90,36 @@ public sealed class LibrarySection : SettingsSection
     {
         if (text is null) return;
         var key = text.Trim();
+        if (key.Length == 0)
+        {
+            AskToClearSteamGridDbKey();
+            return;
+        }
         if (key.Length > MaxKeyLength || !key.All(char.IsAsciiLetterOrDigit))
         {
             ShowError("Schlüssel ungültig", Icons.Lock);
             return;
         }
-        Context.Secrets.SteamGridDbKey = key.Length == 0 ? null : key;
+        StoreSteamGridDbKey(key);
+    }
+
+    /// <summary>Das Feld ist nie vorbelegt; ein leeres „Fertig“ ist eher ein Versehen und löscht deshalb erst nach Rückfrage.</summary>
+    private void AskToClearSteamGridDbKey()
+    {
+        if (string.IsNullOrEmpty(Context.Secrets.SteamGridDbKey)) return;
+        var navigator = Context.Navigator;
+        navigator.ShowSheet(new ConfirmSheet(Context, "SteamGridDB-Schlüssel löschen?",
+            onYes: () =>
+            {
+                navigator.CloseSheet();
+                StoreSteamGridDbKey(null);
+            },
+            onNo: navigator.CloseSheet));
+    }
+
+    private void StoreSteamGridDbKey(string? key)
+    {
+        Context.Secrets.SteamGridDbKey = key;
         Context.SaveSecrets();
         RaiseRowsChanged();
     }
