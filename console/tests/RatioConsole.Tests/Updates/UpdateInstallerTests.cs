@@ -135,6 +135,86 @@ public sealed class UpdateInstallerTests : IDisposable
     }
 
     [Fact]
+    public void Install_RollbackContinuesPastStuckEntry()
+    {
+        var staged = StageComplete("0.2.0");
+        int moves = 0;
+        void FailForwardAndFirstMoveBack(string from, string to)
+        {
+            // Der zweite neue Eintrag ist gesperrt, und der erste lässt sich auch nicht mehr zurückschieben.
+            if (++moves is 5 or 6) throw new IOException("gesperrt");
+            UpdateInstaller.MoveEntry(from, to);
+        }
+
+        var result = UpdateInstaller.Apply(staged, InstallDir, FailForwardAndFirstMoveBack);
+
+        Assert.Equal(InstallOutcome.RollbackIncomplete, result.Outcome);
+        // Der zweite Durchgang lief trotzdem: was nicht im Weg steht, ist wieder im Programmordner.
+        Assert.Equal("alt", Installed(Path.Combine("de", "PresentationCore.resources.dll")));
+        Assert.True(Directory.Exists(InstallDir + ".old"));
+        Assert.True(Directory.Exists(InstallDir + ".new"));
+        Assert.NotNull(UpdateInstaller.CleanUp(InstallDir));
+        Assert.True(Directory.Exists(InstallDir + ".old"));
+        Assert.Equal(InstallOutcome.RollbackIncomplete, UpdateInstaller.Apply(staged, InstallDir).Outcome);
+        Assert.True(Directory.Exists(InstallDir + ".old"));
+    }
+
+    [Fact]
+    public void Install_KeepsOldVersionUntilConfirmed()
+    {
+        UpdateInstaller.Apply(StageComplete("0.2.0"), InstallDir);
+
+        Assert.True(UpdateInstaller.IsUnconfirmed(InstallDir));
+        Assert.Null(UpdateInstaller.CleanUp(InstallDir));
+        Assert.True(Directory.Exists(InstallDir + ".old"));
+
+        Assert.Null(UpdateInstaller.Confirm(InstallDir));
+        Assert.False(UpdateInstaller.IsUnconfirmed(InstallDir));
+        Assert.Null(UpdateInstaller.CleanUp(InstallDir));
+        Assert.False(Directory.Exists(InstallDir + ".old"));
+        Assert.Equal("neu 0.2.0", Installed("RatioConsole.exe"));
+    }
+
+    [Fact]
+    public void RollBack_RestoresOldVersionOfUnconfirmedUpdate()
+    {
+        UpdateInstaller.Apply(StageComplete("0.2.0"), InstallDir);
+
+        var result = UpdateInstaller.RollBack(InstallDir);
+
+        Assert.Equal(InstallOutcome.RolledBack, result.Outcome);
+        Assert.Equal("alt", Installed("RatioConsole.exe"));
+        Assert.Equal("alt", Installed(Path.Combine("de", "PresentationCore.resources.dll")));
+        Assert.False(File.Exists(Path.Combine(InstallDir, "RatioConsole.Core.dll")));
+        Assert.False(UpdateInstaller.IsUnconfirmed(InstallDir));
+        Assert.Null(UpdateInstaller.CleanUp(InstallDir));
+        Assert.False(Directory.Exists(InstallDir + ".old"));
+        Assert.False(Directory.Exists(InstallDir + ".new"));
+    }
+
+    [Fact]
+    public void RollBack_WithoutOldVersionChangesNothing()
+    {
+        var result = UpdateInstaller.RollBack(InstallDir);
+
+        Assert.Equal(InstallOutcome.Postponed, result.Outcome);
+        Assert.Equal("alt", Installed("RatioConsole.exe"));
+    }
+
+    [Fact]
+    public void Install_DropsSetupScriptsFromPackage()
+    {
+        var staged = Stage("0.2.0", "RatioConsole.exe", "RatioConsole.Watchdog.exe", "setup-console.ps1", "undo-console.ps1", "Autologon64.exe");
+
+        var result = UpdateInstaller.Apply(staged, InstallDir);
+
+        Assert.Equal(InstallOutcome.Installed, result.Outcome);
+        Assert.False(File.Exists(Path.Combine(InstallDir, "setup-console.ps1")));
+        Assert.False(File.Exists(Path.Combine(InstallDir, "undo-console.ps1")));
+        Assert.False(File.Exists(Path.Combine(InstallDir, "Autologon64.exe")));
+    }
+
+    [Fact]
     public void Install_CleanUpRemovesOldFolders()
     {
         WriteFiles(InstallDir + ".old", new() { ["RatioConsole.exe"] = "älter" });

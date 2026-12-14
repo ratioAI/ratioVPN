@@ -185,6 +185,11 @@ function Install-ConsoleFiles([string]$Sid, [string]$ProfilePath) {
     if ($LASTEXITCODE -ge 8) { throw "Kopieren nach $target fehlgeschlagen (robocopy $LASTEXITCODE). Läuft die Konsole noch?" }
     & icacls.exe $target /grant "*${Sid}:(OI)(CI)M" /T /Q | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "Schreibrecht für $UserName nicht gesetzt (icacls $LASTEXITCODE)." }
+    # Nach dem vollständigen Kopieren sind Reste eines abgebrochenen Updates samt Vermerken des Wächters überflüssig.
+    foreach ($suffix in @('.old', '.new', '.unconfirmed', '.incomplete')) {
+        $leftover = $target + $suffix
+        if (Test-Path -LiteralPath $leftover) { Remove-Item -LiteralPath $leftover -Recurse -Force }
+    }
     Write-Step 4 "Dateien liegen in $target; $UserName darf sie für Updates ändern."
     return $target
 }

@@ -153,7 +153,9 @@ Längere Texte lassen sich auf dem Handy tippen. In den Einstellungen einschalte
 - Releases der Konsole tragen das Tag `console-v<Version>` und werden **nicht** als „latest“ markiert, sonst fände das Update von Ratio VPN keine Version mehr. Die Konsole liest die Release-Liste und nimmt das neueste `console-v…`, Entwürfe und Vorabversionen zählen nicht.
 - Ein Release enthält `RatioConsole-win-x64.zip` (Inhalt von `publish\`), `console-latest.json` mit Version, Dateiname und SHA-256 des Zips und `console-latest.json.sig`. Signiert wird mit dem Update-Schlüssel von Ratio VPN (ECDSA P-256).
 - Die Konsole prüft kurz nach dem Start, falls in den Einstellungen eingeschaltet. Geladen wird erst auf Wunsch unter Einstellungen → System, und nur mit gültiger Signatur. Ohne Signatur steht dort nur „Update verfügbar“.
-- Geladene Updates liegen in `updates\<Version>\`. Der Wächter prüft den SHA-256 beim nächsten Anmelden erneut, entpackt neben den Programmordner und tauscht die Dateien. Geht dabei etwas schief, baut er alles zurück und die alte Version startet.
+- Geladene Updates liegen in `updates\<Version>\`. Der Wächter prüft den SHA-256 beim nächsten Anmelden erneut, entpackt neben den Programmordner und tauscht die Dateien. Geht dabei etwas schief, baut er alles zurück und die alte Version startet. Setup-Skripte und `Autologon64.exe` aus dem Paket übernimmt er nicht.
+- Die alte Version bleibt in `Programs\RatioConsole.old`, bis die neue einmal zwei Minuten am Stück lief. Endet die neue dreimal kurz nach dem Start, holt der Wächter die alte zurück.
+- Lässt sich beim Zurückbauen ein Eintrag nicht verschieben, tauscht der Wächter nichts mehr und schreibt „Rückbau unvollständig“ ins Protokoll. Dann `setup-console.ps1` erneut ausführen.
 - Ohne Netz oder bei einem Ratenlimit von GitHub bleibt es still; der Grund steht in `logs\konsole.log`.
 - Repo und Tag-Präfix stehen in `settings.json` (`system.updateRepository`, `system.updateTagPrefix`).
 
@@ -164,7 +166,8 @@ Längere Texte lassen sich auf dem Handy tippen. In den Einstellungen einschalte
 - Beim Anmelden spielt er ein geladenes Update ein.
 - Er startet Steam mit `-silent` (abschaltbar) und die Autostart-Programme aus den Einstellungen, weil es ohne Explorer keinen Autostart gibt.
 - Er startet die Konsole und nach jedem Ende eine Sekunde später neu. Endet sie mehr als fünfmal in zwei Minuten, wartet er 30 Sekunden.
-- Lässt sich die Konsole dreimal nicht starten, öffnet er einmal den Explorer, damit der PC bedienbar bleibt.
+- Läuft schon eine Konsole, etwa über die Verknüpfung im Desktop-Modus gestartet, übernimmt er sie, statt eine zweite zu starten.
+- Lässt sich die Konsole dreimal in Folge nicht starten oder endet sie dreimal in den ersten zehn Sekunden, holt er nach einem Update die alte Version zurück. Sonst öffnet er einmal den Explorer mit Taskleiste und Startmenü, damit der PC bedienbar bleibt.
 - Endet die Konsole mitten im Wechsel in den Desktop-Modus, stellt er den Shell-Wert wieder auf sich.
 - Beim Abmelden und Herunterfahren startet er nichts mehr neu.
 - Protokoll: `logs\waechter.log`.
@@ -197,7 +200,7 @@ Ist eine JSON-Datei beschädigt, startet die Konsole mit Standardwerten und hebt
 
 | Problem | Lösung |
 |---|---|
-| Nach der Anmeldung bleibt der Bildschirm schwarz | Strg+Alt+Entf → Task-Manager → „Neuen Task ausführen“ → `explorer.exe`. Dann `logs\waechter.log` ansehen. |
+| Nach der Anmeldung bleibt der Bildschirm schwarz | Strg+Alt+Entf → Task-Manager → „Neuen Task ausführen“ → `explorer.exe`. Das öffnet nur ein Ordnerfenster ohne Taskleiste, reicht aber für `logs\waechter.log`. Steht dort „Rückbau unvollständig“, `setup-console.ps1` erneut ausführen. |
 | Die Konsole startet immer wieder neu | `logs\konsole.log` nennt den Absturz, `logs\waechter.log` den Exit-Code. |
 | Windows startet im Desktop statt in der Konsole | `setup-console.ps1` erneut ausführen; es trägt den Wächter wieder als Shell ein. |
 | Browser bleibt gesperrt | Läuft Ratio VPN? Ist „Ratio Console erlauben“ an? Gibt es eine Verbindung im gewählten Land? |
