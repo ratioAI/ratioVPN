@@ -110,6 +110,7 @@ jobs:
           $exe = Get-ChildItem console/tools/RatioConsole.Preview/bin/Release -Recurse -Filter RatioConsole.Preview.exe | Select-Object -First 1
           $p = Start-Process -FilePath $exe.FullName -ArgumentList "console-vorschau" -Wait -PassThru
           Get-ChildItem console-vorschau
+          Get-ChildItem console-vorschau -Filter *.txt | ForEach-Object { Write-Output "== $($_.Name)"; Get-Content $_.FullName }
           exit $p.ExitCode
       - uses: actions/upload-artifact@v4
         if: always()

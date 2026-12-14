@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -13,6 +14,8 @@ namespace RatioConsole.Preview;
 internal static class Program
 {
     private const int ChildTimeoutMs = 60_000;
+    private const string FailedScenesFile = "fehlgeschlagen.txt";
+    private const int SceneFailedExitCode = 3;
 
     [STAThread]
     private static int Main(string[] args)
@@ -29,22 +32,37 @@ internal static class Program
         return RenderScene(outDir, scenes[0]);
     }
 
+    /// <summary>
+    /// Eine hängende Szene wird samt Unterprozessen beendet, sonst wartet der CI-Schritt endlos auf sie.
+    /// Fehlgeschlagene Szenen stehen in fehlgeschlagen.txt, weil ein Fensterprogramm keine Konsolenausgabe hat.
+    /// </summary>
     private static int RenderAllInChildProcesses(string outDir)
     {
-        int failures = 0;
+        var failed = new List<string>();
         foreach (var name in Scenes.All.Keys)
         {
             var start = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false };
             start.ArgumentList.Add(outDir);
             start.ArgumentList.Add(name);
             using var child = Process.Start(start)!;
-            if (!child.WaitForExit(ChildTimeoutMs) || child.ExitCode != 0)
+            if (!child.WaitForExit(ChildTimeoutMs))
             {
-                Console.Error.WriteLine($"Szene {name} fehlgeschlagen.");
-                failures++;
+                child.Kill(entireProcessTree: true);
+                failed.Add($"{name}: hängt");
+            }
+            else if (child.ExitCode != 0)
+            {
+                failed.Add($"{name}: Exitcode {child.ExitCode}");
             }
         }
-        return failures == 0 ? 0 : 1;
+        var report = Path.Combine(outDir, FailedScenesFile);
+        if (failed.Count == 0)
+        {
+            File.Delete(report);
+            return 0;
+        }
+        File.WriteAllLines(report, failed);
+        return 1;
     }
 
     private static int RenderScene(string outDir, string name)
@@ -66,6 +84,12 @@ internal static class Program
             Console.WriteLine(file);
             harness.Window.Hide();
             return 0;
+        }
+        catch (Exception ex)
+        {
+            // Ohne Konsole und ohne Fehlerdialog bliebe der Grund sonst unsichtbar; die CI gibt diese Datei aus.
+            File.WriteAllText(Path.Combine(outDir, name + ".fehler.txt"), ex.ToString());
+            return SceneFailedExitCode;
         }
         finally
         {
