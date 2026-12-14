@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using RatioConsole.App.Theme;
 using RatioConsole.Core.Input;
 using RatioConsole.Core.Library;
+using RatioConsole.Core.Streaming;
 using RatioConsole.Core.Vpn;
 
 namespace RatioConsole.App.Services.Demo;
@@ -72,11 +74,13 @@ public sealed class DemoLibrary : ILibrary
     public Task RescanAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 }
 
+/// <summary>VPN für Vorschau und „--demo“: immer verbunden, bis eine Szene etwas anderes simuliert. Öffnet keine Pipe.</summary>
 public sealed class DemoVpn : IVpnBridge
 {
     public VpnSnapshot Current { get; private set; } = new(VpnState.Connected, "DE", "185.107.56.12", "wg-DE-275");
 
     public event Action? Changed;
+    public event Action<VpnSignal>? Signal;
 
     public IReadOnlyList<VpnConnection> Connections { get; } =
     [
@@ -103,8 +107,7 @@ public sealed class DemoVpn : IVpnBridge
 
     public Task SelectCountryAsync(string country, CancellationToken cancellationToken = default)
     {
-        Current = Current with { Country = country };
-        Changed?.Invoke();
+        Simulate(Current with { Country = country });
         return Task.CompletedTask;
     }
 
@@ -113,6 +116,7 @@ public sealed class DemoVpn : IVpnBridge
     {
         Current = snapshot;
         Changed?.Invoke();
+        Signal?.Invoke(VpnSignal.ForStatus(snapshot, DateTimeOffset.UtcNow));
     }
 }
 
@@ -147,11 +151,35 @@ public sealed class DemoBrowser : IBrowserService
     public void Open(string? url = null, BrowserMode mode = BrowserMode.Normal) => LastUrl = url;
 }
 
+/// <summary>Streaming für Vorschau und „--demo“: startet kein Edge; YouTube öffnet den Browser, der in der Demo nichts lädt.</summary>
+public sealed class DemoStreamingLauncher : IStreamingLauncher
+{
+    private readonly ConsoleContext _context;
+
+    public DemoStreamingLauncher(ConsoleContext context) => _context = context;
+
+    public bool IsStreaming => false;
+
+    public Task LaunchAsync(StreamingTile tile)
+    {
+        if (tile.Launch == StreamingLaunch.BrowserTv) _context.Browser.Open(tile.Url, BrowserMode.Tv);
+        else _context.Navigator.ShowToast($"Demo: {tile.Title} in Edge", Icons.Movie);
+        return Task.CompletedTask;
+    }
+}
+
 public sealed class DemoKeyboard : IKeyboardService
 {
     public bool IsSystemKeyboardOpen { get; private set; }
     public void ShowSystemKeyboard() => IsSystemKeyboardOpen = true;
     public void HideSystemKeyboard() => IsSystemKeyboardOpen = false;
+}
+
+/// <summary>Feste Kopplungsdaten für Vorschau und Demo; die Demo öffnet keinen Port.</summary>
+public static class DemoPhonePairing
+{
+    public const string Code = "482913";
+    public const string Address = "http://192.168.178.20:47800/";
 }
 
 public sealed class DemoPads : IPadHub

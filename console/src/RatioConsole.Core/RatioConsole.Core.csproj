@@ -10,4 +10,8 @@
     <InternalsVisibleTo Include="RatioConsole.Tests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Phone\PhonePage.html" LogicalName="RatioConsole.Core.Phone.PhonePage.html" />
+  </ItemGroup>
+
 </Project>
