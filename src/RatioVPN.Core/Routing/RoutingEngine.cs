@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using RatioVPN.Core.Net;
 using RatioVPN.Core.WireGuard;
@@ -66,6 +67,9 @@ public sealed class RoutingEngine : IDisposable
 
     /// <summary>NAT-Schlüssel ohne String-Hashing (Tunnel wird per Referenz verglichen).</summary>
     private readonly record struct NatKey(WgTunnel Tunnel, byte Protocol, ushort Port);
+
+    /// <summary>Eine DNS-Nachricht beginnt mit ihrer 16-Bit-ID.</summary>
+    private const int DnsIdLength = 2;
 
     private readonly IProcessLookup _lookup;
     private readonly IPacketInjector _injector;
@@ -403,6 +407,7 @@ public sealed class RoutingEngine : IDisposable
             IfIdx = ifIdx,
             SubIfIdx = subIfIdx,
             SentAt = Ticks(),
+            QueryId = BinaryPrimitives.ReadUInt16BigEndian(payload),
         };
         if (!_dns.TryAdd(tunnel, p => _nat.ContainsKey(new NatKey(tunnel, IpProto.Udp, p)), entry, out var port))
             return OutboundVerdict.Pass;
@@ -485,14 +490,7 @@ public sealed class RoutingEngine : IDisposable
         if (!IpPacket.TryParse(span, out var info) || info.Version != 4 || !info.HasPorts) return;
         if (info.Protocol != IpProto.Tcp && info.Protocol != IpProto.Udp) return;
         if (info.DstV4 != t.AddressV4Raw) return;
-        if (info.Protocol == IpProto.Udp && info.SrcPort == 53 && _dns.TryTakeReply(t, info.DstPort, info.SrcV4, Ticks(), out var pending))
-        {
-            int start = info.IpHeaderLength + 8;
-            if (info.TotalLength < start) return;
-            var reply = IpPacket.BuildUdpReply(pending.Request, span[start..info.TotalLength]);
-            _injector.InjectInbound(reply, reply.Length, pending.IfIdx, pending.SubIfIdx);
-            return;
-        }
+        if (info.Protocol == IpProto.Udp && info.SrcPort == 53 && TryInjectDnsReply(t, span, info)) return;
         if (!_nat.TryGetValue(new NatKey(t, info.Protocol, info.DstPort), out var nat)) return;
 
         long now = Environment.TickCount64;
@@ -504,6 +502,22 @@ public sealed class RoutingEngine : IDisposable
         if (nat.OrigDstV4 != 0) IpPacket.SetSrcV4(pkt, nat.OrigDstV4);
         IpPacket.FixChecksumsV4(pkt);
         _injector.InjectInbound(buf, info.TotalLength, nat.IfIdx, nat.SubIfIdx);
+    }
+
+    /// <summary>
+    /// Antwort auf eine weitergeleitete DNS-Anfrage an deren Absender zurückgeben. false, wenn keine offene Anfrage mit
+    /// derselben ID passt: dann geht das Paket den normalen Weg über das NAT.
+    /// </summary>
+    private bool TryInjectDnsReply(WgTunnel t, ReadOnlySpan<byte> packet, in PacketInfo info)
+    {
+        int start = info.IpHeaderLength + 8;
+        if (info.TotalLength < start + DnsIdLength) return false;
+        var payload = packet[start..info.TotalLength];
+        ushort id = BinaryPrimitives.ReadUInt16BigEndian(payload);
+        if (!_dns.TryTakeReply(t, info.DstPort, info.SrcV4, id, Ticks(), out var pending)) return false;
+        var reply = IpPacket.BuildUdpReply(pending.Request, payload);
+        _injector.InjectInbound(reply, reply.Length, pending.IfIdx, pending.SubIfIdx);
+        return true;
     }
 
     // ---------------- Aufräumen ----------------

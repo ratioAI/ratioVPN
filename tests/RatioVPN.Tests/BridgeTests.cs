@@ -12,6 +12,7 @@ static partial class BridgeTests
     {
         void Check(string name, bool ok, string? detail = null) => check(name, ok, detail);
         PortRules(Check);
+        PortRuleOnForwardedDnsPort(Check);
         ControllerPortRules(Check);
         Socks5Messages(Check);
         DnsParsing(Check);
@@ -141,6 +142,45 @@ static partial class BridgeTests
         Check("Späte Pakete aus dem Tunnel an einen Port ohne Regel werden verworfen statt eingespeist", !inj.Packets.TryTake(out _));
         de.Stop();
         nl.Stop();
+        eng.Dispose();
+    }
+
+    // ------------------------------------------------------------ Port-Regel auf einem Port der DNS-Weiterleitung
+    static void PortRuleOnForwardedDnsPort(Checker Check)
+    {
+        Console.WriteLine("Konsole – Port-Regel auf einem Port der DNS-Weiterleitung:");
+        var lookup = new FakeLookup();
+        var inj = new FakeInjector();
+        var eng = new RoutingEngine(lookup, inj);
+        var de = new WgTunnel("de", "DE", WgConfig.Parse(DnsTests.DnsConf()));
+        eng.AddTunnel(de);
+        de.Start();
+        byte[]? sent = null;
+        eng.TunnelSendHook = (_, p) => sent = p;
+        uint lan = DnsTests.Ip("192.168.1.50"), router = DnsTests.Ip("192.168.1.1"), server = DnsTests.Ip("10.2.0.1");
+        eng.DnsServicePid = 900;
+        eng.SetDnsRoute("de", server);
+
+        lookup.Ports[(IpProto.Udp, 51000)] = 900;
+        var windowsQuery = DnsTests.DnsQ("example.org");
+        eng.HandleOutbound(IpPacket.BuildUdpV4(lan, router, 51000, 53, windowsQuery), 7, 2);
+        IpPacket.TryParse(sent, out var forwarded);
+        ushort shared = forwarded.SrcPort;
+        var proxyQuery = DnsTests.DnsQ("example.com");
+        proxyQuery[0] = 0xBE;
+        proxyQuery[1] = 0xEF;
+        eng.SetLocalPortRule(IpProto.Udp, shared, "de");
+        eng.HandleOutbound(IpPacket.BuildUdpV4(lan, server, shared, 53, proxyQuery), 7, 2);
+
+        Rx(de, IpPacket.BuildUdpV4(server, de.AddressV4Raw, 53, shared, DnsTests.DnsReplyTo(proxyQuery)));
+        bool toProxy = inj.Packets.TryTake(out var first, 1000) && IpPacket.TryParse(first.Packet, out var fi)
+                       && fi.DstPort == shared && fi.SrcV4 == server;
+        Check("Antwort mit der ID des Proxys geht an dessen Socket, nicht an Windows", toProxy);
+        Rx(de, IpPacket.BuildUdpV4(server, de.AddressV4Raw, 53, shared, DnsTests.DnsReplyTo(windowsQuery)));
+        bool toWindows = inj.Packets.TryTake(out var second, 1000) && IpPacket.TryParse(second.Packet, out var si)
+                         && si.DstPort == 51000 && si.SrcV4 == router;
+        Check("… und die offene Anfrage von Windows bekommt danach ihre eigene Antwort", toWindows);
+        de.Stop();
         eng.Dispose();
     }
 

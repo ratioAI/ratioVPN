@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using System.Net;
-using System.Text;
 using RatioVPN.Core.Crypto;
 using RatioVPN.Core.Net;
 using RatioVPN.Core.Routing;
@@ -60,7 +59,7 @@ static partial class DnsTests
         Check("DNS-Anfrage von Windows geht neu gebaut an den DNS-Server des Tunnels", fwdOk, $"{v}");
         Check("Weitergeleitete Anfragen werden gezählt", eng.DnsForwarded == 1, $"{eng.DnsForwarded}");
         IpPacket.TryParse(Last(), out fi);
-        var answer = Encoding.ASCII.GetBytes("ANTWORT");
+        var answer = DnsReplyTo(q);
         Rx(t, IpPacket.BuildUdpV4(dnsSrv, tunAddr, 53, fi.SrcPort, answer));
         bool got = inj.Packets.TryTake(out var back, 1000);
         bool backOk = got && IpPacket.TryParse(back.Packet, out var bi) && bi.SrcV4 == router && bi.SrcPort == 53 && bi.DstV4 == lan
