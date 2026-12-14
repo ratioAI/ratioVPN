@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.IO.Pipelines;
 using System.Text;
 using System.Text.Json;
@@ -43,6 +44,32 @@ internal sealed class DuplexStream(Stream readSide, Stream writeSide) : Stream
     }
 }
 
+/// <summary>Leseseite, die nie Daten liefert und meldet, sobald jemand auf sie wartet.</summary>
+internal sealed class StallingStream : Stream
+{
+    private readonly TaskCompletionSource _readStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public Task ReadStarted => _readStarted.Task;
+    public override bool CanRead => true;
+    public override bool CanWrite => false;
+    public override bool CanSeek => false;
+    public override long Length => throw new NotSupportedException();
+    public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+    public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+    {
+        _readStarted.TrySetResult();
+        await Task.Delay(Timeout.Infinite, cancellationToken);
+        return 0;
+    }
+
+    public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    public override void Flush() { }
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+    public override void SetLength(long value) => throw new NotSupportedException();
+}
+
 /// <summary>Gegenseite im Speicher: liest Anfragen des Clients und schickt Zeilen zurück.</summary>
 internal sealed class FakeBridgeServer
 {
@@ -74,6 +101,9 @@ internal sealed class FakeBridgeServer
     {
         await _toClient.Writer.WriteAsync(bytes);
     }
+
+    /// <summary>Der Client bekommt beim nächsten Lesen diesen Fehler, wie bei einer gebrochenen Pipe.</summary>
+    public void Break(Exception error) => _toClient.Writer.Complete(error);
 }
 
 public class BridgeClientTests
@@ -157,6 +187,34 @@ public class BridgeClientTests
     }
 
     [Fact]
+    public async Task Client_LogsWhyThePipeBroke()
+    {
+        var server = new FakeBridgeServer();
+        var log = new ConcurrentQueue<string>();
+        await using var client = new BridgeClient(server.ClientStream, _ => { }, log.Enqueue);
+        client.Start();
+
+        server.Break(new IOException("Pipe ist gebrochen"));
+
+        await client.Disconnected.WaitAsync(Patience);
+        Assert.Contains(log, line => line.Contains("Pipe ist gebrochen", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Client_DisposeIsNoBreak()
+    {
+        var reading = new StallingStream();
+        var log = new ConcurrentQueue<string>();
+        var client = new BridgeClient(new DuplexStream(reading, Stream.Null), _ => { }, log.Enqueue);
+        client.Start();
+        await reading.ReadStarted.WaitAsync(Patience);
+
+        await client.DisposeAsync();
+
+        Assert.Empty(log);
+    }
+
+    [Fact]
     public async Task Client_DisabledError()
     {
         var server = new FakeBridgeServer();
@@ -221,5 +279,36 @@ public class BridgeStatusTests
         Assert.Equal(VpnState.Down, status.SnapshotFor("NL").State);
         Assert.Null(status.SnapshotFor("NL").Problem);
         Assert.Equal(new VpnSnapshot(VpnState.Down, "CH", Problem: BridgeErrors.NoServer), status.SnapshotFor("CH"));
+    }
+
+    [Fact]
+    public void Snapshot_WaitsUntilTheProxyHasAServer()
+    {
+        // Nach dem Start von Ratio VPN ist der Server bereit, sein Land aber noch nicht bestätigt: der Proxy lehnt ab.
+        var status = new BridgeStatus(KillSwitch: true,
+            [new VpnConnection("1", "wg-DE-1", "DE", "connected", "185.0.0.1")],
+            [new BridgeProxy(51234, "DE", null, "down")]);
+
+        Assert.Equal(new VpnSnapshot(VpnState.Connecting, "DE", TunnelName: "wg-DE-1"), status.SnapshotFor("DE"));
+    }
+
+    [Fact]
+    public void Snapshot_ProxyWithoutServerAndNoConnectionIsDown()
+    {
+        var status = new BridgeStatus(KillSwitch: true,
+            [new VpnConnection("1", "wg-DE-1", "DE", "down", null)],
+            [new BridgeProxy(51234, "DE", null, "down")]);
+
+        Assert.Equal(new VpnSnapshot(VpnState.Down, "DE"), status.SnapshotFor("DE"));
+    }
+
+    [Fact]
+    public void Snapshot_WithoutProxyAnyConnectedServerCounts()
+    {
+        var status = Status(
+            new VpnConnection("2", "wg-DE-2", "DE", "connected", "185.0.0.2"),
+            new VpnConnection("3", "wg-NL-1", "NL", "connected", "146.70.0.1"));
+
+        Assert.Equal(new VpnSnapshot(VpnState.Connected, "NL", "146.70.0.1", "wg-NL-1"), status.SnapshotFor("NL"));
     }
 }

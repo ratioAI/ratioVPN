@@ -26,12 +26,18 @@ public sealed class PhonePairingSheet : ConsoleSheet
     public const double QrRadius = 14;
     public const double TextGap = 64;
     public const double CodeFontSize = 96;
+    public const double CodeTopGap = 12;
+    public const double CodeBottomGap = 4;
     public const double HintBarRoom = 140;
     /// <summary>Die Ziffern stehen in zwei Dreiergruppen, das liest sich aus drei Metern leichter.</summary>
     private const int CodeGroupLength = 3;
 
-    public PhonePairingSheet(ConsoleContext context, string code, string address) : base(context)
+    /// <summary>Läuft, sobald das Blatt verschwindet; dort verfällt der Code, der groß auf dem Fernseher stand.</summary>
+    private readonly Action? _onHidden;
+
+    public PhonePairingSheet(ConsoleContext context, string code, string address, Action? onHidden = null) : base(context)
     {
+        _onHidden = onHidden;
         var qr = BuildQrCode(address + "?c=" + code);
         var text = BuildText(code, address);
         Grid.SetColumn(text, 1);
@@ -58,6 +64,12 @@ public sealed class PhonePairingSheet : ConsoleSheet
     /// <summary>Das Blatt hat keine Knöpfe; es nimmt selbst den Fokus, damit der Sucher nicht an der Kachel dahinter hängt.</summary>
     public override void OnShown() => Focus();
 
+    public override void OnHidden()
+    {
+        base.OnHidden();
+        _onHidden?.Invoke();
+    }
+
     private static StackPanel BuildText(string code, string address)
     {
         var panel = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(TextGap, 0, 0, 0) };
@@ -70,7 +82,7 @@ public sealed class PhonePairingSheet : ConsoleSheet
             Text = code.Length > CodeGroupLength ? code.Insert(CodeGroupLength, " ") : code,
             FontSize = CodeFontSize,
             FontWeight = FontWeights.Light,
-            Margin = new Thickness(0, 12, 0, 4),
+            Margin = new Thickness(0, CodeTopGap, 0, CodeBottomGap),
         };
         digits.SetResourceReference(StyleProperty, "Text.Base");
         Typography.SetNumeralAlignment(digits, FontNumeralAlignment.Tabular);

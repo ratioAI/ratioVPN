@@ -20,30 +20,30 @@ public sealed class BluetoothPairing : IBluetoothPairing
 
     public BluetoothPairing(FileLog log) => _log = log;
 
+    /// <summary>
+    /// Klassisches Bluetooth (Switch-Controller, DualSense) und Bluetooth LE (Xbox-Controller seit 2021) haben getrennte
+    /// Gerätelisten; beide werden zugleich durchsucht, und eine gescheiterte Suche verdeckt die andere nicht.
+    /// </summary>
     public async Task<IReadOnlyList<BluetoothCandidate>> FindUnpairedAsync()
     {
-        try
-        {
-            var selector = BluetoothDevice.GetDeviceSelectorFromPairingState(false);
-            var devices = await DeviceInformation.FindAllAsync(selector);
-            return devices
-                .Where(d => !string.IsNullOrWhiteSpace(d.Name))
-                .Select(d => new BluetoothCandidate(d.Id, d.Name.Trim()))
-                .OrderBy(d => d.Name, StringComparer.CurrentCultureIgnoreCase)
-                .ToList();
-        }
-        catch (Exception ex) when (ex is COMException or UnauthorizedAccessException)
-        {
-            _log.Write($"Bluetooth-Suche fehlgeschlagen: {ex.Message}");
-            return [];
-        }
+        var lists = await Task.WhenAll(
+            FindAsync(BluetoothDevice.GetDeviceSelectorFromPairingState(false), "Bluetooth"),
+            FindAsync(BluetoothLEDevice.GetDeviceSelectorFromPairingState(false), "Bluetooth LE"));
+        return lists
+            .SelectMany(devices => devices)
+            .Where(d => !string.IsNullOrWhiteSpace(d.Name))
+            .DistinctBy(d => d.Id)
+            .Select(d => new BluetoothCandidate(d.Id, d.Name.Trim()))
+            .OrderBy(d => d.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
     }
 
     public async Task<bool> PairAsync(BluetoothCandidate device)
     {
         try
         {
-            var info = await DeviceInformation.CreateFromIdAsync(device.Id);
+            // Beide Suchen liefern Kopplungsendpunkte; ihre ID gilt nur zusammen mit dieser Art.
+            var info = await DeviceInformation.CreateFromIdAsync(device.Id, [], DeviceInformationKind.AssociationEndpoint);
             var status = await PairConfirmOnlyAsync(info);
             // Geräte ohne einfache Bestätigung (PIN) bekommen die normale Kopplung von Windows.
             if (status == DevicePairingResultStatus.RequiredHandlerNotRegistered) status = (await info.Pairing.PairAsync()).Status;
@@ -55,6 +55,19 @@ public sealed class BluetoothPairing : IBluetoothPairing
         {
             _log.Write($"Bluetooth: {device.Name} nicht gekoppelt: {ex.Message}");
             return false;
+        }
+    }
+
+    private async Task<IReadOnlyList<DeviceInformation>> FindAsync(string selector, string protocolName)
+    {
+        try
+        {
+            return await DeviceInformation.FindAllAsync(selector);
+        }
+        catch (Exception ex) when (ex is COMException or UnauthorizedAccessException)
+        {
+            _log.Write($"{protocolName}-Suche fehlgeschlagen: {ex.Message}");
+            return [];
         }
     }
 

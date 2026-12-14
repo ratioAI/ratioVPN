@@ -63,26 +63,35 @@ public sealed record BridgeProxy(int Port, string Country, string? Tunnel, strin
 public sealed record BridgeStatus(bool KillSwitch, IReadOnlyList<VpnConnection> Connections, IReadOnlyList<BridgeProxy> Proxies)
 {
     /// <summary>
-    /// Zustand des gewählten Landes: verbunden, sobald ein Server verbunden ist (bevorzugt der, den der Proxy nimmt),
-    /// sonst „verbindet“ oder „getrennt“. Ohne Verbindung für das Land trägt der Zustand den Code „no-server“.
+    /// Zustand des gewählten Landes: verbunden, sobald es einen bereiten Server hat, sonst „verbindet“ oder „getrennt“.
+    /// Ohne Verbindung für das Land trägt der Zustand den Code „no-server“.
     /// </summary>
     public VpnSnapshot SnapshotFor(string country)
     {
-        var mine = Connections.Where(c => string.Equals(c.Country, country, StringComparison.OrdinalIgnoreCase)).ToList();
+        var mine = Connections.Where(c => IsSameCountry(c.Country, country)).ToList();
         if (mine.Count == 0) return new VpnSnapshot(VpnState.Down, country, Problem: BridgeErrors.NoServer);
 
-        string? proxyTunnel = Proxies.FirstOrDefault(p => string.Equals(p.Country, country, StringComparison.OrdinalIgnoreCase))?.Tunnel;
-        var connected = mine.Where(c => c.State == BridgeStates.Connected).ToList();
-        if (connected.Count > 0)
-        {
-            var current = connected.FirstOrDefault(c => c.Id == proxyTunnel) ?? connected[0];
-            return new VpnSnapshot(VpnState.Connected, country, current.PublicIp, current.Name);
-        }
-        var connecting = mine.FirstOrDefault(c => c.State == BridgeStates.Connecting);
-        return connecting is null
+        var current = CurrentConnection(mine, country);
+        if (current is not null) return new VpnSnapshot(VpnState.Connected, country, current.PublicIp, current.Name);
+        var waiting = mine.FirstOrDefault(c => c.State is BridgeStates.Connected or BridgeStates.Connecting);
+        return waiting is null
             ? new VpnSnapshot(VpnState.Down, country)
-            : new VpnSnapshot(VpnState.Connecting, country, TunnelName: connecting.Name);
+            : new VpnSnapshot(VpnState.Connecting, country, TunnelName: waiting.Name);
     }
+
+    /// <summary>
+    /// Hat das Land einen Proxy, zählt nur dessen Server. Ratio VPN nimmt dafür erst Server, deren Land in dieser Sitzung
+    /// bestätigt ist; bis dahin steht ein Server schon als „verbunden“ im Status, der Proxy lehnt aber alles ab. Ohne
+    /// Proxy genügt ein verbundener Server.
+    /// </summary>
+    private VpnConnection? CurrentConnection(List<VpnConnection> mine, string country)
+    {
+        var proxy = Proxies.FirstOrDefault(p => IsSameCountry(p.Country, country));
+        if (proxy is null) return mine.FirstOrDefault(c => c.State == BridgeStates.Connected);
+        return proxy.State == BridgeStates.Connected && proxy.Tunnel is { } tunnel ? mine.FirstOrDefault(c => c.Id == tunnel) : null;
+    }
+
+    private static bool IsSameCountry(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>Ratio VPN hat eine Anfrage mit einem Fehlercode beantwortet.</summary>

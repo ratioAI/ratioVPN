@@ -30,6 +30,8 @@ public sealed class StreamingLauncher : IStreamingLauncher
     private int _runningSessions;
     /// <summary>Zählt Verbindungen zur Pipe; die Proxys einer alten Verbindung hat Ratio VPN schon selbst geschlossen.</summary>
     private int _pipeGeneration;
+    /// <summary>Pipe-Verbindung und Land des Proxys, mit dem das Edge mit VPN zuletzt gestartet wurde.</summary>
+    private (int Generation, string Country)? _vpnEdge;
     private bool _isStarting;
 
     public StreamingLauncher(ConsoleContext context, MainWindow window)
@@ -108,6 +110,7 @@ public sealed class StreamingLauncher : IStreamingLauncher
         {
             lease = await AssignAsync();
             if (lease is null) return null;
+            await CloseStaleVpnEdgeAsync(generation, lease.Country);
         }
 
         string profileRoot = _context.Paths.EdgeProfileDirectory;
@@ -117,9 +120,23 @@ public sealed class StreamingLauncher : IStreamingLauncher
             _context.Navigator.ShowToast("Edge startet nicht", Icons.Warning, ToastKind.Error);
             return null;
         }
+        if (lease is not null) _vpnEdge = (generation, lease.Country);
         Interlocked.Increment(ref _runningSessions);
         _context.Log.Write($"Streaming: {tile.Title} in Edge {(lease is null ? "ohne VPN" : $"über Proxy {lease.Port}")}");
         return new EdgeSession(tile.Title, process, lease, generation, EdgeArguments.ProfileFor(profileRoot, lease is not null), Environment.TickCount64);
+    }
+
+    /// <summary>
+    /// Ein laufendes Edge übernimmt neue Fenster mit seinem alten Proxy. Stammt der aus einer früheren Verbindung zu
+    /// Ratio VPN, ist er dort schon geschlossen; gilt er einem anderen Land, liefe das Fenster über das falsche Land.
+    /// </summary>
+    private async Task CloseStaleVpnEdgeAsync(int generation, string country)
+    {
+        if (_vpnEdge is not { } running || (running.Generation == generation && running.Country == country)) return;
+        string profile = EdgeArguments.ProfileFor(_context.Paths.EdgeProfileDirectory, useVpn: true);
+        if (!await IsProfileOpenAsync(profile)) return;
+        _context.Log.Write("Streaming: Edge mit altem Proxy wird geschlossen");
+        await Task.Run(() => CloseEdge([profile]));
     }
 
     private async Task<ProxyLease?> AssignAsync()

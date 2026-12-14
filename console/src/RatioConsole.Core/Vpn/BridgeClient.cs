@@ -155,7 +155,8 @@ public sealed class BridgeClient : IAsyncDisposable
         }
         catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException)
         {
-            // Gegenseite weg oder Dispose: das Ende meldet Close über Disconnected.
+            // Nach Close oder Dispose ist das Ende gewollt; sonst ist die Gegenseite weg, und der Grund gehört ins Protokoll.
+            if (!_closing.IsCancellationRequested) _log?.Invoke($"Ratio VPN: Pipe getrennt: {ex.Message}");
         }
         finally
         {

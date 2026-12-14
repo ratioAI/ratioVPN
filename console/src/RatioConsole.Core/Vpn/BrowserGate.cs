@@ -4,8 +4,9 @@ namespace RatioConsole.Core.Vpn;
 public sealed record GateState(bool IsOpen, int? ProxyPort, string Reason);
 
 /// <summary>
-/// Sperre des Browsers. Offen nur mit frischem Status „verbunden“ für das gewählte Land und einem zugeteilten Proxy;
-/// alles andere sperrt sofort. Die Zeit kommt von außen, damit sich das Verhalten ohne Warten prüfen lässt.
+/// Sperre des Browsers. Offen nur mit frischem Status „verbunden“ für das gewählte Land und einem zugeteilten Proxy,
+/// der einen bereiten Server hat; alles andere sperrt sofort. Die Zeit kommt von außen, damit sich das Verhalten ohne
+/// Warten prüfen lässt.
 /// </summary>
 public sealed class BrowserGate
 {
@@ -24,6 +25,8 @@ public sealed class BrowserGate
     private DateTimeOffset? _statusRequestedAt;
     private DateTimeOffset? _downAt;
     private int? _leasePort;
+    private DateTimeOffset _leaseGrantedAt;
+    private bool _hasLeaseServer;
     private DateTimeOffset _now = DateTimeOffset.MinValue;
 
     public BrowserGate(string country) => Country = country;
@@ -31,6 +34,9 @@ public sealed class BrowserGate
     public string Country { get; private set; }
 
     public GateState State => Evaluate();
+
+    /// <summary>Wird auch false, wenn ein Status zeigt, dass Ratio VPN den zugeteilten Proxy geschlossen hat.</summary>
+    public bool HasLease => _leasePort is not null;
 
     public static string ReasonNoServer(string country) => $"Kein Server für {country}";
 
@@ -53,7 +59,8 @@ public sealed class BrowserGate
     }
 
     /// <param name="requestedAt">Wann die Statusanfrage losging; eine Antwort von vor dem letzten Abbruch zählt nicht.</param>
-    public void Status(VpnSnapshot snapshot, DateTimeOffset requestedAt)
+    /// <param name="proxies">Offene Proxys laut Status; fehlt der zugeteilte darin, hat Ratio VPN ihn geschlossen.</param>
+    public void Status(VpnSnapshot snapshot, DateTimeOffset requestedAt, IReadOnlyList<BridgeProxy>? proxies = null)
     {
         if (!string.Equals(snapshot.Country, Country, StringComparison.OrdinalIgnoreCase)) return;
         if (_downAt is { } down && requestedAt <= down) return;
@@ -62,6 +69,7 @@ public sealed class BrowserGate
         _hasNoServer = snapshot.Problem == BridgeErrors.NoServer;
         _status = snapshot.State;
         if (_statusRequestedAt is null || requestedAt > _statusRequestedAt) _statusRequestedAt = requestedAt;
+        if (proxies is not null && !IsLeaseListed(proxies, requestedAt)) _leasePort = null;
     }
 
     /// <summary>Nur „down“ sperrt; „up“ öffnet nicht allein, das tut erst der nächste Status.</summary>
@@ -73,7 +81,15 @@ public sealed class BrowserGate
         _downAt = now;
     }
 
-    public void LeaseGranted(int port) => _leasePort = port;
+    /// <param name="grantedAt">Wann die Zuteilung ankam; erst ein Status, der danach angefragt wurde, kennt den Proxy.</param>
+    /// <param name="hasServer">Ohne bereiten Server lehnt der Proxy jede Verbindung ab; dann öffnet erst ein solcher Status.</param>
+    public void LeaseGranted(int port, DateTimeOffset grantedAt, bool hasServer)
+    {
+        Advance(grantedAt);
+        _leasePort = port;
+        _leaseGrantedAt = grantedAt;
+        _hasLeaseServer = hasServer;
+    }
 
     public void LeaseLost() => _leasePort = null;
 
@@ -110,6 +126,15 @@ public sealed class BrowserGate
         _downAt = null;
     }
 
+    /// <summary>Ein Status, der vor dem Ende der Zuteilung angefragt wurde, kann den neuen Proxy noch nicht kennen.</summary>
+    private bool IsLeaseListed(IReadOnlyList<BridgeProxy> proxies, DateTimeOffset requestedAt) =>
+        _leasePort is not { } port
+        || requestedAt <= _leaseGrantedAt
+        || proxies.Any(p => p.Port == port && string.Equals(p.Country, Country, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Ohne Server bei der Zuteilung sagt erst ein späterer Status, ob der Proxy jetzt einen hat.</summary>
+    private bool IsLeaseReady(DateTimeOffset statusAt) => _hasLeaseServer || statusAt > _leaseGrantedAt;
+
     private void Advance(DateTimeOffset now)
     {
         if (now > _now) _now = now;
@@ -124,7 +149,7 @@ public sealed class BrowserGate
         if (_now - statusAt > MaxStatusAge) return Locked(ReasonInterrupted);
         return status switch
         {
-            VpnState.Connected when _leasePort is { } port => new GateState(true, port, ""),
+            VpnState.Connected when _leasePort is { } port && IsLeaseReady(statusAt) => new GateState(true, port, ""),
             VpnState.Connected or VpnState.Connecting or VpnState.Unknown => Locked(ReasonConnecting),
             _ => Locked(ReasonInterrupted),
         };

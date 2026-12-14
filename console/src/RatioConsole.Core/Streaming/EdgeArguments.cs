@@ -44,8 +44,9 @@ public static class EdgeArguments
         int at = 0;
         while ((at = commandLine.IndexOf(UserDataDirSwitch, at, StringComparison.OrdinalIgnoreCase)) >= 0)
         {
+            bool isArgumentQuoted = at > 0 && commandLine[at - 1] == Quote;
             at += UserDataDirSwitch.Length;
-            string value = Path.TrimEndingDirectorySeparator(ValueAt(commandLine, at));
+            string value = Path.TrimEndingDirectorySeparator(ValueAt(commandLine, at, isArgumentQuoted));
             if (value.Length > 0 && string.Equals(value, wanted, StringComparison.OrdinalIgnoreCase)) return true;
         }
         return false;
@@ -57,14 +58,14 @@ public static class EdgeArguments
         && !url.Any(c => char.IsWhiteSpace(c) || c == Quote);
 
     /// <summary>
-    /// Wert eines Schalters. Chromium setzt nur den Wert in Anführungszeichen, ArgumentList das ganze Argument; der Wert
-    /// endet deshalb am nächsten Anführungszeichen und, ohne eigenes, auch am Leerzeichen.
+    /// Wert eines Schalters. Chromium setzt nur den Wert in Anführungszeichen, ArgumentList das ganze Argument; in
+    /// beiden Fällen endet der Wert erst am nächsten Anführungszeichen, sonst schon am Leerzeichen.
     /// </summary>
-    private static string ValueAt(string commandLine, int start)
+    private static string ValueAt(string commandLine, int start, bool isArgumentQuoted)
     {
-        bool isQuoted = start < commandLine.Length && commandLine[start] == Quote;
-        if (isQuoted) start++;
-        int end = isQuoted
+        bool isValueQuoted = start < commandLine.Length && commandLine[start] == Quote;
+        if (isValueQuoted) start++;
+        int end = isValueQuoted || isArgumentQuoted
             ? commandLine.IndexOf(Quote, start)
             : commandLine.IndexOfAny([Quote, ' ', '\t'], start);
         return end < 0 ? commandLine[start..] : commandLine[start..end];

@@ -39,6 +39,8 @@ public static class InputSender
     private const uint MOUSEEVENTF_RIGHTUP = 0x0010;
     private const uint MOUSEEVENTF_WHEEL = 0x0800;
     private const uint MOUSEEVENTF_MOVE = 0x0001;
+    /// <summary>Kennung („RCON“) in dwExtraInfo, an der die Konsole ihre eigenen simulierten Tasten wiedererkennt.</summary>
+    private static readonly IntPtr OwnInputTag = new(0x52434F4E);
 
     public static void TypeText(string text)
     {
@@ -80,6 +82,12 @@ public static class InputSender
 
     public static void SetCursor(int x, int y) => SetCursorPos(x, y);
 
+    /// <summary>
+    /// Die gerade verarbeitete Tastennachricht kam von hier. Solche Tasten sind Text für ein anderes Fenster; landen sie
+    /// mangels Textfeld in der Konsole, dürfen sie dort nichts auslösen.
+    /// </summary>
+    public static bool IsOwnInput() => GetMessageExtraInfo() == OwnInputTag;
+
     private static uint ExtendedFlag(ushort key) =>
         key is VK_LEFT or VK_RIGHT or VK_UP or VK_DOWN or VK_LWIN or VK_SNAPSHOT ? KEYEVENTF_EXTENDEDKEY : 0;
 
@@ -94,7 +102,7 @@ public static class InputSender
     private static INPUT Key(ushort virtualKey, ushort scan, uint flags) => new()
     {
         Type = INPUT_KEYBOARD,
-        Data = new InputUnion { Keyboard = new KEYBDINPUT { Vk = virtualKey, Scan = scan, Flags = flags } },
+        Data = new InputUnion { Keyboard = new KEYBDINPUT { Vk = virtualKey, Scan = scan, Flags = flags, ExtraInfo = OwnInputTag } },
     };
 
     private static INPUT Mouse(uint flags, int data, int dx = 0) => new()
@@ -151,6 +159,9 @@ public static class InputSender
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetCursorPos(out POINT lpPoint);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetMessageExtraInfo();
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

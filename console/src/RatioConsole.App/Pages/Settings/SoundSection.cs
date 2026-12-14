@@ -14,11 +14,11 @@ public sealed class SoundSection : SettingsSection
     public const int LipSyncMaxMs = 500;
     public const int LipSyncStepMs = 10;
     private const string LipSyncInfo =
-        "Verzögert den Ton, bis er zum Bild des Beamers passt. Das übernimmt Equalizer APO; setup-console.ps1 richtet es ein.";
+        "Verzögert den Ton, bis er zum Bild des Beamers passt. Das übernimmt Equalizer APO; den Wert trägt setup-console.ps1 dort ein.";
 
     private readonly IAudioDevices _audio;
     private readonly IEqualizerApo _equalizer;
-    private bool _hasWarnedEqualizer;
+    private bool _hasShownEqualizerHint;
 
     public SoundSection(ConsoleContext context, IAudioDevices audio, IEqualizerApo equalizer) : base(context)
     {
@@ -37,8 +37,8 @@ public sealed class SoundSection : SettingsSection
         yield return SettingRow.Toggle("sounds", "Klänge", () => Context.Settings.Input.UiSounds, SetUiSounds);
     }
 
-    /// <summary>Die Warnung zu Equalizer APO kommt einmal pro Besuch, nicht bei jedem Druck aufs Steuerkreuz.</summary>
-    protected override void OnActivated() => _hasWarnedEqualizer = false;
+    /// <summary>Der Hinweis zu Equalizer APO kommt einmal pro Besuch, nicht bei jedem Druck aufs Steuerkreuz.</summary>
+    protected override void OnActivated() => _hasShownEqualizerHint = false;
 
     private SettingRow OutputRow()
     {
@@ -83,9 +83,10 @@ public sealed class SoundSection : SettingsSection
     {
         Context.Settings.Sound.LipSyncDelayMs = delayMs;
         Context.SaveSettings();
-        if (_equalizer.TrySetDelay(delayMs) || _hasWarnedEqualizer) return;
-        _hasWarnedEqualizer = true;
-        Context.Navigator.ShowToast("Equalizer APO ist nicht eingerichtet", Icons.Warning, ToastKind.Warning);
+        if (_equalizer.TrySetDelay(delayMs) || _hasShownEqualizerHint) return;
+        _hasShownEqualizerHint = true;
+        // Meist darf das Konto die Datei nicht ändern; gespeichert ist der Wert trotzdem, das Setup übernimmt ihn.
+        Context.Navigator.ShowToast("Wirkt nach setup-console.ps1", Icons.Info, ToastKind.Info);
     }
 
     private void SetUiSounds(bool isOn)

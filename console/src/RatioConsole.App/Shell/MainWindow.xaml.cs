@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -7,6 +8,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using RatioConsole.App.Services;
+using RatioConsole.App.Windows;
 using RatioConsole.Core.Input;
 
 namespace RatioConsole.App.Shell;
@@ -111,6 +113,9 @@ public partial class MainWindow : Window, INavigator
 
     public void ShowToast(string text, string? glyph = null, ToastKind kind = ToastKind.Info)
     {
+        // Ein WebView liegt als eigenes Fenster über der Bühne. Oberhalb seiner Fläche ist nur Platz für eine Meldung,
+        // jede weitere läge darunter.
+        if (IsNativeContentVisible) ToastLayer.Children.Clear();
         var toast = Toast.Create(text, glyph, kind);
         ToastLayer.Children.Add(toast);
         var timer = new DispatcherTimer { Interval = ToastDuration };
@@ -125,6 +130,8 @@ public partial class MainWindow : Window, INavigator
     }
 
     public void SetAmbient(string? imagePath, string? seed) => Ambient.Show(imagePath, seed);
+
+    private bool IsNativeContentVisible => NativeHost.Children.OfType<UIElement>().Any(c => c.Visibility == Visibility.Visible);
 
     public void RefreshHints()
     {
@@ -185,6 +192,8 @@ public partial class MainWindow : Window, INavigator
         };
         if (action is null) return;
         e.Handled = true;
+        // Eigene Tasten bleiben geschluckt und lösen nichts aus; durchgelassen nähme ein fokussierter Knopf Enter als Klick.
+        if (InputSender.IsOwnInput()) return;
         _context.Input.Dispatch(action.Value);
     }
 }

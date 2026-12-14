@@ -97,7 +97,8 @@ internal sealed class BrowserVpnLink
                 _gate.PipeLost(signal.At);
                 break;
             case VpnSignalKind.Status when signal.Snapshot is { } snapshot:
-                _gate.Status(snapshot, signal.At);
+                _gate.Status(snapshot, signal.At, signal.Proxies);
+                if (_lease is { } lease && !_gate.HasLease) RenewClosedLease(lease);
                 break;
             case VpnSignalKind.Event when signal.Event is { } ev && IsForSelectedCountry(ev):
                 _gate.Event(ev.Kind, signal.At);
@@ -116,6 +117,18 @@ internal sealed class BrowserVpnLink
     {
         if (error == BridgeErrors.Disabled) _lease = null;
         _gate.Error(error);
+    }
+
+    /// <summary>
+    /// Ratio VPN hat den Proxy geschlossen, ohne dass die Pipe abriss, etwa weil „Ratio Console erlauben“ kurz aus war.
+    /// Ohne neue Zuteilung bliebe der Browser an einem toten Port, den sich ein anderes Programm nehmen könnte.
+    /// </summary>
+    private void RenewClosedLease(ProxyLease lease)
+    {
+        _context.Log.Write($"Browser: Proxy {lease.Port} ist in Ratio VPN geschlossen, neuer wird angefordert");
+        _lease = null;
+        _nextAssignAt = DateTimeOffset.MinValue;
+        _ = RequestLeaseAsync();
     }
 
     private void OnVpnChanged()
@@ -153,7 +166,7 @@ internal sealed class BrowserVpnLink
             }
             _lease = lease;
             _lastLeaseProblem = null;
-            _gate.LeaseGranted(lease.Port);
+            _gate.LeaseGranted(lease.Port, Now, hasServer: lease.TunnelName is not null);
         }
         catch (BridgeException ex) when (ex.Error is BridgeErrors.Disabled or BridgeErrors.NoServer)
         {

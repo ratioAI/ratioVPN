@@ -10,6 +10,7 @@ using RatioConsole.App.Pages;
 using RatioConsole.App.Services;
 using RatioConsole.App.Shell;
 using RatioConsole.App.Theme;
+using RatioConsole.App.Windows;
 using RatioConsole.Core.Audio;
 using RatioConsole.Core.Input;
 using RatioConsole.Core.Library;
@@ -353,6 +354,7 @@ public partial class OverlayWindow : Window, IActionHandler
         };
         if (action is null) return;
         e.Handled = true;
+        if (InputSender.IsOwnInput()) return;
         _context.Input.Dispatch(action.Value);
     }
 

@@ -190,8 +190,10 @@ public sealed partial class BrowserPage : ConsolePage
         {
             if (tabId == _tabs.Active.Id) LeaveField();
         };
-        deck.NewTabRequested += url =>
+        deck.NewTabRequested += (tabId, url) =>
         {
+            // Seiten im Hintergrund oder hinter Home dürfen den aktiven Tab nicht wegnehmen.
+            if (!_isShown || tabId != _tabs.Active.Id) return;
             OpenInNewTab(url, isTv: false);
             ActiveTabChanged();
         };

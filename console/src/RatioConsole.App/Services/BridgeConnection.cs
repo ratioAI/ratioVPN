@@ -102,7 +102,7 @@ public sealed class BridgeConnection : IVpnBridge
             _downAt = null;
             bool hasLiveStatus = _status is not null && _current.State is not (VpnState.Disabled or VpnState.Unavailable);
             _current = hasLiveStatus ? _status!.SnapshotFor(country) : _current with { Country = country, PublicIp = null, TunnelName = null };
-            if (hasLiveStatus && _statusRequestedAt is { } requestedAt) signal = VpnSignal.ForStatus(_current, requestedAt);
+            if (hasLiveStatus && _statusRequestedAt is { } requestedAt) signal = VpnSignal.ForStatus(_current, requestedAt, _status!.Proxies);
         }
         Changed?.Invoke();
         if (signal is not null) Signal?.Invoke(signal);
@@ -225,7 +225,7 @@ public sealed class BridgeConnection : IVpnBridge
             if (_statusRequestedAt is null || requestedAt > _statusRequestedAt) _statusRequestedAt = requestedAt;
         }
         if (isChanged) Changed?.Invoke();
-        Signal?.Invoke(VpnSignal.ForStatus(snapshot, requestedAt));
+        Signal?.Invoke(VpnSignal.ForStatus(snapshot, requestedAt, status.Proxies));
     }
 
     /// <summary>Läuft auf dem Lese-Thread des Clients.</summary>
@@ -277,15 +277,19 @@ public sealed class BridgeConnection : IVpnBridge
     /// <summary>Meldet den Verlust nur beim Übergang, nicht bei jedem vergeblichen Verbindungsversuch.</summary>
     private void MarkLost()
     {
+        bool hadSession;
         lock (_lock)
         {
             if (_client is null && _current.State == VpnState.Unavailable) return;
+            hadSession = _client is not null;
             _client = null;
             _status = null;
             _statusRequestedAt = null;
             _downAt = null;
             _current = new VpnSnapshot(VpnState.Unavailable, _country);
         }
+        // Nach schnellem Neuverbinden stünde sonst nur „Verbunden“ im Protokoll, ohne Spur der kurzen Sperre.
+        if (hadSession) _context.Log.Write("Verbindung zu Ratio VPN verloren");
         Changed?.Invoke();
         Signal?.Invoke(VpnSignal.Lost(Now));
     }

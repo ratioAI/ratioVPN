@@ -27,7 +27,7 @@ Zum Ausprobieren ohne Einrichtung: `RatioConsole.exe --demo` zeigt erfundene Spi
 
 ## Einrichten
 
-`publish\setup-console.ps1` in einer PowerShell als Administrator starten (64 Bit, wie sie Windows öffnet):
+`publish\setup-console.ps1` in einer PowerShell als Administrator starten (64 Bit, wie sie Windows öffnet). Das Skript läuft nur aus einem Ordner, den allein Administratoren ändern dürfen, etwa dem eigenen `publish\` oder einem entpackten Release im eigenen Profil. Aus dem Programmordner der Konsole startet es nicht, weil das Konto dort Dateien ändern darf; deshalb kopiert es sich auch nicht dorthin.
 
 ```
 powershell -ExecutionPolicy Bypass -File .\setup-console.ps1
@@ -45,26 +45,27 @@ Das Skript lässt sich wiederholen; was schon eingerichtet ist, bleibt. Es fragt
 1. Windows-Version prüfen.
 2. Konto „Konsole“ als Standardbenutzer anlegen.
 3. Profil des Kontos erzeugen.
-4. Dateien nach `C:\Users\Konsole\AppData\Local\Programs\RatioConsole` kopieren. Das Konto darf sie ändern, damit Updates ohne Adminrechte gehen.
-5. Im Benutzer-Hive des Kontos den Wächter als Shell eintragen, Benachrichtigungen aus- und den Spielmodus einschalten.
+4. Dateien nach `C:\Users\Konsole\AppData\Local\Programs\RatioConsole` kopieren, ohne Setup-Skripte und `Autologon64.exe`. Das Konto darf sie ändern, damit Updates ohne Adminrechte gehen.
+5. Im Benutzer-Hive des Kontos den Wächter als Shell eintragen, Benachrichtigungen aus-, den Spielmodus und die Hintergrundaufnahme der Game Bar (für „Clip“) einschalten.
 6. Verknüpfung „Ratio Console“ auf den Desktop des Kontos legen (für den Desktop-Modus).
-7. Autologon mit Sysinternals Autologon. Liegt `Autologon64.exe` nicht neben dem Skript, lädt es die Datei von live.sysinternals.com und startet sie nur mit gültiger Signatur von Microsoft. Das Passwort liegt danach verschlüsselt als LSA-Geheimnis, nicht im Klartext in der Registry.
+7. Autologon mit Sysinternals Autologon. Liegt `Autologon64.exe` nicht neben dem Skript, lädt es die Datei von live.sysinternals.com und startet sie nur mit gültiger Signatur von Microsoft. Das Passwort liegt danach verschlüsselt als LSA-Geheimnis, nicht im Klartext in der Registry. Autologon bekommt es kurz auf der Befehlszeile; ein Passwort mit Leerzeichen darf deshalb nicht auf `\` enden.
 8. Handy-Tastatur: URL-Freigabe für Port 47800 und eine Firewall-Regel, die nur das lokale Subnetz im privaten Profil zulässt.
-9. Equalizer APO (falls installiert): `config\ratio-console.txt` einbinden. Das Konto darf nur diese eine Datei ändern.
+9. Equalizer APO (falls installiert): die in der Konsole gespeicherte Lippensynchron-Verzögerung nach `config\ratio-console.txt` schreiben und die Datei einbinden. Das Konto darf sie nicht ändern, weil Equalizer APO jede Zeile darin im Audiodienst ausführt, auch das Laden von Plugins.
 10. Bluetooth-Adapter: Windows darf sie nicht mehr zum Energiesparen abschalten.
-11. Windows Update: Nutzungszeit 17 bis 24 Uhr, damit kein Neustart den Abend unterbricht.
-12. Ratio VPN (falls installiert): `RatioVPN.exe --hintergrund-einrichten`, damit Ratio VPN ohne Adminkonto im Hintergrund läuft.
-13. Liste der Dinge, die von Hand bleiben (siehe unten).
+11. Energieplan im Netzbetrieb: kein Ruhezustand und kein Bildschirm-aus durch Windows. Windows zählt Controller nicht als Eingabe; den Bildschirm schaltet die Konsole nach der Zeit unter Einstellungen → System aus.
+12. Windows Update: Nutzungszeit 17 bis 24 Uhr, damit kein Neustart den Abend unterbricht.
+13. Ratio VPN (falls installiert): `RatioVPN.exe --hintergrund-einrichten`, damit Ratio VPN ohne Adminkonto im Hintergrund läuft.
+14. Liste der Dinge, die von Hand bleiben (siehe unten).
 
 Von Hand bleibt danach:
 
 - Steam: Steam Input für Switch-Pro-Controller einschalten. Die Guide-Taste darf Steam nicht nach vorn holen, sonst konkurriert Steam mit dem Overlay der Konsole.
 - Im Konto „Konsole“ über den Desktop-Modus jeden Launcher (Epic, EA app, Ubisoft Connect, Battle.net, Riot) einmal öffnen und anmelden.
 - Ausgabegerät auf 48 kHz stellen, am Freestyle den Bildmodus mit niedriger Latenz wählen.
-- Lippensynchronität messen und in der Konsole unter Einstellungen → Ton eintragen.
+- Lippensynchronität messen, in der Konsole unter Einstellungen → Ton eintragen und `setup-console.ps1` erneut ausführen; erst dann bekommt Equalizer APO den Wert.
 - Das Heimnetz in Windows als privat einstufen, sonst erreicht das Handy die Tastatur nicht.
 
-**Rückgängig machen:** `undo-console.ps1` als Administrator. Es entfernt Shell-Wert, Verknüpfung, Autologon samt gespeichertem Passwort, URL-Freigabe, Firewall-Regel, die Einbindung in Equalizer APO und den Hintergrundmodus von Ratio VPN (`--hintergrund-entfernen`) und erlaubt Bluetooth wieder das Energiesparen. Die Nutzungszeit von Windows Update bleibt. Das Konto bleibt bestehen; mit `-KontoLoeschen` werden Konto und Profil gelöscht. Andere Konten fasst das Skript nicht an.
+**Rückgängig machen:** `undo-console.ps1` als Administrator, aus demselben Ordner wie das Setup. Es entfernt Shell-Wert, Verknüpfung, Hintergrundaufnahme, Autologon samt gespeichertem Passwort, die URL-Freigabe des Kontos, die Firewall-Regel, die Einbindung in Equalizer APO und den Hintergrundmodus von Ratio VPN (`--hintergrund-entfernen`). Energieplan und Bluetooth-Energiesparen stellt es so her, wie das Setup sie vorfand; das Setup merkt sich beides unter `HKLM\SOFTWARE\RatioConsole`. Die Nutzungszeit von Windows Update bleibt. Das Konto bleibt bestehen; mit `-KontoLoeschen` werden Konto und Profil gelöscht. Andere Konten fasst das Skript nicht an.
 
 ## Bedienung
 
@@ -153,9 +154,35 @@ Längere Texte lassen sich auf dem Handy tippen. In den Einstellungen einschalte
 - Releases der Konsole tragen das Tag `console-v<Version>` und werden **nicht** als „latest“ markiert, sonst fände das Update von Ratio VPN keine Version mehr. Die Konsole liest die Release-Liste und nimmt das neueste `console-v…`, Entwürfe und Vorabversionen zählen nicht.
 - Ein Release enthält `RatioConsole-win-x64.zip` (Inhalt von `publish\`), `console-latest.json` mit Version, Dateiname und SHA-256 des Zips und `console-latest.json.sig`. Signiert wird mit dem Update-Schlüssel von Ratio VPN (ECDSA P-256).
 - Die Konsole prüft kurz nach dem Start, falls in den Einstellungen eingeschaltet. Geladen wird erst auf Wunsch unter Einstellungen → System, und nur mit gültiger Signatur. Ohne Signatur steht dort nur „Update verfügbar“.
-- Geladene Updates liegen in `updates\<Version>\`. Der Wächter prüft den SHA-256 beim nächsten Anmelden erneut, entpackt neben den Programmordner und tauscht die Dateien. Geht dabei etwas schief, baut er alles zurück und die alte Version startet.
+- Geladene Updates liegen in `updates\<Version>\`. Der Wächter prüft den SHA-256 beim nächsten Anmelden erneut, entpackt neben den Programmordner und tauscht die Dateien. Geht dabei etwas schief, baut er alles zurück und die alte Version startet. Setup-Skripte und `Autologon64.exe` aus dem Paket übernimmt er nicht.
+- Die alte Version bleibt in `Programs\RatioConsole.old`, bis die neue einmal zwei Minuten am Stück lief. Endet die neue dreimal kurz nach dem Start, holt der Wächter die alte zurück.
+- Lässt sich beim Zurückbauen ein Eintrag nicht verschieben, tauscht der Wächter nichts mehr und schreibt „Rückbau unvollständig“ ins Protokoll. Dann `setup-console.ps1` erneut ausführen.
 - Ohne Netz oder bei einem Ratenlimit von GitHub bleibt es still; der Grund steht in `logs\konsole.log`.
 - Repo und Tag-Präfix stehen in `settings.json` (`system.updateRepository`, `system.updateTagPrefix`).
+
+### Release veröffentlichen
+
+Für die Konsole gibt es keinen Release-Workflow; ein Release entsteht von Hand unter Windows, im Ordner `console\`:
+
+1. Mit Version bauen: `build.bat 0.2.0`. Ohne Version trägt das Programm `0.1.0` aus `Directory.Build.props`, und die Konsole böte dasselbe Update immer wieder an.
+2. Paket und Manifest in PowerShell schreiben (Version wie in Schritt 1):
+
+   ```
+   Compress-Archive -Path publish\* -DestinationPath RatioConsole-win-x64.zip
+   $sha = (Get-FileHash RatioConsole-win-x64.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+   [IO.File]::WriteAllText("$PWD\console-latest.json", '{ "version": "0.2.0", "zip": "RatioConsole-win-x64.zip", "sha256": "' + $sha + '" }')
+   ```
+
+   Das Paket muss aus `build.bat` stammen, denn nur das bringt die .NET-Laufzeit mit. Das CI-Artefakt `RatioConsole-ci-framework-dependent` läuft nur mit installierter Laufzeit und taugt nicht als Release.
+3. Mit dem Update-Schlüssel von Ratio VPN signieren (siehe `docs/RELEASE.md`). Das Werkzeug prüft die Signatur gegen den öffentlichen Schlüssel, den Konsole und Ratio VPN eingebaut haben:
+
+   ```
+   $env:UPDATE_SIGNING_KEY = Read-Host 'Privater Update-Schlüssel'
+   dotnet run --project ..\tools\RatioVPN.ReleaseTool -- sign console-latest.json
+   Remove-Item Env:UPDATE_SIGNING_KEY
+   ```
+
+4. Auf GitHub ein Release mit dem Tag `console-v0.2.0` anlegen, „Set as the latest release“ ausschalten, nicht als Vorabversion markieren und `RatioConsole-win-x64.zip`, `console-latest.json` und `console-latest.json.sig` anhängen.
 
 ## Wächter
 
@@ -164,7 +191,8 @@ Längere Texte lassen sich auf dem Handy tippen. In den Einstellungen einschalte
 - Beim Anmelden spielt er ein geladenes Update ein.
 - Er startet Steam mit `-silent` (abschaltbar) und die Autostart-Programme aus den Einstellungen, weil es ohne Explorer keinen Autostart gibt.
 - Er startet die Konsole und nach jedem Ende eine Sekunde später neu. Endet sie mehr als fünfmal in zwei Minuten, wartet er 30 Sekunden.
-- Lässt sich die Konsole dreimal nicht starten, öffnet er einmal den Explorer, damit der PC bedienbar bleibt.
+- Läuft schon eine Konsole, etwa über die Verknüpfung im Desktop-Modus gestartet, übernimmt er sie, statt eine zweite zu starten.
+- Lässt sich die Konsole dreimal in Folge nicht starten oder endet sie dreimal in den ersten zehn Sekunden, holt er nach einem Update die alte Version zurück. Sonst öffnet er einmal den Explorer mit Taskleiste und Startmenü, damit der PC bedienbar bleibt.
 - Endet die Konsole mitten im Wechsel in den Desktop-Modus, stellt er den Shell-Wert wieder auf sich.
 - Beim Abmelden und Herunterfahren startet er nichts mehr neu.
 - Protokoll: `logs\waechter.log`.
@@ -182,6 +210,7 @@ Längere Texte lassen sich auf dem Handy tippen. In den Einstellungen einschalte
 | `%LocalAppData%\RatioConsole\webview\`, `edge-profile\` | Profile von Browser und Edge |
 | `%LocalAppData%\RatioConsole\updates\` | geladene Updates |
 | `%ProgramData%\RatioConsole\setup.log` | Protokoll von Setup und Undo |
+| `HKLM\SOFTWARE\RatioConsole` | Was das Setup an Energieplan und Bluetooth vorfand, für Undo |
 
 Ist eine JSON-Datei beschädigt, startet die Konsole mit Standardwerten und hebt die Datei als `.bad` auf.
 
@@ -192,18 +221,20 @@ Ist eine JSON-Datei beschädigt, startet die Konsole mit Standardwerten und hebt
 - **Exklusives Vollbild:** Home holt die Konsole nach vorn, das Spiel geht dafür kurz in den Hintergrund.
 - **Hintergrundmodus von Ratio VPN:** Er läuft als SYSTEM und sieht die Fenster des Kontos „Konsole“ nicht. Programmregeln, Automatik-Regeln ohne Fenstertitel, Länderwahl, DNS und IP-Prüfung gelten; Regeln mit Fenstertitel und Fenster-Regeln nicht.
 - **Controller in Spielen** laufen über Steam Input oder das Spiel selbst. Die Konsole emuliert keinen Controller.
+- **Equalizer APO:** Darf ein Standardkonto den Config-Ordner von Equalizer APO ändern (das Setup warnt dann), kann jedes Programm dort Befehle eintragen, die der Audiodienst ausführt, auch Plugins. Das liegt an der Installation von Equalizer APO, nicht an der Konsole.
+- **Bildschirm im Spiel:** Windows schaltet den Bildschirm im Netzbetrieb nicht mehr selbst ab. Bleibt ein Spiel oder Video pausiert stehen, bleibt der Bildschirm an.
 
 ## Fehlerbehebung
 
 | Problem | Lösung |
 |---|---|
-| Nach der Anmeldung bleibt der Bildschirm schwarz | Strg+Alt+Entf → Task-Manager → „Neuen Task ausführen“ → `explorer.exe`. Dann `logs\waechter.log` ansehen. |
+| Nach der Anmeldung bleibt der Bildschirm schwarz | Strg+Alt+Entf → Task-Manager → „Neuen Task ausführen“ → `explorer.exe`. Das öffnet nur ein Ordnerfenster ohne Taskleiste, reicht aber für `logs\waechter.log`. Steht dort „Rückbau unvollständig“, `setup-console.ps1` erneut ausführen. |
 | Die Konsole startet immer wieder neu | `logs\konsole.log` nennt den Absturz, `logs\waechter.log` den Exit-Code. |
 | Windows startet im Desktop statt in der Konsole | `setup-console.ps1` erneut ausführen; es trägt den Wächter wieder als Shell ein. |
 | Browser bleibt gesperrt | Läuft Ratio VPN? Ist „Ratio Console erlauben“ an? Gibt es eine Verbindung im gewählten Land? |
 | Handy erreicht die Tastatur nicht | Handy im selben Netz? Netzwerk in Windows als privat eingestuft? Handy-Tastatur in den Einstellungen an? |
 | „Update ist nicht signiert“ | Dem Release fehlt eine gültige Signatur. Die Konsole installiert es nicht. |
-| Ton läuft dem Bild hinterher | Equalizer APO installieren, `setup-console.ps1` erneut ausführen, Verzögerung unter Einstellungen → Ton setzen. |
+| Ton läuft dem Bild hinterher | Equalizer APO installieren, Verzögerung unter Einstellungen → Ton setzen, dann `setup-console.ps1` erneut ausführen. |
 | „Kein Zugriff auf WLAN“ | Windows lässt Desktop-Apps nur mit Standortzugriff nach WLANs suchen: im Desktop-Modus unter Datenschutz und Sicherheit → Standort den Standortdienst und den Zugriff für Desktop-Apps einschalten. |
 | Nach einem neuen Bildmodus bleibt der Beamer schwarz | Nichts drücken: nach 15 Sekunden kommt der alte Modus zurück. |
 | Ein Spiel fehlt in der Bibliothek | Quelle in den Einstellungen an? Sonst über „Spiel hinzufügen“ manuell eintragen. |

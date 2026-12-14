@@ -124,6 +124,19 @@ public class PairingCodeTests
         if (first != second) Assert.False(pairing.TryRedeem(first));
         Assert.True(pairing.TryRedeem(second));
     }
+
+    [Fact]
+    public void Phone_RevokedCodeCannotBeRedeemed()
+    {
+        var clock = new FakeClock();
+        var pairing = new PairingCode(() => clock.Now);
+        string code = pairing.Renew();
+
+        pairing.Revoke();
+
+        Assert.Null(pairing.Current);
+        Assert.False(pairing.TryRedeem(code));
+    }
 }
 
 public class PhoneRequestGuardTests

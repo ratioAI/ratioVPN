@@ -31,6 +31,7 @@ public sealed class OnScreenKeyboard : UserControl, IActionHandler, ITextTarget
     public const double CaretWidth = 3;
     public const double CaretHeight = 30;
     public const double HintColumnMargin = 96;
+    public const double HintTextGap = 12;
     public const double CharFontSize = 26;
     public const double LabelFontSize = 20;
     public const double IconFontSize = 24;
@@ -203,7 +204,7 @@ public sealed class OnScreenKeyboard : UserControl, IActionHandler, ITextTarget
             if (ButtonMap.ToButton(hint.Action, layout) is not { } button) continue;
             var item = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, RowGap) };
             item.Children.Add(new ButtonGlyph { Label = ButtonMap.LabelFor(button, family) });
-            var text = new TextBlock { Text = hint.Text, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            var text = new TextBlock { Text = hint.Text, Margin = new Thickness(HintTextGap, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             text.SetResourceReference(StyleProperty, "Text.Label");
             text.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
             item.Children.Add(text);

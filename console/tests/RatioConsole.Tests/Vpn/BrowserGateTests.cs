@@ -17,7 +17,7 @@ public class BrowserGateTests
         var gate = new BrowserGate("DE");
         gate.PipeConnected(At(0));
         gate.Status(Snapshot(VpnState.Connected), At(0));
-        gate.LeaseGranted(Port);
+        gate.LeaseGranted(Port, At(0), hasServer: true);
         Assert.True(gate.State.IsOpen);
         return gate;
     }
@@ -32,7 +32,7 @@ public class BrowserGateTests
         Assert.Equal(BrowserGate.ReasonConnecting, gate.State.Reason);
 
         gate.Status(Snapshot(VpnState.Connecting), At(0.1));
-        gate.LeaseGranted(Port);
+        gate.LeaseGranted(Port, At(0.1), hasServer: true);
         Assert.Equal(new GateState(false, Port, BrowserGate.ReasonConnecting), gate.State);
 
         gate.Status(Snapshot(VpnState.Connected, "NL"), At(0.5));
@@ -92,7 +92,7 @@ public class BrowserGateTests
         gate.Status(Snapshot(VpnState.Connected), At(2));
         Assert.Equal(new GateState(false, null, BrowserGate.ReasonConnecting), gate.State);
 
-        gate.LeaseGranted(Port + 1);
+        gate.LeaseGranted(Port + 1, At(2), hasServer: true);
         Assert.Equal(new GateState(true, Port + 1, ""), gate.State);
     }
 
@@ -105,7 +105,7 @@ public class BrowserGateTests
         Assert.Equal(new GateState(false, null, BrowserGate.ReasonNotAllowed), gate.State);
 
         gate.Status(Snapshot(VpnState.Connected), At(1));
-        gate.LeaseGranted(Port);
+        gate.LeaseGranted(Port, At(1), hasServer: true);
         Assert.True(gate.State.IsOpen);
     }
 
@@ -134,7 +134,61 @@ public class BrowserGateTests
         Assert.Equal("NL", gate.Country);
 
         gate.Status(Snapshot(VpnState.Connected, "NL"), At(1));
-        gate.LeaseGranted(Port + 7);
+        gate.LeaseGranted(Port + 7, At(1), hasServer: true);
         Assert.Equal(new GateState(true, Port + 7, ""), gate.State);
     }
+
+    [Fact]
+    public void Gate_WaitsForAServerWhenTheLeaseHasNone()
+    {
+        var gate = new BrowserGate("DE");
+        gate.PipeConnected(At(0));
+        gate.Status(Snapshot(VpnState.Connected), At(0));
+
+        gate.LeaseGranted(Port, At(0.2), hasServer: false);
+        Assert.Equal(new GateState(false, Port, BrowserGate.ReasonConnecting), gate.State);
+
+        // Angefragt vor der Zuteilung: weiß noch nichts vom Proxy.
+        gate.Status(Snapshot(VpnState.Connected), At(0.1), Proxies(new BridgeProxy(Port, "DE", null, BridgeStates.Down)));
+        Assert.False(gate.State.IsOpen);
+
+        gate.Status(Snapshot(VpnState.Connecting), At(1), Proxies(new BridgeProxy(Port, "DE", null, BridgeStates.Down)));
+        Assert.False(gate.State.IsOpen);
+
+        gate.Status(Snapshot(VpnState.Connected), At(2), Proxies(new BridgeProxy(Port, "DE", "1", BridgeStates.Connected)));
+        Assert.Equal(new GateState(true, Port, ""), gate.State);
+    }
+
+    [Fact]
+    public void Gate_DropsTheLeaseWhenRatioVpnClosedTheProxy()
+    {
+        var gate = OpenGate();
+
+        // Angefragt, bevor die Zuteilung ankam: der Proxy darf darin noch fehlen.
+        gate.Status(Snapshot(VpnState.Connected), At(0), Proxies());
+        Assert.True(gate.HasLease);
+
+        gate.Status(Snapshot(VpnState.Connected), At(1), Proxies(new BridgeProxy(Port, "DE", "1", BridgeStates.Connected)));
+        Assert.True(gate.State.IsOpen);
+
+        gate.Status(Snapshot(VpnState.Connected), At(1.5), Proxies(new BridgeProxy(Port, "NL", "3", BridgeStates.Connected)));
+        Assert.False(gate.HasLease);
+        Assert.Equal(new GateState(false, null, BrowserGate.ReasonConnecting), gate.State);
+
+        gate.LeaseGranted(Port + 1, At(1.6), hasServer: true);
+        Assert.Equal(new GateState(true, Port + 1, ""), gate.State);
+    }
+
+    [Fact]
+    public void Gate_KeepsTheLeaseWithoutProxyList()
+    {
+        var gate = OpenGate();
+
+        gate.Status(Snapshot(VpnState.Connected), At(1));
+
+        Assert.True(gate.HasLease);
+        Assert.True(gate.State.IsOpen);
+    }
+
+    private static IReadOnlyList<BridgeProxy> Proxies(params BridgeProxy[] proxies) => proxies;
 }

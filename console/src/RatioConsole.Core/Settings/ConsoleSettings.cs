@@ -1,10 +1,11 @@
+using System.Text.Json.Serialization;
 using RatioConsole.Core.Input;
 using RatioConsole.Core.Library;
 
 namespace RatioConsole.Core.Settings;
 
 /// <summary>Alle Einstellungen der Konsole mit ihren Standardwerten (settings.json).</summary>
-public sealed class ConsoleSettings
+public sealed class ConsoleSettings : IJsonOnDeserialized
 {
     public InputSettings Input { get; set; } = new();
     public SoundSettings Sound { get; set; } = new();
@@ -15,6 +16,20 @@ public sealed class ConsoleSettings
     public StreamingSettings Streaming { get; set; } = new();
     public PowerSettings Power { get; set; } = new();
     public SystemSettings System { get; set; } = new();
+
+    /// <summary>Ein von Hand auf null gesetzter Bereich bekommt seine Standardwerte, statt jeden Start abstürzen zu lassen.</summary>
+    void IJsonOnDeserialized.OnDeserialized()
+    {
+        Input ??= new();
+        Sound ??= new();
+        Display ??= new();
+        Browser ??= new();
+        Vpn ??= new();
+        Library ??= new();
+        Streaming ??= new();
+        Power ??= new();
+        System ??= new();
+    }
 }
 
 public enum JoyConMode

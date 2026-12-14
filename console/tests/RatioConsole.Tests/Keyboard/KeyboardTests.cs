@@ -45,6 +45,20 @@ public class KeyboardLayoutTests
     }
 
     [Fact]
+    public void Layout_EveryPrintableAsciiCharIsReachable()
+    {
+        var outputs = Enum.GetValues<KeyboardLayer>()
+            .SelectMany(KeyboardLayout.Rows)
+            .SelectMany(r => r)
+            .Select(s => s.Key.Output)
+            .Where(o => o is { Length: 1 })
+            .Select(o => o![0])
+            .ToHashSet();
+
+        for (char c = ' '; c <= '~'; c++) Assert.True(outputs.Contains(c), $"'{c}' fehlt");
+    }
+
+    [Fact]
     public void Layout_AllLayersShareTheSameGeometry()
     {
         var letters = KeyboardLayout.Rows(KeyboardLayer.Letters);

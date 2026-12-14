@@ -36,6 +36,10 @@ public static class AddressParser
             : SearchEngines.SearchUrl(searchEngine, text);
     }
 
+    /// <summary>Absolute http- oder https-Adresse, etwa das Ziel eines neuen Fensters, das eine Seite öffnen will.</summary>
+    public static bool IsWebAddress(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && AllowedSchemes.Contains(uri.Scheme);
+
     /// <summary>Host (mit Punkt, localhost oder IP-Adresse) und optional Port; Pfad, Abfrage und Anker danach sind frei.</summary>
     private static bool LooksLikeHost(string text)
     {

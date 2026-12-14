@@ -8,7 +8,10 @@ using RatioConsole.Core.Diagnostics;
 
 namespace RatioConsole.App.Windows;
 
-/// <summary>Schreibt die Lippensynchron-Verzögerung in die Datei, die setup-console.ps1 in Equalizer APO eingebunden hat.</summary>
+/// <summary>
+/// Schreibt die Lippensynchron-Verzögerung in die Datei, die setup-console.ps1 in Equalizer APO eingebunden hat. Meist
+/// fehlt dem Konto dafür das Schreibrecht; dann trägt setup-console.ps1 den gespeicherten Wert bei seinem nächsten Lauf ein.
+/// </summary>
 public sealed class EqualizerApo : IEqualizerApo
 {
     private const string RegistryKey = @"SOFTWARE\EqualizerAPO";

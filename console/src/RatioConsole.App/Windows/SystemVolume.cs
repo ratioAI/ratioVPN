@@ -16,6 +16,7 @@ namespace RatioConsole.App.Windows;
 public sealed class SystemVolume : IVolumeControl
 {
     private const int Attempts = 2;
+    private const int FullPercent = 100;
 
     private readonly FileLog _log;
     private readonly DefaultDeviceWatcher _watcher = new();
@@ -25,11 +26,11 @@ public sealed class SystemVolume : IVolumeControl
     public SystemVolume(FileLog log) => _log = log;
 
     public VolumeState? Read() =>
-        Use(volume => new VolumeState((int)Math.Round(volume.MasterVolumeLevelScalar * 100), volume.Mute));
+        Use(volume => new VolumeState((int)Math.Round(volume.MasterVolumeLevelScalar * FullPercent), volume.Mute));
 
     public void SetPercent(int percent) => Use(volume =>
     {
-        volume.MasterVolumeLevelScalar = Math.Clamp(percent, 0, 100) / 100f;
+        volume.MasterVolumeLevelScalar = Math.Clamp(percent, 0, FullPercent) / (float)FullPercent;
         return true;
     });
 
