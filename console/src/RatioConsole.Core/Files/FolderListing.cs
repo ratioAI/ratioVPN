@@ -39,6 +39,7 @@ public static class FolderListing
     /// <exception cref="UnauthorizedAccessException">Der Ordner darf nicht gelesen werden.</exception>
     public static FolderContent List(string folder, IReadOnlyCollection<string> extensions)
     {
+        EnsureReadable(folder);
         var directory = new DirectoryInfo(folder);
         var folders = directory.EnumerateDirectories("*", FolderOptions)
             .Take(MaxEntries + 1)
@@ -53,6 +54,16 @@ public static class FolderListing
         var items = ByName(folders).Concat(ByName(files)).ToList();
         bool isTruncated = items.Count > MaxEntries;
         return new FolderContent(isTruncated ? items[..MaxEntries] : items, isTruncated);
+    }
+
+    /// <summary>
+    /// IgnoreInaccessible verschluckt auch ein Zugriffsverbot auf den Ordner selbst und liefert dann eine leere Liste.
+    /// Ohne diese Option wirft das Öffnen, und die Auswahl zeigt „Nicht lesbar“ statt „Leer“.
+    /// </summary>
+    private static void EnsureReadable(string folder)
+    {
+        using var probe = Directory.EnumerateFileSystemEntries(folder).GetEnumerator();
+        probe.MoveNext();
     }
 
     /// <summary>Bereite Laufwerke; ein Kartenleser ohne Karte oder ein getrenntes Netzlaufwerk fehlt einfach.</summary>
