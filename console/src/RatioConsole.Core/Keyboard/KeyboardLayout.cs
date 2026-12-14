@@ -87,7 +87,8 @@ public static class KeyboardLayout
     [
         Chars("1 2 3 4 5 6 7 8 9 0 €"),
         Chars("! \" # $ % & ' ( ) * +"),
-        Chars(", - . / : ; < = > ? _"),
+        // Der Punkt liegt schon in der unteren Reihe; an seiner Stelle steht der Gravis, den WLAN-Passwörter enthalten dürfen.
+        Chars(", - ` / : ; < = > ? _"),
         [new(KeyKind.Text, "www.", WideKeyUnits), .. Chars("[ ] { } \\ | ~ ^"), Backspace()],
         BottomRow("ABC"),
     ];
