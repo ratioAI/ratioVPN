@@ -18,7 +18,7 @@ EN: The uninstaller also removes the “Ratio VPN Hintergrund” task; after an 
 ### Details
 
 - Im Hintergrundmodus greifen Fenster-Regeln und Automatik-Regeln mit Fenstertitel nicht: SYSTEM sieht die Fenster der angemeldeten Benutzer nicht. Blockaden der Automatik für solche Regeln bleiben dort, bis das Programm endet.
-- Solange „Ratio Console erlauben“ an ist, kann jedes Programm auf dem PC einen geöffneten Proxy nutzen.
+- Solange „Ratio Console erlauben“ an ist, kann jedes Programm eines angemeldeten Benutzers über die Pipe Verbindungen und Kill-Switch steuern, und jedes Programm auf dem PC kann einen geöffneten Proxy nutzen.
 - Automatik, Länderwahl, DNS-Wahl und IP-Prüfung laufen jetzt in einem eigenen Takt ohne Fenster, den Oberfläche und Hintergrund gemeinsam nutzen.
 - Das Protokoll der Pipe steht in `docs/console-bridge.md`.
 

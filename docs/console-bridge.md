@@ -4,10 +4,10 @@ Ratio Console (die Konsolen-Oberfläche für einen eigenen Spiele-PC) steuert Ra
 
 ## Freigabe
 
-- Pipe und Proxy laufen immer mit, solange Ratio VPN läuft (mit Oberfläche oder im Hintergrundmodus).
+- Die Pipe läuft immer mit, solange Ratio VPN läuft (mit Oberfläche oder im Hintergrundmodus). Proxys öffnen sich nur auf Anfrage (`assign`).
 - Ohne **„Ratio Console erlauben“** (Einstellungen, standardmäßig aus) beantwortet Ratio VPN nur `hello`; jede andere Anfrage bekommt den Fehler `disabled`. Wird die Freigabe ausgeschaltet, schließen sich alle Proxys sofort.
 - `RatioVPN.exe --hintergrund-einrichten` schaltet die Freigabe ein.
-- Solange die Freigabe an ist, kann jedes Programm auf diesem PC einen geöffneten Proxy nutzen. Auf dem Konsolen-PC ist das gewollt.
+- Die Pipe prüft nicht, welches Programm verbindet. Solange die Freigabe an ist, kann jedes Programm eines angemeldeten Benutzers alle Anfragen stellen (also auch den Kill-Switch ausschalten), und jedes Programm auf diesem PC kann einen geöffneten Proxy nutzen. Auf dem Konsolen-PC ist das gewollt.
 
 ## Pipe
 

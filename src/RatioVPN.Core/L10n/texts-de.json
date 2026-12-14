@@ -169,7 +169,7 @@
   "settings.autostartFailed": "Autostart konnte nicht geändert werden.",
   "settings.beta": "Beta-Updates: auch Vorabversionen anbieten",
   "settings.consoleBridge": "Ratio Console erlauben",
-  "settings.consoleBridgeText": "Ratio Console darf dann Verbindungen und Kill-Switch steuern und ihren Browser über ein Land leiten. Solange das an ist, kann jedes Programm auf diesem PC den lokalen Proxy nutzen.",
+  "settings.consoleBridgeText": "Ratio Console darf dann Verbindungen und Kill-Switch steuern und ihren Browser über ein Land leiten. Dasselbe darf jedes Programm eines angemeldeten Benutzers auf diesem PC, und jedes Programm hier kann einen geöffneten Proxy nutzen. Auf einem gemeinsam genutzten PC besser aus lassen.",
   "settings.diagnostics": "Diagnose exportieren",
   "settings.diagnosticsTip": "Speichert ein Zip mit Protokollen, Version und Windows-Version – ohne Schlüssel und ohne Konfigurationsdateien. Praktisch für Fehlermeldungen.",
   "settings.dnsText": "DNS-Anfragen laufen durch einen verbundenen Tunnel. Mit eigenem DNS-Filter im Heimnetz (z. B. Pi-hole) ausschalten.",

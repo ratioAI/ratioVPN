@@ -169,7 +169,7 @@
   "settings.autostartFailed": "Autostart could not be changed.",
   "settings.beta": "Beta updates: also offer pre-release versions",
   "settings.consoleBridge": "Allow Ratio Console",
-  "settings.consoleBridgeText": "Ratio Console may then control connections and the kill switch and route its browser through a country. While this is on, any program on this PC can use the local proxy.",
+  "settings.consoleBridgeText": "Ratio Console may then control connections and the kill switch and route its browser through a country. Any program of a signed-in user on this PC may do the same, and any program here can use an open proxy. Best left off on a shared PC.",
   "settings.diagnostics": "Export diagnostics",
   "settings.diagnosticsTip": "Saves a zip with logs, version and Windows version – without keys and without configuration files. Handy for bug reports.",
   "settings.dnsText": "DNS lookups go through a connected tunnel. Turn this off if you run your own DNS filter at home (e.g. Pi-hole).",
