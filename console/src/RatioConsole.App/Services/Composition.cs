@@ -59,6 +59,8 @@ public static class Composition
         context.HomeRows.Add(new SystemRowSource(context));
         AttachKeyboard(context);
         AttachPhoneKeyboard(context, window);
+        // Auch in der Demo: die Seite legt dort kein WebView an und bewegt keinen Zeiger.
+        context.Browser = new BrowserService(context);
         window.Navigate(new HomePage(context));
     }
 
