@@ -53,6 +53,9 @@ internal sealed class PreviewHarness
         // Zweimal: Reihen bauen sich nach dem ersten Layout noch einmal auf und setzen dabei den Fokus.
         Pump();
         Pump();
+        // Das Aktivieren kann den Fokus aufs Fenster legen; die Seite setzt ihn deshalb noch einmal, damit jeder Druck zählt.
+        Context.Navigator.CurrentPage?.OnShown();
+        Pump();
     }
 
     /// <summary>Simuliert Tastendrücke, als kämen sie vom Controller.</summary>
