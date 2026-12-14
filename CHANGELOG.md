@@ -3,6 +3,25 @@
 Alle nennenswerten Änderungen an Ratio VPN. Versionen folgen [SemVer](https://semver.org/lang/de/).
 Die Zeilen nach „EN:“ sind die englische Kurzfassung; beide erscheinen in der App als Update-Hinweis.
 
+## [Unreleased]
+
+- Anbindung von Ratio Console: Named Pipe `ratiovpn-control` für Status, Verbinden, einen Proxy je Land, Kill-Switch und Ereignisse. Sie wirkt nur mit dem neuen Schalter „Ratio Console erlauben“ (standardmäßig aus).
+- Lokaler SOCKS5-Proxy auf 127.0.0.1, an ein Land gebunden: Namen über den DNS-Server des Tunnels, jede Verbindung über eine Port-Regel durch den Tunnel, ohne verbundenen Tunnel geht nichts hinaus. Fällt der Server aus, wechselt der Proxy innerhalb des Landes.
+- Hintergrundmodus für den Konsolen-PC: `--hintergrund-einrichten` legt die Aufgabe „Ratio VPN Hintergrund“ an (als SYSTEM beim Systemstart, ohne Fenster), die Einstellungen liegen dann in `%ProgramData%\RatioVPN`. Die Oberfläche übernimmt beim Öffnen und gibt beim Schließen zurück; `--hintergrund-entfernen` macht alles rückgängig.
+- Der Deinstaller entfernt auch die Aufgabe „Ratio VPN Hintergrund“; nach einem Update startet der Hintergrund wieder.
+
+EN: Ratio Console bridge: named pipe `ratiovpn-control` for status, connecting, a proxy per country, kill switch and events. It only works with the new switch “Allow Ratio Console” (off by default).
+EN: Local SOCKS5 proxy on 127.0.0.1 bound to a country: names resolved through the tunnel's DNS server, every connection goes through the tunnel via a port rule, nothing leaves without a connected tunnel. If the server fails, the proxy switches within the country.
+EN: Background mode for the console PC: `--hintergrund-einrichten` creates the task “Ratio VPN Hintergrund” (SYSTEM, at startup, no window) and moves the settings to `%ProgramData%\RatioVPN`. The UI takes over when opened and hands back when closed; `--hintergrund-entfernen` undoes everything.
+EN: The uninstaller also removes the “Ratio VPN Hintergrund” task; after an update the background starts again.
+
+### Details
+
+- Im Hintergrundmodus greifen Fenster-Regeln und Automatik-Regeln mit Fenstertitel nicht: SYSTEM sieht die Fenster der angemeldeten Benutzer nicht.
+- Solange „Ratio Console erlauben“ an ist, kann jedes Programm auf dem PC einen geöffneten Proxy nutzen.
+- Automatik, Länderwahl, DNS-Wahl und IP-Prüfung laufen jetzt in einem eigenen Takt ohne Fenster, den Oberfläche und Hintergrund gemeinsam nutzen.
+- Das Protokoll der Pipe steht in `docs/console-bridge.md`.
+
 ## [3.0.0] – 2026-12-11
 
 - Ratio VPN ist jetzt für alle da: kostenlos, alle Funktionen, kein Konto, keine Telemetrie.
