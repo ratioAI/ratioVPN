@@ -6,7 +6,7 @@
   "about.title": "About",
   "about.trademark": "Compatible with WireGuard®. WireGuard is a registered trademark of Jason A. Donenfeld.",
   "about.windivert": "Packet redirection: WinDivert © basil00, LGPL v3",
-  "app.backgroundRunning": "Ratio VPN is running in the background for Ratio Console and did not stop.\nPlease start it again in a few seconds.",
+  "app.backgroundRunning": "The Ratio VPN background (for Ratio Console) has still not stopped after a minute.\nPlease restart the PC.",
   "app.divertLoad": "WinDivert.dll could not be loaded.",
   "app.divertMissing": "WinDivert.dll / WinDivert64.sys are missing next to RatioVPN.exe – programs cannot be redirected.",
   "app.machineUntrusted": "Background mode is set up, but {0} is no longer restricted to SYSTEM and administrators (for example after “Continue” in Explorer). Ratio VPN therefore uses the settings from your profile, and the background for Ratio Console does not start. Fix: run RatioVPN.exe --hintergrund-einrichten again as administrator; the settings there are kept.",

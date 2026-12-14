@@ -105,13 +105,31 @@ begin
   Result := '';
 end;
 
-{ Hintergrund für Ratio Console nach einem Update wieder starten (gibt es die Aufgabe nicht, scheitert der Aufruf folgenlos). }
-procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Installed: Boolean;
+
+{ Hintergrund für Ratio Console wieder starten (gibt es die Aufgabe nicht, scheitert der Aufruf folgenlos). }
+procedure StartBackground;
 var
   rc: Integer;
 begin
+  Exec(ExpandConstant('{sys}\schtasks.exe'), '/Run /TN "Ratio VPN Hintergrund"', '', SW_HIDE, ewWaitUntilTerminated, rc);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
   if CurStep = ssPostInstall then
-    Exec(ExpandConstant('{sys}\schtasks.exe'), '/Run /TN "Ratio VPN Hintergrund"', '', SW_HIDE, ewWaitUntilTerminated, rc);
+  begin
+    Installed := True;
+    StartBackground;
+  end;
+end;
+
+{ Abgebrochen, etwa ein Update aus Ratio VPN heraus: Die Oberfläche hat sich schon beendet, also übernimmt der Hintergrund.
+  Läuft Ratio VPN noch (Installer von Hand gestartet), bleibt es dabei. }
+procedure DeinitializeSetup;
+begin
+  if not Installed and not CheckForMutexes('Global\RatioVPN_SingleInstance') then StartBackground;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

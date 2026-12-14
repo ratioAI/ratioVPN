@@ -20,8 +20,10 @@ public partial class App : Application
     private const string ShowEventName = "Global\\RatioVPN_Show";
     internal const string ExitEventName = "Global\\RatioVPN_Exit";
     private const string LogFileName = "fehler.log";
-    /// <summary>So lange wartet eine neue Instanz, bis die laufende (alte Version oder Hintergrund) sich beendet hat.</summary>
+    /// <summary>So lange wartet eine neue Instanz, bis eine laufende alte Version sich beendet hat.</summary>
     private static readonly TimeSpan TakeOverTimeout = TimeSpan.FromSeconds(15);
+    /// <summary>So lange wartet die Oberfläche auf den Hintergrund, der das Signal zum Beenden schon angenommen hat.</summary>
+    private static readonly TimeSpan BackgroundStopTimeout = TimeSpan.FromMinutes(1);
     private EventWaitHandle? _exitEvent;
 
     private Mutex? _mutex;
@@ -31,6 +33,7 @@ public partial class App : Application
     private RatioVPN.Core.Windows.DnsQueryWatcher? _dnsWatcher;
     private MainWindow? _window;
     private bool _exiting;
+    private bool _systemShuttingDown;
     private RatioVPN.Core.Update.HttpUpdateTransport? _updateHttp;
     private ConsoleBridge? _bridge;
     private BackgroundMode? _background;
@@ -42,19 +45,8 @@ public partial class App : Application
     {
         base.OnStartup(e);
         DispatcherUnhandledException += OnUnhandled;
-        AppDomain.CurrentDomain.UnhandledException += (_, ex) => Crash("Hintergrund", ex.ExceptionObject?.ToString() ?? "unbekannt");
-
-        // Einrichtung des Hintergrundmodus (Setup-Skript der Konsole): erledigen und beenden, keine zweite Instanz
-        if (e.Args.Contains(BackgroundSetup.InstallArgument, StringComparer.OrdinalIgnoreCase))
-        {
-            ExitWith(BackgroundSetup.Install());
-            return;
-        }
-        if (e.Args.Contains(BackgroundSetup.RemoveArgument, StringComparer.OrdinalIgnoreCase))
-        {
-            ExitWith(BackgroundSetup.Remove());
-            return;
-        }
+        AppDomain.CurrentDomain.UnhandledException += OnCrash;
+        if (RunBackgroundSetup(e.Args)) return;
 
         var settings = FindSettings();
         // Sprache vor dem ersten Text festlegen: Einstellung, sonst Windows-Sprache
@@ -82,13 +74,7 @@ public partial class App : Application
         _mutex = new Mutex(true, MutexName, out bool first);
         if (!first && BackgroundMode.RequestStop())
         {
-            // Der Hintergrund (Ratio Console) läuft: er beendet sich, die Oberfläche übernimmt samt Pipe.
-            if (!WaitForMutex(_mutex, TakeOverTimeout))
-            {
-                MessageBox.Show(L.T("app.backgroundRunning"), "Ratio VPN", MessageBoxButton.OK, MessageBoxImage.Warning);
-                Shutdown();
-                return;
-            }
+            if (!TakeOverFromBackground(_mutex)) return;
         }
         else if (!first)
         {
@@ -244,13 +230,35 @@ public partial class App : Application
                 MessageBox.Show(L.T("update.startFailed", ex.Message), "Ratio VPN", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
-            // Den Hintergrund startet der Installer nach dem Austausch der Dateien selbst.
+            // Den Hintergrund startet der Installer nach dem Austausch der Dateien selbst, auch wenn er abgebrochen wird.
             Quit(restartBackground: false);
         };
         vm.RefreshFast();
 
         bool minimized = e.Args.Any(a => a.Equals("--minimized", StringComparison.OrdinalIgnoreCase)) || _controller.Settings.StartMinimized;
         if (!minimized || banner != null) _window.Show();
+    }
+
+    /// <summary>Einrichtung des Hintergrundmodus (Setup-Skript der Konsole): erledigen und beenden, keine zweite Instanz.</summary>
+    private bool RunBackgroundSetup(string[] args)
+    {
+        if (args.Contains(BackgroundSetup.InstallArgument, StringComparer.OrdinalIgnoreCase)) ExitWith(BackgroundSetup.Install());
+        else if (args.Contains(BackgroundSetup.RemoveArgument, StringComparer.OrdinalIgnoreCase)) ExitWith(BackgroundSetup.Remove());
+        else return false;
+        return true;
+    }
+
+    /// <summary>
+    /// Der Hintergrund (Ratio Console) beendet sich, die Oberfläche übernimmt samt Pipe. Er hat das Signal schon angenommen und
+    /// startet nicht von selbst neu: Gibt die Oberfläche zu früh auf, liefe danach keiner von beiden.
+    /// </summary>
+    private bool TakeOverFromBackground(Mutex mutex)
+    {
+        if (WaitForMutex(mutex, BackgroundStopTimeout)) return true;
+        Log($"Hintergrund hat sich nach {BackgroundStopTimeout.TotalSeconds:0} s nicht beendet");
+        MessageBox.Show(L.T("app.backgroundRunning"), "Ratio VPN", MessageBoxButton.OK, MessageBoxImage.Warning);
+        Shutdown();
+        return false;
     }
 
     /// <summary>Läuft gerade eine andere RatioVPN.exe (anderer Pfad oder anderer Build)?</summary>
@@ -367,14 +375,37 @@ public partial class App : Application
         Shutdown(exitCode);
     }
 
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        base.OnSessionEnding(e);
+        _systemShuttingDown = e.ReasonSessionEnding == ReasonSessionEnding.Shutdown;
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
+        bool handBack = HandsBackOnExit();
+        // Die Pipe zuerst schließen, damit der Hintergrund sie gleich übernehmen kann.
+        if (handBack) _bridge?.Stop();
         // Sicherheitsnetz: Paketumleitung immer beenden, sonst wäre Verkehr blockiert.
         try { _controller?.Dispose(); } catch { }
         _background?.Stop();
         _tray?.Dispose();
         try { _mutex?.ReleaseMutex(); } catch { }
+        if (handBack) StartBackgroundTask();
         base.OnExit(e);
+    }
+
+    /// <summary>
+    /// Endet die Oberfläche ohne „Beenden“ (Abmelden, etwa zurück ins Konto „Konsole“), muss der Hintergrund trotzdem wieder
+    /// übernehmen, sonst bliebe Ratio Console bis zum Neustart ohne VPN. Beim Herunterfahren übernimmt der nächste Systemstart.
+    /// </summary>
+    private bool HandsBackOnExit() => _controller != null && !_exiting && !_systemShuttingDown && FindSettings().IsMachine;
+
+    /// <summary>Stürzt die Oberfläche ab, übernimmt der Hintergrund; die Instanz-Sperre wird mit dem Prozess frei.</summary>
+    private void OnCrash(object sender, UnhandledExceptionEventArgs e)
+    {
+        Crash("Hintergrund", e.ExceptionObject?.ToString() ?? "unbekannt");
+        if (_controller != null && !_exiting && FindSettings().IsMachine) StartBackgroundTask();
     }
 
     /// <summary>Absturz festhalten: absturz.log mit Version und Windows-Version, zusätzlich im normalen Protokoll.</summary>
