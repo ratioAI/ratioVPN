@@ -21,7 +21,8 @@ public interface ILibraryScanner
 {
     GameSource Source { get; }
 
-    IEnumerable<GameEntry> Scan();
+    /// <summary>Übersprungene Einträge kommen nach <paramref name="problems"/>, damit ein kaputter Eintrag nicht die ganze Quelle kostet.</summary>
+    IEnumerable<GameEntry> Scan(ICollection<ScanProblem> problems);
 }
 
 /// <summary>Lesezugriff auf Dateien, damit Scanner mit Beispieldateien getestet werden können.</summary>

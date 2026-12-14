@@ -31,6 +31,15 @@ public static class Foreground
     public static bool IsForeground(Window window) =>
         GetForegroundWindow() == new WindowInteropHelper(window).Handle;
 
+    /// <summary>Prozess des Fensters im Vordergrund; null, wenn keines vorn ist (etwa während einer UAC-Abfrage).</summary>
+    public static int? ForegroundProcessId()
+    {
+        var handle = GetForegroundWindow();
+        if (handle == IntPtr.Zero) return null;
+        GetWindowThreadProcessId(handle, out uint processId);
+        return processId == 0 ? null : (int)processId;
+    }
+
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
 
@@ -41,6 +50,9 @@ public static class Foreground
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
 
     [DllImport("user32.dll")]
     private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);

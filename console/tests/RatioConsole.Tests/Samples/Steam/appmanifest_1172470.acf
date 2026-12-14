@@ -1,0 +1,37 @@
+"AppState"
+{
+	"appid"		"1172470"
+	"universe"		"1"
+	"LauncherPath"		"C:\\Program Files (x86)\\Steam\\steam.exe"
+	"name"		"Apex Legends"
+	"StateFlags"		"4"
+	"installdir"		"Apex Legends"
+	"LastUpdated"		"1733912345"
+	"LastPlayed"		"1733998765"
+	"SizeOnDisk"		"9876543210"
+	"StagingSize"		"0"
+	"buildid"		"16612345"
+	"LastOwner"		"76561198000000000"
+	"DownloadType"		"1"
+	"UpdateResult"		"0"
+	"BytesToDownload"		"0"
+	"BytesDownloaded"		"0"
+	"AutoUpdateBehavior"		"0"
+	"AllowOtherDownloadsWhileRunning"		"0"
+	"ScheduledAutoUpdate"		"0"
+	"InstalledDepots"
+	{
+		"1172471"
+		{
+			"manifest"		"7203462918364821904"
+			"size"		"9876543210"
+		}
+	}
+	"UserConfig"
+	{
+		"language"		"german"
+	}
+	"MountedConfig"
+	{
+		"language"		"german"
+	}

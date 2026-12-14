@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DiPManifest version="4.0">
+  <buildMetaData>
+    <featureFlags autoUpdateEnabled="1" treatUpdatesAsMandatory="0" useGameVersionFromManifestEnabled="1" forceTouchupInstallerAfterUpdate="0" enableDifferentialUpdate="1"/>
+    <requirements osMin="10.0" osReqs64Bit="1"/>
+    <gameVersion version="1.0.112.43781"/>
+  </buildMetaData>
+  <contentIDs>
+    <contentID>Origin.OFR.50.0004390</contentID>
+    <contentID>Origin.OFR.50.0004391</contentID>
+    <contentID>Origin.OFR.50.0004392</contentID>
+  </contentIDs>
+  <gameTitles>
+    <gameTitle locale="de_DE">Battlefield™ 2042</gameTitle>
+    <gameTitle locale="en_US">Battlefield™ 2042</gameTitle>
+  </gameTitles>
+  <installMetaData>
+    <InstallLocation>[HKEY_LOCAL_MACHINE\SOFTWARE\EA Games\Battlefield 2042\Install Dir]</InstallLocation>
+  </installMetaData>
+  <runtime>
+    <launcher uid="98e1f6d9-6a1b-4c3e-9d5e-2f7a8b0c1d2e">
+      <filePath>[HKEY_LOCAL_MACHINE\SOFTWARE\EA Games\Battlefield 2042\Install Dir]BF2042.exe</filePath>
+      <trial>0</trial>
+      <requires64BitOS>1</requires64BitOS>
+    </launcher>
+  </runtime>
+  <touchup>
+    <filePath>[HKEY_LOCAL_MACHINE\SOFTWARE\EA Games\Battlefield 2042\Install Dir]__Installer\Touchup.exe</filePath>
+    <parameters>install -locale {locale} -installPath {installLocation} -autologging</parameters>
+  </touchup>
+</DiPManifest>

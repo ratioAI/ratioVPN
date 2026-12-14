@@ -35,6 +35,8 @@ public static class Icons
     public const string Speaker = "\uE7F5";
     public const string Add = "\uE710";
     public const string Folder = "\uE8B7";
+    public const string Drive = "\uEDA2";
+    public const string Delete = "\uE74D";
     public const string App = "\uE8A5";
     public const string Download = "\uE896";
     public const string Info = "\uE946";

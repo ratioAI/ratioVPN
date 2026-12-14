@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<game manifestVersion="3.0">
+  <metadata>
+    <localeInfo locale="de_DE">
+      <title>Die Sims™ 4</title>
+    </localeInfo>
+  </metadata>
+  <contentIDs>
+    <contentID>
+      SIMS4.OFF.SOLP.0x0000000000030553
+    </contentID>
+  </contentIDs>
+</game>

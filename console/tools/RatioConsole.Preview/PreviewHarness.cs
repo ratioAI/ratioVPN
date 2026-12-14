@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -16,6 +17,9 @@ namespace RatioConsole.Preview;
 /// <summary>Baut die Konsole mit Demo-Diensten in einem unsichtbaren Fenster und speichert Bilder davon.</summary>
 internal sealed class PreviewHarness
 {
+    /// <summary>Obergrenze für Hintergrundarbeit einer Szene (Ordner lesen); sonst hinge die CI.</summary>
+    private static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(20);
+
     public PreviewHarness(string tempRoot)
     {
         var paths = new AppPaths(tempRoot);
@@ -54,6 +58,19 @@ internal sealed class PreviewHarness
             Context.Input.Dispatch(action);
             Pump();
         }
+    }
+
+    /// <summary>Lässt den UI-Thread laufen, bis eine Aufgabe fertig ist, die im Hintergrund liest und dann die Oberfläche füllt.</summary>
+    public static void WaitFor(Task task)
+    {
+        var deadline = DateTime.UtcNow + WaitTimeout;
+        while (!task.IsCompleted)
+        {
+            if (DateTime.UtcNow > deadline) throw new TimeoutException("Die Szene wartet zu lange auf Hintergrundarbeit.");
+            Pump();
+        }
+        task.GetAwaiter().GetResult();
+        Pump();
     }
 
     /// <summary>Lässt Layout, Bindungen und Rendern laufen (ohne Application.Run).</summary>

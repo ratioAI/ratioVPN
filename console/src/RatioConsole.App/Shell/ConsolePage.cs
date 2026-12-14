@@ -60,6 +60,9 @@ public abstract class ConsolePage : UserControl, IActionHandler
         if (Keyboard.FocusedElement is DependencyObject focused && IsAncestorOf(focused)) _lastFocused = (IInputElement)focused;
     }
 
+    /// <summary>Oberste Seite ohne Blatt darüber; gilt auch während eines Spiels, wenn das Fenster gerade nicht aktiv ist.</summary>
+    protected bool IsInFront => Context.Navigator.CurrentPage == this && Context.Navigator.CurrentSheet is null;
+
     /// <summary>Element, das beim ersten Anzeigen den Fokus bekommt; null = das oberste linke.</summary>
     protected virtual FrameworkElement? DefaultFocus() => null;
 

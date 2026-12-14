@@ -38,6 +38,7 @@ public static class Composition
             ReduceMotion = reduceMotion,
         };
         context.CreateSettingsPage = () => new PlaceholderPage(context, "Einstellungen", Icons.Settings);
+        LibraryModule.Register(context, demo);
         return context;
     }
 
@@ -45,6 +46,7 @@ public static class Composition
     public static void Attach(ConsoleContext context, MainWindow window)
     {
         context.Input = new InputRouter(context, window);
+        LibraryModule.Attach(context, window);
         context.HomePressed = () =>
         {
             window.Activate();
