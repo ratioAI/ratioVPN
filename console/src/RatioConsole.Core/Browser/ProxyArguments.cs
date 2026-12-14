@@ -8,11 +8,21 @@ namespace RatioConsole.Core.Browser;
 /// </summary>
 public static class ProxyArguments
 {
-    public static string ForPort(int port)
+    private const string HostResolverRules = "MAP * ~NOTFOUND , EXCLUDE 127.0.0.1";
+    private const string HostResolverSwitch = "--host-resolver-rules=";
+    private const string WebRtcPolicy = "--force-webrtc-ip-handling-policy=disable_non_proxied_udp";
+
+    /// <summary>Eine Zeile für WebView2; der Wert mit Leerzeichen steht in Anführungszeichen.</summary>
+    public static string ForPort(int port) =>
+        $"{ProxyServer(port)} {HostResolverSwitch}\"{HostResolverRules}\" {WebRtcPolicy}";
+
+    /// <summary>Einzelne Argumente für ProcessStartInfo.ArgumentList (Edge), die selbst Anführungszeichen setzt.</summary>
+    public static IReadOnlyList<string> ForArgumentList(int port) =>
+        [ProxyServer(port), HostResolverSwitch + HostResolverRules, WebRtcPolicy];
+
+    private static string ProxyServer(int port)
     {
         if (port is < BridgeMessages.MinPort or > BridgeMessages.MaxPort) throw new ArgumentOutOfRangeException(nameof(port));
-        return $"--proxy-server=socks5://127.0.0.1:{port} "
-            + "--host-resolver-rules=\"MAP * ~NOTFOUND , EXCLUDE 127.0.0.1\" "
-            + "--force-webrtc-ip-handling-policy=disable_non_proxied_udp";
+        return $"--proxy-server=socks5://127.0.0.1:{port}";
     }
 }

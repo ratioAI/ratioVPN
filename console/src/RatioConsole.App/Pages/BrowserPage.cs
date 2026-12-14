@@ -89,11 +89,15 @@ public sealed partial class BrowserPage : ConsolePage
 
     private static DateTimeOffset Now => DateTimeOffset.UtcNow;
 
-    /// <summary>Ohne Adresse die Startansicht; eine Adresse kommt in den aktiven Tab, wenn er leer ist, sonst in einen neuen.</summary>
+    /// <summary>
+    /// Ohne Adresse die Startansicht; eine Adresse kommt in den aktiven Tab, wenn er leer ist, sonst in einen neuen.
+    /// Eine TV-Oberfläche, die schon offen ist, kommt nach vorn und läuft dort weiter.
+    /// </summary>
     public void Open(string? url, BrowserMode mode)
     {
         string? address = url is null ? null : AddressParser.ToUrl(url, Context.Settings.Browser.SearchEngine);
         if (address is null) ShowBlankTab();
+        else if (mode == BrowserMode.Tv && _tabs.FindTv(address) is { } openTv) _tabs.Select(openTv.Id);
         else if (_tabs.Active.IsBlank) LoadIntoBlankTab(address, mode == BrowserMode.Tv);
         else OpenInNewTab(address, mode == BrowserMode.Tv);
         ActiveTabChanged();

@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using RatioConsole.App.Theme;
 using RatioConsole.Core.Input;
 using RatioConsole.Core.Library;
+using RatioConsole.Core.Streaming;
 using RatioConsole.Core.Vpn;
 
 namespace RatioConsole.App.Services.Demo;
@@ -142,6 +144,23 @@ public sealed class DemoBrowser : IBrowserService
     public string? LastUrl { get; private set; }
 
     public void Open(string? url = null, BrowserMode mode = BrowserMode.Normal) => LastUrl = url;
+}
+
+/// <summary>Streaming für Vorschau und „--demo“: startet kein Edge; YouTube öffnet den Browser, der in der Demo nichts lädt.</summary>
+public sealed class DemoStreamingLauncher : IStreamingLauncher
+{
+    private readonly ConsoleContext _context;
+
+    public DemoStreamingLauncher(ConsoleContext context) => _context = context;
+
+    public bool IsStreaming => false;
+
+    public Task LaunchAsync(StreamingTile tile)
+    {
+        if (tile.Launch == StreamingLaunch.BrowserTv) _context.Browser.Open(tile.Url, BrowserMode.Tv);
+        else _context.Navigator.ShowToast($"Demo: {tile.Title} in Edge", Icons.Movie);
+        return Task.CompletedTask;
+    }
 }
 
 public sealed class DemoKeyboard : IKeyboardService

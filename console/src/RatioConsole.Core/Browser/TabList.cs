@@ -73,10 +73,19 @@ public sealed class TabList
         return index < 0 ? null : _tabs[index];
     }
 
+    /// <summary>Ein TV-Tab auf demselben Host; die Streaming-Kachel wechselt dorthin, statt einen zweiten zu öffnen.</summary>
+    public BrowserTab? FindTv(string url)
+    {
+        if (HostOf(url) is not { } host) return null;
+        return _tabs.FirstOrDefault(t => t.IsTv && t.Url is not null && string.Equals(HostOf(t.Url), host, StringComparison.OrdinalIgnoreCase));
+    }
+
     private int IndexOf(int id) => _tabs.FindIndex(t => t.Id == id);
+
+    private static string? HostOf(string url) => Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Host.Length > 0 ? uri.Host : null;
 
     private BrowserTab NewTab(string? url, bool isTv) => new(++_lastId, url, url is null ? BrowserTab.BlankTitle : TitleFor(url), isTv);
 
     /// <summary>Bis die Seite ihren Titel meldet, steht der Hostname im Tab; Adressen ohne Host (about:blank) bleiben ganz.</summary>
-    public static string TitleFor(string url) => Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Host.Length > 0 ? uri.Host : url;
+    public static string TitleFor(string url) => HostOf(url) ?? url;
 }

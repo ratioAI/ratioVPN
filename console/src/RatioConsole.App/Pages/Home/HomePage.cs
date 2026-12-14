@@ -34,6 +34,8 @@ public sealed class HomePage : ConsolePage
     private readonly TranslateTransform _rowsShift = new();
     private readonly List<RowView> _rows = [];
     private HomeTileModel? _focusedModel;
+    private string? _focusedRowKey;
+    private int _focusedIndex;
     private RowView? _activeRow;
     private bool _rebuildPending;
 
@@ -98,7 +100,17 @@ public sealed class HomePage : ConsolePage
         }
     }
 
-    protected override FrameworkElement? DefaultFocus() => _rows.FirstOrDefault()?.Tiles.FirstOrDefault().Tile;
+    protected override FrameworkElement? DefaultFocus() => LastFocusedTile() ?? _rows.FirstOrDefault()?.Tiles.FirstOrDefault().Tile;
+
+    /// <summary>Die zuletzt gewählte Kachel nach einem Neuaufbau; ist sie weg (ausgeblendet), die an ihrer Stelle in der Reihe.</summary>
+    private Tile? LastFocusedTile()
+    {
+        if (_focusedModel is null) return null;
+        var same = _rows.SelectMany(r => r.Tiles).FirstOrDefault(t => t.Model.Key == _focusedModel.Key).Tile;
+        if (same is not null) return same;
+        var row = _rows.FirstOrDefault(r => r.Model.Key == _focusedRowKey);
+        return row is null ? null : row.Tiles[Math.Min(_focusedIndex, row.Tiles.Count - 1)].Tile;
+    }
 
     private void ScheduleRebuild()
     {
@@ -113,7 +125,6 @@ public sealed class HomePage : ConsolePage
 
     private void Rebuild()
     {
-        string? focusedKey = _focusedModel?.Key;
         _rows.Clear();
         _rowsPanel.Children.Clear();
         foreach (var source in Context.HomeRows.OrderBy(s => s.Order))
@@ -126,15 +137,18 @@ public sealed class HomePage : ConsolePage
                 _rowsPanel.Children.Add(row);
             }
         }
-        if (focusedKey is null || !IsLoaded) return;
-        var again = _rows.SelectMany(r => r.Tiles).FirstOrDefault(t => t.Model.Key == focusedKey).Tile;
-        Dispatcher.BeginInvoke(new Action(() => (again ?? DefaultFocus())?.Focus()), System.Windows.Threading.DispatcherPriority.Loaded);
+        // Unter einem Blatt bleibt der Fokus im Blatt; OnShown holt die Kachel zurück, sobald es zu ist.
+        if (_focusedModel is null || !IsLoaded || Context.Navigator.CurrentSheet is not null) return;
+        Dispatcher.BeginInvoke(new Action(() => DefaultFocus()?.Focus()), System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
     private void OnTileFocused(RowView row, Tile tile, HomeTileModel model)
     {
         bool hintsChange = _focusedModel?.ShowOptions is null != model.ShowOptions is null || _focusedModel?.ActionText != model.ActionText;
+        int index = row.Tiles.FindIndex(t => t.Tile == tile);
         _focusedModel = model;
+        _focusedRowKey = row.Model.Key;
+        _focusedIndex = index;
         _heroTitle.Text = model.Title;
         _heroMeta.Text = model.Meta ?? "";
         Context.Navigator.SetAmbient(model.ImagePath, model.Key);
@@ -147,7 +161,7 @@ public sealed class HomePage : ConsolePage
             _activeRow = row;
             ScrollRowsTo(row, instant);
         }
-        row.ScrollTo(row.Tiles.FindIndex(t => t.Tile == tile), instant);
+        row.ScrollTo(index, instant);
         if (hintsChange) RaiseHintsChanged();
     }
 

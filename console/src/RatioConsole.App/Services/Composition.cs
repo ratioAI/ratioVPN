@@ -57,11 +57,20 @@ public static class Composition
         context.HomeRows.Add(new LibraryRowSource(context));
         context.HomeRows.Add(new WebRowSource(context));
         context.HomeRows.Add(new SystemRowSource(context));
+        AttachStreaming(context, window);
         AttachKeyboard(context);
         AttachPhoneKeyboard(context, window);
         // Auch in der Demo: die Seite legt dort kein WebView an und bewegt keinen Zeiger.
         context.Browser = new BrowserService(context);
         window.Navigate(new HomePage(context));
+    }
+
+    /// <summary>Streaming-Reihe; die Demo startet kein Edge und fragt keinen Proxy an.</summary>
+    private static void AttachStreaming(ConsoleContext context, MainWindow window)
+    {
+        IStreamingLauncher launcher = context.IsDemo ? new DemoStreamingLauncher(context) : new StreamingLauncher(context, window);
+        context.IsStreaming = () => launcher.IsStreaming;
+        context.HomeRows.Add(new StreamingRowSource(context, launcher));
     }
 
     /// <summary>Texteingabe über das Blatt; die Tastatur über Spielen nur außerhalb der Demo, weil sie echte Tasten sendet.</summary>

@@ -70,6 +70,20 @@ public class TabListTests
         Assert.Same(updated, tabs.Active);
     }
 
+    [Fact]
+    public void Tabs_FindsTheTvTabOfTheSameHost()
+    {
+        var tabs = new TabList();
+        tabs.Add("https://www.youtube.com/watch?v=1");
+        var tv = tabs.Add("https://www.youtube.com/tv", isTv: true)!;
+        tabs.Update(tv.Id, "https://WWW.youtube.com/tv#/watch?v=2", "YouTube");
+        tabs.Add("https://de.wikipedia.org");
+
+        Assert.Equal(tv.Id, tabs.FindTv("https://www.youtube.com/tv")?.Id);
+        Assert.Null(tabs.FindTv("https://www.netflix.com"));
+        Assert.Null(tabs.FindTv("keine Adresse"));
+    }
+
     [Theory]
     [InlineData("https://de.wikipedia.org/wiki/Konsole", "de.wikipedia.org")]
     [InlineData("about:blank", "about:blank")]

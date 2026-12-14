@@ -19,15 +19,25 @@ internal static class Scenes
                 h.Show();
                 h.Press(UiAction.Down, UiAction.Right, UiAction.Right, UiAction.Right, UiAction.Right, UiAction.Right);
             },
+            ["start-streaming"] = h =>
+            {
+                h.Show();
+                h.Press(UiAction.Down, UiAction.Down, UiAction.Down);
+            },
+            ["streaming-optionen"] = h =>
+            {
+                h.Show();
+                h.Press(UiAction.Down, UiAction.Down, UiAction.Down, UiAction.Options);
+            },
             ["start-web"] = h =>
             {
                 h.Show();
-                h.Press(UiAction.Down, UiAction.Down, UiAction.Down, UiAction.Right);
+                h.Press(UiAction.Down, UiAction.Down, UiAction.Down, UiAction.Down, UiAction.Right);
             },
             ["start-system"] = h =>
             {
                 h.Show();
-                h.Press(UiAction.Down, UiAction.Down, UiAction.Down, UiAction.Down);
+                h.Press(UiAction.Down, UiAction.Down, UiAction.Down, UiAction.Down, UiAction.Down);
             },
             ["tastatur"] = h =>
             {
