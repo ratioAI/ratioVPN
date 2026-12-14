@@ -25,6 +25,27 @@ public class AddressParserTests
     }
 
     [Theory]
+    [InlineData("https://accounts.example.com/login?x=1")]
+    [InlineData("HTTP://example.com")]
+    public void Address_WebAddressIsHttpOrHttps(string url)
+    {
+        Assert.True(AddressParser.IsWebAddress(url));
+    }
+
+    [Theory]
+    [InlineData("about:blank")]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("file:///C:/Windows/win.ini")]
+    [InlineData("mailto:a@example.com")]
+    [InlineData("example.com")]
+    [InlineData("")]
+    [InlineData(null)]
+    public void Address_EverythingElseIsNoWebAddress(string? url)
+    {
+        Assert.False(AddressParser.IsWebAddress(url));
+    }
+
+    [Theory]
     [InlineData("example.com wetter")]
     [InlineData("wie spät ist es")]
     [InlineData("https://example.com und mehr")]

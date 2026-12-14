@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -111,6 +112,9 @@ public partial class MainWindow : Window, INavigator
 
     public void ShowToast(string text, string? glyph = null, ToastKind kind = ToastKind.Info)
     {
+        // Ein WebView liegt als eigenes Fenster über der Bühne. Oberhalb seiner Fläche ist nur Platz für eine Meldung,
+        // jede weitere läge darunter.
+        if (IsNativeContentVisible) ToastLayer.Children.Clear();
         var toast = Toast.Create(text, glyph, kind);
         ToastLayer.Children.Add(toast);
         var timer = new DispatcherTimer { Interval = ToastDuration };
@@ -125,6 +129,8 @@ public partial class MainWindow : Window, INavigator
     }
 
     public void SetAmbient(string? imagePath, string? seed) => Ambient.Show(imagePath, seed);
+
+    private bool IsNativeContentVisible => NativeHost.Children.OfType<UIElement>().Any(c => c.Visibility == Visibility.Visible);
 
     public void RefreshHints()
     {

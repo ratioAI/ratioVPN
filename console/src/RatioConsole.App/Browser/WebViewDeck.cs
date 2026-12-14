@@ -33,6 +33,7 @@ internal sealed class WebViewDeck
     private readonly ConsoleContext _context;
     private readonly Grid _host = new() { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed };
     private readonly Dictionary<int, TabView> _views = [];
+    private readonly NativeDialogGuard _dialogs;
     private CoreWebView2Environment? _environment;
     private bool _hasBrowserProcess;
     private (int? Port, string? Country) _wanted;
@@ -42,6 +43,7 @@ internal sealed class WebViewDeck
     public WebViewDeck(ConsoleContext context)
     {
         _context = context;
+        _dialogs = new NativeDialogGuard(context, IsVisible);
         context.Navigator.NativeLayer.Children.Add(_host);
     }
 
@@ -56,8 +58,8 @@ internal sealed class WebViewDeck
     /// <summary>Ein Tab lädt eine neue Seite; ein offenes Textfeld ist danach weg.</summary>
     public event Action<int>? NavigationStarting;
 
-    /// <summary>Die Seite will ein neues Fenster; es wird ein Tab.</summary>
-    public event Action<string>? NewTabRequested;
+    /// <summary>Die Seite will nach einem Klick ein neues Fenster (Tab-ID, Adresse); es wird ein Tab.</summary>
+    public event Action<int, string>? NewTabRequested;
 
     /// <summary>Die Umgebung ist neu aufgebaut oder weg; der sichtbare Tab muss neu gezeigt werden.</summary>
     public event Action? EnvironmentChanged;
@@ -194,7 +196,9 @@ internal sealed class WebViewDeck
             if (!_views.TryGetValue(tab.Id, out var current) || current != view) return;
             var core = control.CoreWebView2;
             Configure(core, tab);
+            _dialogs.Attach(core, tab.Id);
             await core.AddScriptToExecuteOnDocumentCreatedAsync(PageScripts.FocusReporter);
+            await core.AddScriptToExecuteOnDocumentCreatedAsync(PageScripts.FilePickerBlocker);
             view.Input = new DevToolsTextTarget(core, _context.Log);
             core.Navigate(view.PendingUrl);
         }
@@ -219,8 +223,9 @@ internal sealed class WebViewDeck
         core.FrameCreated += (_, e) => e.Frame.WebMessageReceived += (_, message) => OnWebMessage(tabId, message.WebMessageAsJson);
         core.NewWindowRequested += (_, e) =>
         {
+            // Ohne Handled öffnet WebView2 ein eigenes Fenster. Einen Popup-Blocker hat es nicht, deshalb zählen nur Klicks.
             e.Handled = true;
-            NewTabRequested?.Invoke(e.Uri);
+            if (e.IsUserInitiated && AddressParser.IsWebAddress(e.Uri)) NewTabRequested?.Invoke(tabId, e.Uri);
         };
         // Fremde Programme (mailto:, steam:// …) würden vor der Konsole aufgehen und ließen sich nicht bedienen.
         core.LaunchingExternalUriScheme += (_, e) => e.Cancel = true;
@@ -234,7 +239,12 @@ internal sealed class WebViewDeck
     private void OnWebMessage(int tabId, string json)
     {
         if (PageScripts.ReadTextFocus(json) is { } message) TextFocusChanged?.Invoke(tabId, message);
+        else if (PageScripts.IsFilePickerBlocked(json)) _dialogs.OnFilePickerBlocked(tabId);
     }
+
+    /// <summary>Sieht man diesen Tab gerade? Dialoge anderer Tabs dürfen kein Blatt öffnen.</summary>
+    private bool IsVisible(int tabId) =>
+        _host.Visibility == Visibility.Visible && _views.TryGetValue(tabId, out var view) && view.Control.Visibility == Visibility.Visible;
 
     /// <summary>Eine abgestürzte Seite lädt neu; stirbt der Browserprozess, wird die ganze Umgebung neu aufgebaut.</summary>
     private void OnProcessFailed(int tabId, CoreWebView2ProcessFailedKind kind)

@@ -25,6 +25,23 @@ public class PageInputTests
     }
 
     [Fact]
+    public void PageMessage_ReadsFilePickerReport()
+    {
+        Assert.True(PageScripts.IsFilePickerBlocked("""{"type":"filepicker"}"""));
+        Assert.Null(PageScripts.ReadTextFocus("""{"type":"filepicker"}"""));
+    }
+
+    [Theory]
+    [InlineData("""{"type":"textfocus","active":true,"password":false}""")]
+    [InlineData("""{"type":7}""")]
+    [InlineData("""["filepicker"]""")]
+    [InlineData("kein json")]
+    public void PageMessage_OnlyFilePickerReportCounts(string json)
+    {
+        Assert.False(PageScripts.IsFilePickerBlocked(json));
+    }
+
+    [Fact]
     public void DevTools_InsertTextIsJsonEscaped()
     {
         var parameters = JsonDocument.Parse(DevToolsInput.InsertTextParameters("Grüße \"Käse\"\n")).RootElement;
