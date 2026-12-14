@@ -17,6 +17,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RatioConsole.Tests", "tests\RatioConsole.Tests\RatioConsole.Tests.csproj", "{41C0AD60-ABB5-44F3-BBAF-2434B288E873}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RatioConsole.Watchdog", "src\RatioConsole.Watchdog\RatioConsole.Watchdog.csproj", "{C476ED73-5FC1-43A2-AFFA-15FC4B8B8346}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -75,6 +77,18 @@ Global
 		{41C0AD60-ABB5-44F3-BBAF-2434B288E873}.Release|x64.Build.0 = Release|Any CPU
 		{41C0AD60-ABB5-44F3-BBAF-2434B288E873}.Release|x86.ActiveCfg = Release|Any CPU
 		{41C0AD60-ABB5-44F3-BBAF-2434B288E873}.Release|x86.Build.0 = Release|Any CPU
+		{C476ED73-5FC1-43A2-AFFA-15FC4B8B8346}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C476ED73-5FC1-43A2-AFFA-15FC4B8B8346}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C476ED73-5FC1-43A2-AFFA-15FC4B8B8346}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{C476ED73-5FC1-43A2-AFFA-15FC4B8B8346}.Debug|x64.Build.0 = Debug|Any CPU
+		{C476ED73-5FC1-43A2-AFFA-15FC4B8B8346}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{C476ED73-5FC1-43A2-AFFA-15FC4B8B8346}.Debug|x86.Build.0 = Debug|Any CPU
+		{C476ED73-5FC1-43A2-AFFA-15FC4B8B8346}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C476ED73-5FC1-43A2-AFFA-15FC4B8B8346}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C476ED73-5FC1-43A2-AFFA-15FC4B8B8346}.Release|x64.ActiveCfg = Release|Any CPU
+		{C476ED73-5FC1-43A2-AFFA-15FC4B8B8346}.Release|x64.Build.0 = Release|Any CPU
+		{C476ED73-5FC1-43A2-AFFA-15FC4B8B8346}.Release|x86.ActiveCfg = Release|Any CPU
+		{C476ED73-5FC1-43A2-AFFA-15FC4B8B8346}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -84,5 +98,6 @@ Global
 		{A5B86547-109C-4ABF-92F3-9580F691EFBD} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{65F146F6-9D81-4E67-8BF8-FE862970B18F} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
 		{41C0AD60-ABB5-44F3-BBAF-2434B288E873} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{C476ED73-5FC1-43A2-AFFA-15FC4B8B8346} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal

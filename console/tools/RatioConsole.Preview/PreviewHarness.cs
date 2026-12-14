@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -84,32 +85,64 @@ internal sealed class PreviewHarness
         }
     }
 
-    public void Save(string path) => SaveStage(Window.Stage, path);
+    /// <summary>Zweites Fenster der Szene (Overlay); Save legt seine Bühne über die des Hauptfensters.</summary>
+    public Window? TopWindow { get; set; }
 
     /// <summary>
-    /// Zeichnet eine Bühne über einen VisualBrush in voller Entwurfsgröße. Direkt gerendert käme sie in der Größe
-    /// heraus, auf die die Viewbox sie verkleinert hat, und der Bildschirm des CI-Rechners ist kleiner als 1920×1080.
+    /// Zeichnet die Bühnen über VisualBrushes in voller Entwurfsgröße. Direkt gerendert kämen sie in der Größe heraus,
+    /// auf die die Viewbox sie verkleinert hat, und der Bildschirm des CI-Rechners ist kleiner als 1920×1080.
     /// </summary>
-    public static void SaveStage(FrameworkElement stage, string path)
+    public void Save(string path)
     {
         Pump();
-        stage.UpdateLayout();
-        var area = new Rect(0, 0, MainWindow.StageWidth, MainWindow.StageHeight);
-        var visual = new DrawingVisual();
-        using (var drawing = visual.RenderOpen())
+        var bitmap = new RenderTargetBitmap((int)MainWindow.StageWidth, (int)MainWindow.StageHeight, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(DrawStage(Window.Stage));
+        if (TopWindow is { } top && StageOf(top) is { } topStage) bitmap.Render(DrawStage(topStage));
+        WritePng(bitmap, path);
+    }
+
+    public void SaveWindow(Window window, string path)
+    {
+        TopWindow = window;
+        Save(path);
+    }
+
+    /// <summary>Die Bühne eines Fensters ist das Kind seiner Viewbox.</summary>
+    private static FrameworkElement? StageOf(Window window) =>
+        FindViewbox((DependencyObject)window.Content)?.Child as FrameworkElement;
+
+    private static Viewbox? FindViewbox(DependencyObject root)
+    {
+        if (root is Viewbox viewbox) return viewbox;
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
         {
-            var brush = new VisualBrush(stage)
-            {
-                Stretch = Stretch.None,
-                AlignmentX = AlignmentX.Left,
-                AlignmentY = AlignmentY.Top,
-                ViewboxUnits = BrushMappingMode.Absolute,
-                Viewbox = area,
-            };
-            drawing.DrawRectangle(brush, null, area);
+            if (FindViewbox(VisualTreeHelper.GetChild(root, i)) is { } found) return found;
         }
-        var bitmap = new RenderTargetBitmap((int)area.Width, (int)area.Height, 96, 96, PixelFormats.Pbgra32);
-        bitmap.Render(visual);
+        return null;
+    }
+
+    /// <summary>Niedrigere Bühnen (Tastatur) liegen unten, wie am Bildschirm.</summary>
+    private static DrawingVisual DrawStage(FrameworkElement stage)
+    {
+        stage.UpdateLayout();
+        double width = stage.ActualWidth, height = stage.ActualHeight;
+        var target = new Rect(0, MainWindow.StageHeight - height, width, height);
+        var visual = new DrawingVisual();
+        using var drawing = visual.RenderOpen();
+        var brush = new VisualBrush(stage)
+        {
+            Stretch = Stretch.None,
+            AlignmentX = AlignmentX.Left,
+            AlignmentY = AlignmentY.Top,
+            ViewboxUnits = BrushMappingMode.Absolute,
+            Viewbox = new Rect(0, 0, width, height),
+        };
+        drawing.DrawRectangle(brush, null, target);
+        return visual;
+    }
+
+    private static void WritePng(BitmapSource bitmap, string path)
+    {
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
         using var file = File.Create(path);

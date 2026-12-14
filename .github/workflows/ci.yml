@@ -78,8 +78,27 @@ jobs:
           dotnet-version: 10.0.x
       - run: dotnet build console/RatioConsole.sln -c Release
       - run: dotnet test console/tests/RatioConsole.Tests -c Release --no-build
+      - name: Setup-Skripte prüfen (Parser von Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          $failed = $false
+          foreach ($script in Get-ChildItem console/setup -Filter *.ps1) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($script.FullName, [ref]$tokens, [ref]$errors) | Out-Null
+            foreach ($e in $errors) {
+              Write-Host "$($script.Name):$($e.Extent.StartLineNumber): $($e.Message)"
+              $failed = $true
+            }
+          }
+          if ($failed) { exit 1 }
       - name: Konsole veröffentlichen (win-x64)
         run: dotnet publish console/src/RatioConsole.App/RatioConsole.App.csproj -c Release -r win-x64 --self-contained false -o console-publish
+      - name: Wächter und Setup-Skripte dazulegen
+        run: |
+          dotnet publish console/src/RatioConsole.Watchdog/RatioConsole.Watchdog.csproj -c Release -r win-x64 --self-contained false -o console-publish
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item console/setup/*.ps1 console-publish/
       - uses: actions/upload-artifact@v4
         with:
           name: RatioConsole-win-x64

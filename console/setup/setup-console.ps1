@@ -1,0 +1,391 @@
+﻿#Requires -RunAsAdministrator
+<#
+.SYNOPSIS
+    Richtet diesen PC als Ratio Console ein: Konto, Wächter als Shell, Autologon und Freigaben.
+.DESCRIPTION
+    Einmal als Administrator ausführen. Das Skript lässt sich gefahrlos wiederholen; was schon eingerichtet ist,
+    bleibt, wie es ist. Protokoll: %ProgramData%\RatioConsole\setup.log. Rückgängig: undo-console.ps1.
+.PARAMETER UserName
+    Name des Standardkontos, in dem die Konsole läuft.
+.PARAMETER PublishDir
+    Ordner mit RatioConsole.exe und RatioConsole.Watchdog.exe (Ausgabe von build.bat). Standard: Ordner dieses Skripts.
+.PARAMETER SkipAutologon
+    Keine automatische Anmeldung einrichten.
+.EXAMPLE
+    .\setup-console.ps1
+.EXAMPLE
+    .\setup-console.ps1 -SkipAutologon -WhatIf
+#>
+[CmdletBinding(SupportsShouldProcess)]
+param(
+    [ValidatePattern('^[A-Za-z0-9._-]{1,20}$')]
+    [string]$UserName = 'Konsole',
+    [string]$PublishDir = $PSScriptRoot,
+    [switch]$SkipAutologon
+)
+
+$ErrorActionPreference = 'Stop'
+
+$StepCount = 13
+$MinimumBuild = 26200
+$PhoneKeyboardPort = 47800
+$FirewallRuleName = 'Ratio Console Handy-Tastatur'
+$HiveMount = 'RatioKonsole'
+$AutologonUrl = 'https://live.sysinternals.com/Autologon64.exe'
+$RequiredFiles = @('RatioConsole.exe', 'RatioConsole.Watchdog.exe')
+$UsersGroupSid = 'S-1-5-32-545'
+$AdministratorsGroupSid = 'S-1-5-32-544'
+$script:Password = $null
+
+function Write-Step([int]$Number, [string]$Text) {
+    Write-Host ('[{0,2}/{1}] {2}' -f $Number, $StepCount, $Text)
+}
+
+function Get-ProgramFiles {
+    # Auch aus einer 32-Bit-PowerShell den echten Programmordner nehmen.
+    if ($env:ProgramW6432) { return $env:ProgramW6432 }
+    return $env:ProgramFiles
+}
+
+function Set-RegistryValue([string]$Key, [string]$Name, $Value, [string]$Type) {
+    if (-not (Test-Path -Path $Key)) { New-Item -Path $Key -Force | Out-Null }
+    New-ItemProperty -Path $Key -Name $Name -Value $Value -PropertyType $Type -Force | Out-Null
+}
+
+function Read-NewPassword {
+    $first = Read-Host -AsSecureString "Neues Passwort für $UserName"
+    $second = Read-Host -AsSecureString 'Passwort wiederholen'
+    if ($first.Length -eq 0) { throw 'Ein leeres Passwort geht nicht: Autologon und Profil brauchen eines.' }
+    if ((ConvertTo-PlainText $first) -cne (ConvertTo-PlainText $second)) { throw 'Die beiden Passwörter sind verschieden.' }
+    $script:Password = $first
+    return $first
+}
+
+function Get-ConsolePassword {
+    if ($null -eq $script:Password) {
+        $script:Password = Read-Host -AsSecureString "Passwort von $UserName"
+        if ($script:Password.Length -eq 0) { throw 'Ein leeres Passwort geht nicht: Autologon und Profil brauchen eines.' }
+    }
+    return $script:Password
+}
+
+function ConvertTo-PlainText([Security.SecureString]$Secure) {
+    $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($Secure)
+    try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) }
+    finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+}
+
+# Startet kurz cmd.exe als Konsolen-Konto: legt das Profil an und prüft dabei das Passwort.
+function Invoke-AsConsoleUser {
+    $credential = New-Object System.Management.Automation.PSCredential ("$env:COMPUTERNAME\$UserName", (Get-ConsolePassword))
+    $cmd = Join-Path $env:SystemRoot 'System32\cmd.exe'
+    Start-Process -FilePath $cmd -ArgumentList '/c', 'exit' -Credential $credential -LoadUserProfile `
+        -WorkingDirectory $env:SystemRoot -WindowStyle Hidden -Wait
+}
+
+function Get-ProfilePath([string]$Sid) {
+    $userProfile = Get-CimInstance -ClassName Win32_UserProfile -Filter "SID = '$Sid'"
+    if ($null -eq $userProfile) { return $null }
+    return $userProfile.LocalPath
+}
+
+function Test-IsAdministrator($User) {
+    try {
+        $admins = @(Get-LocalGroupMember -SID $AdministratorsGroupSid)
+        return [bool]($admins | Where-Object { $_.SID -eq $User.SID })
+    }
+    catch {
+        # Get-LocalGroupMember scheitert an verwaisten Einträgen in der Gruppe; dann bleibt nur der Hinweis.
+        Write-Warning "Mitglieder der Administratoren nicht lesbar: $($_.Exception.Message)"
+        return $false
+    }
+}
+
+# Ist das Konto angemeldet, liegt seine Registry schon unter HKU\<SID>; sonst wird NTUSER.DAT geladen.
+function Mount-UserHive([string]$Sid, [string]$ProfilePath) {
+    $loaded = "Registry::HKEY_USERS\$Sid"
+    if (Test-Path -Path $loaded) { return $loaded }
+    & reg.exe load "HKU\$HiveMount" (Join-Path $ProfilePath 'NTUSER.DAT') | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Registry von $UserName nicht ladbar (reg load $LASTEXITCODE)." }
+    return "Registry::HKEY_USERS\$HiveMount"
+}
+
+function Dismount-UserHive([string]$Root) {
+    if ($Root -ne "Registry::HKEY_USERS\$HiveMount") { return }
+    # PowerShell hält Schlüssel offen, bis der Garbage Collector sie freigibt; sonst scheitert das Entladen.
+    [gc]::Collect()
+    [gc]::WaitForPendingFinalizers()
+    & reg.exe unload "HKU\$HiveMount" | Out-Null
+    if ($LASTEXITCODE -ne 0) { Write-Warning "Registry von $UserName bleibt geladen; nach einem Neustart ist sie frei." }
+}
+
+function Assert-MicrosoftSigned([string]$Path) {
+    $signature = Get-AuthenticodeSignature -FilePath $Path
+    $subject = ''
+    if ($signature.SignerCertificate) { $subject = $signature.SignerCertificate.Subject }
+    if ($signature.Status -ne 'Valid' -or $subject -notlike '*Microsoft Corporation*') {
+        throw "$Path ist nicht gültig von Microsoft signiert ($($signature.Status)); Autologon wird nicht ausgeführt."
+    }
+}
+
+function Test-WindowsBuild {
+    $build = [int](Get-CimInstance -ClassName Win32_OperatingSystem).BuildNumber
+    if ($build -lt $MinimumBuild) {
+        Write-Step 1 "Windows-Build $build ist älter als 25H2 ($MinimumBuild); getestet ist die Konsole nur ab 25H2."
+        return
+    }
+    Write-Step 1 "Windows-Build $build passt."
+}
+
+function Initialize-ConsoleAccount {
+    $user = Get-LocalUser -Name $UserName -ErrorAction SilentlyContinue
+    if ($null -ne $user) {
+        if (Test-IsAdministrator $user) {
+            throw "$UserName ist Administrator. Die Konsole läuft nur in einem Standardkonto: erst aus der Gruppe Administratoren nehmen."
+        }
+        Write-Step 2 "Konto $UserName gibt es schon (Standardbenutzer)."
+        return $user
+    }
+    if (-not $PSCmdlet.ShouldProcess($UserName, 'Standardkonto anlegen')) { return $null }
+    $user = New-LocalUser -Name $UserName -Password (Read-NewPassword) -FullName 'Ratio Console' `
+        -Description 'Konto der Ratio Console' -PasswordNeverExpires -AccountNeverExpires
+    Add-LocalGroupMember -SID $UsersGroupSid -Member $user
+    Write-Step 2 "Konto $UserName als Standardbenutzer angelegt."
+    return $user
+}
+
+function Initialize-ConsoleProfile([string]$Sid) {
+    $path = Get-ProfilePath $Sid
+    if ($path) {
+        Write-Step 3 "Profil von $UserName liegt in $path."
+        return $path
+    }
+    if (-not $PSCmdlet.ShouldProcess($UserName, 'Profil anlegen')) { return $null }
+    Invoke-AsConsoleUser
+    $path = Get-ProfilePath $Sid
+    if (-not $path) { throw "Windows hat für $UserName kein Profil angelegt." }
+    Write-Step 3 "Profil von $UserName angelegt: $path."
+    return $path
+}
+
+function Install-ConsoleFiles([string]$Sid, [string]$ProfilePath) {
+    $source = (Resolve-Path -Path $PublishDir).ProviderPath
+    foreach ($name in $RequiredFiles) {
+        if (-not (Test-Path -Path (Join-Path $source $name))) { throw "$name fehlt in $source. Erst build.bat ausführen." }
+    }
+    $target = Join-Path $ProfilePath 'AppData\Local\Programs\RatioConsole'
+    if ($source.TrimEnd('\') -eq $target.TrimEnd('\')) {
+        Write-Step 4 "Dateien liegen schon in $target."
+        return $target
+    }
+    if (-not $PSCmdlet.ShouldProcess($target, 'Dateien kopieren und Schreibrecht geben')) { return $target }
+    New-Item -ItemType Directory -Path $target -Force | Out-Null
+    & robocopy.exe $source $target /MIR /R:2 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+    # robocopy meldet Erfolg mit Codes unter 8.
+    if ($LASTEXITCODE -ge 8) { throw "Kopieren nach $target fehlgeschlagen (robocopy $LASTEXITCODE). Läuft die Konsole noch?" }
+    & icacls.exe $target /grant "*${Sid}:(OI)(CI)M" /T /Q | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Schreibrecht für $UserName nicht gesetzt (icacls $LASTEXITCODE)." }
+    Write-Step 4 "Dateien liegen in $target; $UserName darf sie für Updates ändern."
+    return $target
+}
+
+function Set-ConsoleUserRegistry([string]$Sid, [string]$ProfilePath, [string]$Target) {
+    $watchdog = Join-Path $Target 'RatioConsole.Watchdog.exe'
+    if (-not $PSCmdlet.ShouldProcess("Registry von $UserName", 'Shell, Benachrichtigungen und Spielmodus setzen')) { return }
+    $root = Mount-UserHive $Sid $ProfilePath
+    try {
+        Set-RegistryValue "$root\Software\Microsoft\Windows NT\CurrentVersion\Winlogon" 'Shell' "`"$watchdog`"" 'String'
+        Set-RegistryValue "$root\Software\Microsoft\Windows\CurrentVersion\PushNotifications" 'ToastEnabled' 0 'DWord'
+        Set-RegistryValue "$root\Software\Microsoft\GameBar" 'AutoGameModeEnabled' 1 'DWord'
+    }
+    finally {
+        Dismount-UserHive $root
+    }
+    Write-Step 5 'Shell des Kontos ist der Wächter, Benachrichtigungen sind aus, der Spielmodus ist an.'
+}
+
+function New-ConsoleShortcut([string]$ProfilePath, [string]$Target) {
+    $desktop = Join-Path $ProfilePath 'Desktop'
+    $link = Join-Path $desktop 'Ratio Console.lnk'
+    if (-not $PSCmdlet.ShouldProcess($link, 'Verknüpfung anlegen')) { return }
+    New-Item -ItemType Directory -Path $desktop -Force | Out-Null
+    $shell = New-Object -ComObject WScript.Shell
+    try {
+        $shortcut = $shell.CreateShortcut($link)
+        $shortcut.TargetPath = Join-Path $Target 'RatioConsole.exe'
+        $shortcut.WorkingDirectory = $Target
+        $shortcut.Description = 'Zurück zur Ratio Console'
+        $shortcut.Save()
+    }
+    finally {
+        [void][Runtime.InteropServices.Marshal]::ReleaseComObject($shell)
+    }
+    Write-Step 6 "Verknüpfung Ratio Console liegt auf dem Desktop von $UserName (für den Desktop-Modus)."
+}
+
+function Get-AutologonTool([string]$Folder) {
+    $local = Join-Path $PSScriptRoot 'Autologon64.exe'
+    if (Test-Path -Path $local) { return $local }
+    $file = Join-Path $Folder 'Autologon64.exe'
+    # Der Fortschrittsbalken macht Downloads in Windows PowerShell 5.1 sehr langsam.
+    $ProgressPreference = 'SilentlyContinue'
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    Invoke-WebRequest -Uri $AutologonUrl -OutFile $file -UseBasicParsing
+    return $file
+}
+
+function Enable-ConsoleAutologon {
+    if ($SkipAutologon) {
+        Write-Step 7 'Autologon übersprungen (-SkipAutologon).'
+        return
+    }
+    if (-not $PSCmdlet.ShouldProcess($UserName, 'Autologon einrichten')) { return }
+    # Prüft das Passwort, bevor Autologon ein falsches speichert.
+    Invoke-AsConsoleUser
+    $folder = Join-Path $env:TEMP ('ratio-autologon-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $folder | Out-Null
+    $plain = $null
+    try {
+        $autologon = Get-AutologonTool $folder
+        Assert-MicrosoftSigned $autologon
+        $plain = ConvertTo-PlainText (Get-ConsolePassword)
+        if ($plain.Contains('"')) { throw 'Autologon: Das Passwort darf kein Anführungszeichen enthalten.' }
+        $arguments = @($UserName, $env:COMPUTERNAME, $plain, '/accepteula')
+        # Out-Null wartet, bis das Fensterprogramm Autologon fertig ist.
+        & $autologon @arguments | Out-Null
+    }
+    finally {
+        $plain = $null
+        Remove-Item -Path $folder -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    $winlogon = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
+    if ($winlogon.AutoAdminLogon -ne '1' -or $winlogon.DefaultUserName -ne $UserName) { throw 'Autologon wurde nicht eingetragen.' }
+    Write-Step 7 "Autologon für $UserName eingerichtet; das Passwort liegt verschlüsselt als LSA-Geheimnis."
+}
+
+function Enable-PhoneKeyboardAccess {
+    $url = "http://+:$PhoneKeyboardPort/"
+    $reservations = (& netsh.exe http show urlacl "url=$url") -join "`n"
+    if ($reservations -notmatch [regex]::Escape($url) -and $PSCmdlet.ShouldProcess($url, 'URL-Freigabe anlegen')) {
+        & netsh.exe http add urlacl "url=$url" "user=$env:COMPUTERNAME\$UserName" | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "URL-Freigabe für $url nicht angelegt (netsh $LASTEXITCODE)." }
+    }
+    $rule = Get-NetFirewallRule -DisplayName $FirewallRuleName -ErrorAction SilentlyContinue
+    if ($null -eq $rule -and $PSCmdlet.ShouldProcess($FirewallRuleName, 'Firewall-Regel anlegen')) {
+        New-NetFirewallRule -DisplayName $FirewallRuleName -Direction Inbound -Protocol TCP -LocalPort $PhoneKeyboardPort `
+            -RemoteAddress LocalSubnet -Profile Private -Action Allow | Out-Null
+    }
+    Write-Step 8 "Handy-Tastatur: Port $PhoneKeyboardPort für $UserName frei, nur aus dem lokalen Netz im privaten Profil."
+}
+
+function Get-EqualizerApoConfig {
+    $path = $null
+    $key = 'HKLM:\SOFTWARE\EqualizerAPO'
+    if (Test-Path -Path $key) { $path = (Get-ItemProperty -Path $key).ConfigPath }
+    if (-not $path) { $path = Join-Path (Get-ProgramFiles) 'EqualizerAPO\config' }
+    if (Test-Path -Path $path) { return $path }
+    return $null
+}
+
+function Register-EqualizerApoInclude([string]$Sid) {
+    $config = Get-EqualizerApoConfig
+    if (-not $config) {
+        Write-Step 9 'Equalizer APO ist nicht installiert; die Lippensynchron-Verzögerung entfällt.'
+        return
+    }
+    $delayFile = Join-Path $config 'ratio-console.txt'
+    $mainFile = Join-Path $config 'config.txt'
+    $include = 'Include: ratio-console.txt'
+    if (-not $PSCmdlet.ShouldProcess($delayFile, 'Verzögerungsdatei einbinden')) { return }
+    if (-not (Test-Path -Path $delayFile)) { [IO.File]::WriteAllText($delayFile, "Delay: 0 ms`r`n") }
+    $lines = @()
+    if (Test-Path -Path $mainFile) { $lines = @([IO.File]::ReadAllLines($mainFile)) }
+    if (-not ($lines | Where-Object { $_.Trim() -eq $include })) { [IO.File]::AppendAllText($mainFile, "`r`n$include`r`n") }
+    # Die Konsole schreibt die Datei direkt; mehr als diese eine Datei darf das Konto im Ordner nicht ändern.
+    & icacls.exe $delayFile /grant "*${Sid}:M" /Q | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Schreibrecht auf $delayFile nicht gesetzt (icacls $LASTEXITCODE)." }
+    Write-Step 9 "Equalizer APO bindet $delayFile ein; $UserName darf nur diese Datei ändern."
+}
+
+function Disable-BluetoothPowerSaving {
+    $devices = @(Get-PnpDevice -Class Bluetooth -PresentOnly -ErrorAction SilentlyContinue)
+    $settings = @(Get-CimInstance -Namespace root\wmi -ClassName MSPower_DeviceEnable -ErrorAction SilentlyContinue)
+    $changed = 0
+    foreach ($device in $devices) {
+        $matching = $settings | Where-Object { $_.Enable -and $_.InstanceName.StartsWith($device.InstanceId, [StringComparison]::OrdinalIgnoreCase) }
+        foreach ($setting in @($matching)) {
+            if (-not $PSCmdlet.ShouldProcess($device.FriendlyName, 'Energiesparen abschalten')) { continue }
+            Set-CimInstance -InputObject $setting -Property @{ Enable = $false }
+            $changed++
+        }
+    }
+    Write-Step 10 "Bluetooth: Windows darf $changed Gerät(e) nicht mehr zum Energiesparen abschalten."
+}
+
+function Set-UpdateActiveHours {
+    $key = 'HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+    if (-not $PSCmdlet.ShouldProcess($key, 'Nutzungszeit 17 bis 24 Uhr setzen')) { return }
+    Set-RegistryValue $key 'ActiveHoursStart' 17 'DWord'
+    Set-RegistryValue $key 'ActiveHoursEnd' 0 'DWord'
+    Set-RegistryValue $key 'SmartActiveHoursState' 0 'DWord'
+    Write-Step 11 'Windows Update startet zwischen 17 und 24 Uhr nicht neu.'
+}
+
+function Enable-RatioVpnBackground {
+    $vpn = Join-Path (Get-ProgramFiles) 'Ratio VPN\RatioVPN.exe'
+    if (-not (Test-Path -Path $vpn)) {
+        Write-Step 12 'Ratio VPN fehlt: installieren und dieses Skript erneut starten (oder RatioVPN.exe --hintergrund-einrichten als Administrator).'
+        return
+    }
+    if (-not $PSCmdlet.ShouldProcess($vpn, 'Hintergrundmodus einrichten')) { return }
+    $process = Start-Process -FilePath $vpn -ArgumentList '--hintergrund-einrichten' -Wait -PassThru
+    if ($process.ExitCode -ne 0) {
+        Write-Step 12 "Ratio VPN Hintergrundmodus: Fehler $($process.ExitCode), Details im Protokoll von Ratio VPN."
+        return
+    }
+    Write-Step 12 'Ratio VPN läuft ab dem nächsten Systemstart im Hintergrund, Ratio Console ist erlaubt.'
+}
+
+function Show-Checklist {
+    Write-Step 13 'Fertig. Noch von Hand erledigen:'
+    Write-Host '  - Steam: Steam Input für Switch-Pro-Controller einschalten; die Guide-Taste darf Steam nicht nach vorn holen.'
+    Write-Host "  - Im Konto $UserName über den Desktop-Modus jeden Launcher (Epic, EA app, Ubisoft Connect, Battle.net, Riot) einmal öffnen und anmelden."
+    Write-Host '  - Adminabfragen (UAC) erscheinen auf dem sicheren Desktop: dafür eine echte Tastatur bereithalten.'
+    Write-Host '  - Ton: Ausgabegerät auf 48 kHz stellen (Sound, Eigenschaften, Erweitert).'
+    Write-Host '  - Freestyle: den Bildmodus mit niedriger Latenz wählen.'
+    Write-Host '  - Lippensynchronität messen und in der Konsole unter Einstellungen, Ton eintragen.'
+    Write-Host '  - Netzwerk als privat einstufen, sonst erreicht das Handy die Tastatur nicht.'
+    Write-Host '  - Neu starten: danach meldet sich das Konto an und die Konsole startet.'
+}
+
+$logFolder = Join-Path $env:ProgramData 'RatioConsole'
+New-Item -ItemType Directory -Path $logFolder -Force -WhatIf:$false | Out-Null
+Start-Transcript -Path (Join-Path $logFolder 'setup.log') -Append -WhatIf:$false | Out-Null
+try {
+    Test-WindowsBuild
+    $user = Initialize-ConsoleAccount
+    if ($null -eq $user) {
+        Write-Host 'Ohne Konto enden die Schritte hier (-WhatIf).'
+        return
+    }
+    $sid = $user.SID.Value
+    $profilePath = Initialize-ConsoleProfile $sid
+    if ($null -eq $profilePath) {
+        Write-Host 'Ohne Profil enden die Schritte hier (-WhatIf).'
+        return
+    }
+    $target = Install-ConsoleFiles $sid $profilePath
+    Set-ConsoleUserRegistry $sid $profilePath $target
+    New-ConsoleShortcut $profilePath $target
+    Enable-ConsoleAutologon
+    Enable-PhoneKeyboardAccess
+    Register-EqualizerApoInclude $sid
+    Disable-BluetoothPowerSaving
+    Set-UpdateActiveHours
+    Enable-RatioVpnBackground
+    Show-Checklist
+}
+finally {
+    $script:Password = $null
+    Stop-Transcript | Out-Null
+}

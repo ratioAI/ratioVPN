@@ -1,0 +1,35 @@
+<Window x:Class="RatioConsole.App.Overlay.OverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:RatioConsole.App.Controls"
+        Title="Ratio Console"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ResizeMode="NoResize"
+        UseLayoutRounding="True"
+        KeyboardNavigation.DirectionalNavigation="None"
+        KeyboardNavigation.TabNavigation="None">
+    <Window.Resources>
+        <!-- Schwächer als DimBrush der Blätter, damit das Spiel dahinter erkennbar bleibt. -->
+        <SolidColorBrush x:Key="OverlayDimBrush" Color="#99000000" />
+    </Window.Resources>
+    <Grid Background="{StaticResource OverlayDimBrush}">
+        <Viewbox Stretch="Uniform">
+            <Grid x:Name="Stage" Width="1920" Height="1080">
+                <Border Width="520" HorizontalAlignment="Right" Background="{StaticResource SheetBrush}"
+                        CornerRadius="22,0,0,22" Padding="40,56,40,40">
+                    <DockPanel>
+                        <c:HintBar x:Name="HintRow" DockPanel.Dock="Bottom" />
+                        <ContentControl x:Name="ViewHost" Focusable="False" />
+                    </DockPanel>
+                </Border>
+                <Canvas IsHitTestVisible="False">
+                    <c:Viewfinder x:Name="Finder" Width="1920" Height="1080" />
+                </Canvas>
+            </Grid>
+        </Viewbox>
+    </Grid>
+</Window>

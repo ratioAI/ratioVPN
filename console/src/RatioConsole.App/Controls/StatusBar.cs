@@ -14,9 +14,7 @@ namespace RatioConsole.App.Controls;
 /// <summary>Obere Leiste: Wortmarke links; rechts Controller mit Akku, VPN-Zustand mit Flagge und die Uhrzeit.</summary>
 public sealed class StatusBar : Grid
 {
-    public const int LowBatteryPercent = 20;
-
-    private readonly StackPanel _pads = new() { Orientation = Orientation.Horizontal };
+    private readonly PadChips _pads = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly Border _vpnChip;
     private readonly TextBlock _vpnShield;
     private readonly Image _vpnFlag = new() { Width = 28, Height = 21, Margin = new Thickness(10, 0, 0, 0), Stretch = Stretch.Uniform };
@@ -63,38 +61,11 @@ public sealed class StatusBar : Grid
     /// <summary>Feste Uhrzeit für Vorschaubilder.</summary>
     public DateTime? FixedTime { get; set; }
 
-    public void ShowPads(IReadOnlyList<PadInfo> pads)
-    {
-        _pads.Children.Clear();
-        foreach (var pad in pads)
-        {
-            var content = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            content.Children.Add(Icon(Icons.Gamepad, 22));
-            var number = Label(pad.Player.ToString(), "Text.Label");
-            number.Margin = new Thickness(8, 0, 0, 0);
-            content.Children.Add(number);
-            if (pad.BatteryPercent is { } percent)
-            {
-                var battery = Icon(Icons.Battery(percent, pad.IsCharging), 20);
-                battery.Margin = new Thickness(10, 0, 0, 0);
-                battery.SetResourceReference(TextBlock.ForegroundProperty, percent < LowBatteryPercent && !pad.IsCharging ? "AmberBrush" : "TextDimBrush");
-                content.Children.Add(battery);
-            }
-            var chip = Chip(content);
-            chip.Margin = new Thickness(0, 0, 12, 0);
-            _pads.Children.Add(chip);
-        }
-    }
+    public void ShowPads(IReadOnlyList<PadInfo> pads) => _pads.Show(pads);
 
     public void ShowVpn(VpnSnapshot snapshot)
     {
-        string brush = snapshot.State switch
-        {
-            VpnState.Connected => "MintBrush",
-            VpnState.Connecting or VpnState.Unknown => "AmberBrush",
-            _ => "CoralBrush",
-        };
-        _vpnShield.SetResourceReference(TextBlock.ForegroundProperty, brush);
+        _vpnShield.SetResourceReference(TextBlock.ForegroundProperty, VpnLook.ShieldBrushKey(snapshot.State));
         _vpnFlag.Source = FlagImages.For(snapshot.Country);
         _vpnFlag.Visibility = _vpnFlag.Source is null ? Visibility.Collapsed : Visibility.Visible;
         _vpnText.Text = snapshot.State switch

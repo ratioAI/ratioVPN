@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using RatioConsole.App.Overlay;
 using RatioConsole.App.Pages;
 using RatioConsole.App.Pages.Home;
@@ -17,6 +18,8 @@ namespace RatioConsole.App.Services;
 /// </summary>
 public static class Composition
 {
+    private static readonly TimeSpan UpdateCheckDelay = TimeSpan.FromSeconds(30);
+
     public static ConsoleContext Create(AppPaths paths, ConsoleSettings settings, JsonFileStore<ConsoleSettings> store,
         FileLog log, IPadHub pads, bool demo, bool reduceMotion = false)
     {
@@ -36,26 +39,30 @@ public static class Composition
             Launcher = new DemoLauncher(),
             Browser = new DemoBrowser(),
             Keyboard = new DemoKeyboard(),
+            Volume = new DemoVolume(),
+            Updates = new DemoUpdates(),
             IsDemo = demo,
             ReduceMotion = reduceMotion,
         };
-        context.CreateSettingsPage = () => new PlaceholderPage(context, "Einstellungen", Icons.Settings);
+        var settingsServices = demo ? DemoSettingsServices.Create() : CreateSettingsServices(log);
+        context.CreateSettingsPage = () => new SettingsPage(context, settingsServices);
         LibraryModule.Register(context, demo);
         // Vor dem Fenster, weil die obere Leiste sich beim Erstellen an context.Vpn hängt.
         if (!demo) context.Vpn = BridgeConnection.Start(context);
         return context;
     }
 
+    /// <summary>Echte Geräte für die Einstellungen; angefasst werden sie erst, wenn die Seite sie braucht.</summary>
+    private static SettingsServices CreateSettingsServices(FileLog log) =>
+        new(new AudioDevices(log), new EqualizerApo(log), new DisplayModes(log), new BluetoothPairing(log), new WifiNetworks(log));
+
     /// <summary>Verbindet Fenster, Eingabe und Startbildschirm, nachdem das Fenster existiert.</summary>
     public static void Attach(ConsoleContext context, MainWindow window)
     {
         context.Input = new InputRouter(context, window);
         LibraryModule.Attach(context, window);
-        context.HomePressed = () =>
-        {
-            window.Activate();
-            context.Navigator.GoHome();
-        };
+        AttachSystem(context, window);
+        AttachUpdates(context);
         context.HomeRows.Add(new LibraryRowSource(context));
         context.HomeRows.Add(new WebRowSource(context));
         context.HomeRows.Add(new SystemRowSource(context));
@@ -129,5 +136,44 @@ public static class Composition
         if (context.Settings.System.PhoneKeyboardEnabled == on) return;
         context.Settings.System.PhoneKeyboardEnabled = on;
         context.SaveSettings();
+    }
+
+    /// <summary>Overlay, Ein/Aus, Bildschirm aus, Desktop-Modus und Lautstärke; mit Demo ohne Registry, Monitor und Herunterfahren.</summary>
+    private static void AttachSystem(ConsoleContext context, MainWindow window)
+    {
+        if (!context.IsDemo) context.Volume = new SystemVolume(context.Log);
+        var blanker = new ScreenBlanker(context, window);
+        var actions = new SystemActions(context, blanker);
+        var overlay = new HomeOverlay(context, window, actions);
+        context.StartDesktopMode = context.IsDemo
+            ? () => context.Navigator.ShowToast("Desktop-Modus (Demo)", Icons.Desktop)
+            : new DesktopMode(context, window).Start;
+        context.ShowPowerMenu = () => context.Navigator.ShowSheet(new PowerSheet(context, actions));
+        context.HomePressed = () =>
+        {
+            // Home weckt einen schwarzen Bildschirm nur auf, statt gleich das Overlay zu öffnen.
+            if (blanker.IsBlank) blanker.Wake();
+            else overlay.Toggle();
+        };
+        if (context.IsDemo) return;
+        var idle = new IdleService(context, window, blanker);
+        idle.Start();
+    }
+
+    /// <summary>Echte Update-Prüfung ohne Demo; beim Start nur, wenn sie eingeschaltet ist, und gemeldet wird nur eine neue Version.</summary>
+    private static void AttachUpdates(ConsoleContext context)
+    {
+        if (context.IsDemo) return;
+        context.Updates = new UpdateService(context.Paths, context.Settings.System, context.Log);
+        if (context.Settings.System.CheckForUpdates) _ = AnnounceUpdateAsync(context);
+    }
+
+    private static async Task AnnounceUpdateAsync(ConsoleContext context)
+    {
+        // Direkt nach der Anmeldung ist das Netz oft noch nicht da, und der Startbildschirm soll zuerst kommen.
+        await Task.Delay(UpdateCheckDelay);
+        await context.Updates.CheckAsync();
+        if (context.Updates.State != UpdateState.Available) return;
+        context.Navigator.ShowToast($"Update {context.Updates.AvailableVersion} verfügbar", Icons.Download);
     }
 }

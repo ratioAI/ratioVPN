@@ -6,6 +6,7 @@ using System.Windows;
 using RatioConsole.App.Input;
 using RatioConsole.App.Services;
 using RatioConsole.App.Shell;
+using RatioConsole.App.Windows;
 using RatioConsole.Core.Diagnostics;
 using RatioConsole.Core.Settings;
 
@@ -72,7 +73,8 @@ public partial class App : Application
         _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
         var thread = new Thread(() =>
         {
-            while (_showEvent.WaitOne()) Dispatcher.BeginInvoke(new Action(() => window.Activate()));
+            // BringToFront statt Activate, weil die Konsole im Desktop-Modus minimiert ist.
+            while (_showEvent.WaitOne()) Dispatcher.BeginInvoke(new Action(() => Foreground.BringToFront(window)));
         })
         { IsBackground = true, Name = "Zweite Instanz" };
         thread.Start();

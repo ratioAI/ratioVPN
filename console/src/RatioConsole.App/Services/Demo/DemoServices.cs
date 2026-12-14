@@ -135,6 +135,14 @@ public sealed class DemoLauncher : IGameLauncher
         return Task.CompletedTask;
     }
 
+    /// <summary>Für Vorschaubilder des Overlays: ein Spiel, das schon eine Weile läuft.</summary>
+    public void Simulate(GameEntry game, DateTimeOffset since)
+    {
+        RunningGame = game;
+        RunningSince = since;
+        RunningGameChanged?.Invoke();
+    }
+
     public Task StopRunningGameAsync()
     {
         RunningGame = null;
