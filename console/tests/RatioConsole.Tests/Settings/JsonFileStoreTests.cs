@@ -63,6 +63,39 @@ public sealed class JsonFileStoreTests : IDisposable
     }
 
     [Fact]
+    public void JsonFileStore_UnreadableFileFallsBackWithoutBadCopy()
+    {
+        Directory.CreateDirectory(_dir);
+        var path = Path.Combine(_dir, "settings.json");
+        File.WriteAllText(path, "{ \"input\": { \"layout\": \"xbox\" } }");
+        var store = new JsonFileStore<ConsoleSettings>(path);
+
+        // Eine exklusiv geöffnete Datei steht für Virenscanner oder Sicherung, die sie gerade sperren.
+        using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            var loaded = store.Load();
+            Assert.Equal(ButtonLayout.Nintendo, loaded.Input.Layout);
+        }
+
+        Assert.NotNull(store.LastProblem);
+        Assert.False(File.Exists(path + ".bad"));
+    }
+
+    [Fact]
+    public void JsonFileStore_NullSectionGetsDefaults()
+    {
+        Directory.CreateDirectory(_dir);
+        var path = Path.Combine(_dir, "settings.json");
+        File.WriteAllText(path, "{ \"system\": null, \"power\": null, \"vpn\": { \"country\": \"NL\" } }");
+
+        var loaded = new JsonFileStore<ConsoleSettings>(path).Load();
+
+        Assert.NotNull(loaded.System);
+        Assert.Equal(15, loaded.Power.IdleMinutes);
+        Assert.Equal("NL", loaded.Vpn.Country);
+    }
+
+    [Fact]
     public void JsonFileStore_SaveLeavesNoTempFile()
     {
         var path = Path.Combine(_dir, "settings.json");
