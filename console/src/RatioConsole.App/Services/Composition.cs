@@ -18,12 +18,15 @@ public static class Composition
     public static ConsoleContext Create(AppPaths paths, ConsoleSettings settings, JsonFileStore<ConsoleSettings> store,
         FileLog log, IPadHub pads, bool demo, bool reduceMotion = false)
     {
+        var secretsStore = new JsonFileStore<ConsoleSecrets>(paths.SecretsFile);
         var context = new ConsoleContext
         {
             Paths = paths,
             Settings = settings,
             SettingsStore = store,
             Log = log,
+            Secrets = secretsStore.Load(),
+            SecretsStore = secretsStore,
             Pads = pads,
             Sounds = new SoundBoard { Enabled = settings.Input.UiSounds && !reduceMotion },
             Library = new DemoLibrary(DateTimeOffset.Now),

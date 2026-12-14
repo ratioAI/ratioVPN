@@ -18,6 +18,8 @@ public sealed class ConsoleContext
     public required ConsoleSettings Settings { get; init; }
     public required JsonFileStore<ConsoleSettings> SettingsStore { get; init; }
     public required FileLog Log { get; init; }
+    public required ConsoleSecrets Secrets { get; init; }
+    public required JsonFileStore<ConsoleSecrets> SecretsStore { get; init; }
     public required IPadHub Pads { get; init; }
     public required SoundBoard Sounds { get; init; }
 
@@ -42,6 +44,18 @@ public sealed class ConsoleContext
     /// <summary>Lokales Cover eines Spiels; der Standard nimmt das eigene Cover oder das des Scanners.</summary>
     public Func<GameEntry, string?> CoverPathFor { get; set; } = _ => null;
 
+    /// <summary>Öffnet „Spiel hinzufügen“ mit der Dateiauswahl (vom Bibliotheksmodul gesetzt).</summary>
+    public Action? ShowAddGame { get; set; }
+
+    /// <summary>Wechselt in den Desktop-Modus (vom Overlay-Modul gesetzt).</summary>
+    public Action? StartDesktopMode { get; set; }
+
+    /// <summary>Schaltet die Handy-Tastatur ein oder aus (vom Tastaturmodul gesetzt).</summary>
+    public Action<bool>? SetPhoneKeyboard { get; set; }
+
+    /// <summary>Zeigt QR-Code und Einmal-Code für die Handy-Tastatur (vom Tastaturmodul gesetzt).</summary>
+    public Action? ShowPhonePairing { get; set; }
+
     /// <summary>Öffnet das Ein/Aus-Menü (vom Overlay-Modul gesetzt).</summary>
     public Action ShowPowerMenu { get; set; } = () => { };
 
@@ -56,6 +70,18 @@ public sealed class ConsoleContext
 
     /// <summary>Animationen aus: Sucher und Hintergrund springen sofort (Vorschau).</summary>
     public bool ReduceMotion { get; init; }
+
+    public void SaveSecrets()
+    {
+        try
+        {
+            SecretsStore.Save(Secrets);
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            Log.Write($"Schlüssel nicht gespeichert: {ex.Message}");
+        }
+    }
 
     public void SaveSettings()
     {
