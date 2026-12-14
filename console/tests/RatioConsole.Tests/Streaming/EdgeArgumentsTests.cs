@@ -107,8 +107,24 @@ public class EdgeArgumentsTests
             "msedge.exe --user-data-dir=" + EdgeArguments.ProfileFor(ProfileRoot, useVpn: false), profile));
     }
 
+    [Fact]
+    public void EdgeArgs_FindsProfilePathsWithSpaces()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "Ratio Console", "edge profile");
+        string profile = EdgeArguments.ProfileFor(root, useVpn: true);
+        var arguments = EdgeArguments.Build("https://www.netflix.com", root, 51234);
+        string startedByConsole = "msedge.exe " + string.Join(' ', arguments.Select(QuoteLikeArgumentList));
+
+        Assert.True(EdgeArguments.UsesProfile(startedByConsole, profile));
+        Assert.True(EdgeArguments.UsesProfile($"msedge.exe --type=renderer --user-data-dir=\"{profile}\" --lang=de", profile));
+        Assert.False(EdgeArguments.UsesProfile($"msedge.exe \"--user-data-dir={profile} alt\" --no-first-run", profile));
+    }
+
     private static string UserDataDir(IReadOnlyList<string> args) =>
         args.Single(a => a.StartsWith("--user-data-dir=", StringComparison.Ordinal))["--user-data-dir=".Length..];
+
+    /// <summary>ProcessStartInfo.ArgumentList setzt ein Argument mit Leerzeichen als Ganzes in Anführungszeichen.</summary>
+    private static string QuoteLikeArgumentList(string argument) => argument.Contains(' ') ? $"\"{argument}\"" : argument;
 
     /// <summary>Die Zeile für WebView2 setzt nur Werte mit Leerzeichen in Anführungszeichen.</summary>
     private static string QuoteValue(string argument)
