@@ -199,7 +199,15 @@ public sealed class RoutingEngine : IDisposable
     /// </summary>
     public void SetLocalPortRule(byte protocol, ushort localPort, string tunnelId) => _localPortRules[(protocol, localPort)] = tunnelId;
 
-    public void RemoveLocalPortRule(byte protocol, ushort localPort) => _localPortRules.TryRemove((protocol, localPort), out _);
+    /// <summary>
+    /// Entfernt die Regel samt den NAT-Einträgen des Ports in allen Tunneln. Späte Pakete aus dem Tunnel kämen sonst an
+    /// einem geschlossenen Port an, und Windows antwortete mit RST oder ICMP direkt mit der echten IP.
+    /// </summary>
+    public void RemoveLocalPortRule(byte protocol, ushort localPort)
+    {
+        _localPortRules.TryRemove((protocol, localPort), out _);
+        foreach (var tunnel in _tunnels.Values) _nat.TryRemove(new NatKey(tunnel, protocol, localPort), out _);
+    }
 
     public int LocalPortRuleCount => _localPortRules.Count;
 

@@ -133,6 +133,12 @@ static partial class BridgeTests
         eng.SetRules(Array.Empty<KeyValuePair<string, string>>());
         v = eng.HandleOutbound(DnsTests.TcpV4(lan, web, 40000, 443, TcpFlags.Syn), 7, 2);
         Check("Regel entfernt → wieder die normalen Regeln (hier direkt)", v == OutboundVerdict.Pass && eng.LocalPortRuleCount == 4, $"{v} {eng.LocalPortRuleCount}");
+
+        eng.RemoveLocalPortRule(IpProto.Udp, 40001);
+        while (inj.Packets.TryTake(out _)) { }
+        Rx(de, DnsTests.TcpV4(web, de.AddressV4Raw, 443, 40000, TcpFlags.Ack));
+        Rx(de, IpPacket.BuildUdpV4(DnsTests.Ip("10.2.0.1"), de.AddressV4Raw, 53, 40001, DnsTests.DnsQ("example.org")));
+        Check("Späte Pakete aus dem Tunnel an einen Port ohne Regel werden verworfen statt eingespeist", !inj.Packets.TryTake(out _));
         de.Stop();
         nl.Stop();
         eng.Dispose();
