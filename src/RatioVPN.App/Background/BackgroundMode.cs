@@ -26,7 +26,6 @@ internal sealed class BackgroundMode
 
     /// <summary>So lange wartet der Hintergrund auf eine Oberfläche, die sich gerade beendet.</summary>
     private static readonly TimeSpan InstanceTimeout = TimeSpan.FromSeconds(15);
-    private static readonly TimeSpan StopPollInterval = TimeSpan.FromMilliseconds(200);
 
     /// <summary>
     /// SYSTEM und Administratoren voll: Objekte, die SYSTEM anlegt, dürfte die Oberfläche (Administrator) sonst nur sehen,
@@ -120,19 +119,6 @@ internal sealed class BackgroundMode
     {
         if (!EventWaitHandle.TryOpenExisting(StopEventName, out var stop)) return false;
         using (stop) stop.Set();
-        return true;
-    }
-
-    /// <summary>Wartet, bis der Hintergrund weg ist: sein Signal verschwindet mit dem Prozess.</summary>
-    public static bool WaitUntilStopped(TimeSpan timeout)
-    {
-        var until = DateTime.UtcNow + timeout;
-        while (EventWaitHandle.TryOpenExisting(StopEventName, out var stop))
-        {
-            stop.Dispose();
-            if (DateTime.UtcNow >= until) return false;
-            Thread.Sleep(StopPollInterval);
-        }
         return true;
     }
 

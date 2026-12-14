@@ -138,4 +138,74 @@ static partial class BridgeTests
             Directory.Delete(dir, true);
         }
     }
+
+    // ------------------------------------------------------------ Einrichten wiederholen und entfernen
+    static void BackgroundSetupSettings(Checker Check)
+    {
+        Console.WriteLine("Hintergrundmodus – Einrichten wiederholen, entfernen, Markierung:");
+        var userProtector = new TagProtector("benutzer");
+        var machineProtector = new TagProtector("maschine");
+        var root = Path.Combine(Path.GetTempPath(), "ratiovpn-setup-" + Guid.NewGuid().ToString("N"));
+        var userStore = new SettingsStore(Path.Combine(root, "user", "settings.json"));
+        var machineStore = new SettingsStore(Path.Combine(root, "machine", "settings.json"));
+        var markerPath = SettingsLocation.MarkerPath(Path.Combine(root, "machine"));
+        var now = new DateTime(2026, 12, 14, 10, 0, 0);
+        try
+        {
+            var user = new AppSettings();
+            user.Tunnels.Add(new TunnelEntry { Id = "de", Name = "DE-1", ProtectedConfig = userProtector.Protect("[Interface] de") });
+            userStore.Save(user);
+
+            var first = BackgroundSettings.Install(userStore, machineStore, BackgroundMarker.Read(markerPath), userProtector, machineProtector, now);
+            Check("Erstes Einrichten übernimmt das Benutzerprofil, Ratio Console an, „vorher aus“ gemerkt",
+                !first.Kept && first.BackupPath == null && first.Marker.ConsoleBridgeBefore == false
+                && machineStore.Load() is { ConsoleBridgeEnabled: true } m && machineProtector.Unprotect(m.Tunnels.Single().ProtectedConfig) == "[Interface] de");
+            first.Marker.Write(markerPath);
+
+            // Seitdem speichern Oberfläche und Hintergrund nur maschinenweit.
+            var changed = machineStore.Load();
+            changed.Tunnels.Add(new TunnelEntry { Id = "nl", Name = "NL-neu", ProtectedConfig = machineProtector.Protect("[Interface] nl") });
+            changed.Rules.Add(new RuleEntry { ExePath = @"C:\Chrome\chrome.exe", DisplayName = "Chrome", TunnelId = "nl" });
+            changed.ConsoleBridgeEnabled = false;
+            machineStore.Save(changed);
+
+            var again = BackgroundSettings.Install(userStore, machineStore, BackgroundMarker.Read(markerPath), userProtector, machineProtector, now.AddDays(30));
+            var kept = machineStore.Load();
+            Check("Erneutes Einrichten behält die Maschinen-Einstellungen (neue Verbindung samt Schlüssel, Regeln)",
+                again.Kept && kept.Tunnels.Count == 2 && machineProtector.Unprotect(kept.Tunnels[1].ProtectedConfig) == "[Interface] nl"
+                && kept.Rules.Single().TunnelId == "nl" && again.BackupPath == null,
+                string.Join(", ", kept.Tunnels.Select(t => t.Name)));
+            Check("… schaltet Ratio Console wieder ein und behält die alte Markierung",
+                kept.ConsoleBridgeEnabled && again.Marker == first.Marker);
+            Check("… das Benutzerprofil bleibt unberührt", userStore.Load().Tunnels.Count == 1);
+
+            var back = BackgroundSettings.Remove(machineStore, userStore, BackgroundMarker.Read(markerPath), machineProtector, userProtector, out var skipped);
+            var restored = userStore.Load();
+            Check("Entfernen bringt den neuesten Stand ins Profil, Schlüssel fürs Konto",
+                skipped.Count == 0 && restored.Tunnels.Count == 2 && userProtector.Unprotect(restored.Tunnels[1].ProtectedConfig) == "[Interface] nl");
+            Check("… und stellt „Ratio Console erlauben“ wie vor der Einrichtung (aus)", !back.ConsoleBridgeEnabled && !restored.ConsoleBridgeEnabled);
+
+            user.ConsoleBridgeEnabled = true;
+            userStore.Save(user);
+            File.Delete(markerPath);
+            var withBridge = BackgroundSettings.Install(userStore, machineStore, BackgroundMarker.Read(markerPath), userProtector, machineProtector, now);
+            var backups = BackgroundSettings.Backups(machineStore.FilePath).ToList();
+            Check("Maschinen-Einstellungen ohne Markierung werden vor dem Ersetzen gesichert",
+                !withBridge.Kept && withBridge.BackupPath != null && backups.SequenceEqual(new[] { withBridge.BackupPath })
+                && new SettingsStore(withBridge.BackupPath).Load().Tunnels.Count == 2,
+                string.Join(", ", backups));
+            withBridge.Marker.Write(markerPath);
+            var backOn = BackgroundSettings.Remove(machineStore, userStore, BackgroundMarker.Read(markerPath), machineProtector, userProtector, out _);
+            Check("War Ratio Console vorher erlaubt, bleibt es das nach dem Entfernen", withBridge.Marker.ConsoleBridgeBefore && backOn.ConsoleBridgeEnabled);
+
+            File.WriteAllText(markerPath, now.ToString("O"));
+            var oldMarker = BackgroundMarker.Read(markerPath);
+            Check("Markierung: fehlt → keine, nur Zeitpunkt (älteres Format) → „vorher aus“",
+                BackgroundMarker.Read(markerPath + ".fehlt") == null && oldMarker is { ConsoleBridgeBefore: false });
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
 }

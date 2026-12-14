@@ -24,6 +24,7 @@ internal static class BackgroundSetup
     private const int AttachParentProcess = -1;
     private const int StandardOutput = -11;
     private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(200);
 
     [DllImport("kernel32.dll")] private static extern bool AttachConsole(int processId);
     [DllImport("kernel32.dll")] private static extern IntPtr GetStdHandle(int handle);
@@ -52,17 +53,22 @@ internal static class BackgroundSetup
         if (exe == null) return Fail("Pfad von RatioVPN.exe unbekannt");
         var machineFolder = SettingsLocation.MachineFolder;
         MachineFolder.Secure(machineFolder);
-        StopRunningBackground();
-        var user = new SettingsStore(SettingsLocation.User.SettingsPath).Load();
-        var machine = SettingsTransfer.Copy(user, new DpapiProtector(), new MachineDpapiProtector(), out var skipped);
-        machine.ConsoleBridgeEnabled = true;
-        new SettingsStore(SettingsLocation.Machine.SettingsPath).Save(machine);
-        ReportSkipped(skipped);
+        // Legt ein anderes Konto den Ordner zwischen Prüfen und Anlegen an, gehören ihm Ordner und Schlüssel.
+        if (!MachineFolder.IsTrusted(machineFolder)) return Fail($"{machineFolder} ließ sich nicht absichern. Bitte prüfen und löschen.");
+        StopRunningRatioVpn();
+        var markerPath = SettingsLocation.MarkerPath(machineFolder);
+        var result = BackgroundSettings.Install(new SettingsStore(SettingsLocation.User.SettingsPath),
+            new SettingsStore(SettingsLocation.Machine.SettingsPath), BackgroundMarker.Read(markerPath),
+            new DpapiProtector(), new MachineDpapiProtector(), DateTime.Now);
+        ReportSkipped(result.Skipped);
+        if (result.BackupPath != null) Report("Vorhandene Maschinen-Einstellungen gesichert: " + result.BackupPath);
 
         var created = CreateTask(machineFolder, exe);
         if (!created.Ok) return Fail("Aufgabe ließ sich nicht anlegen: " + created.Output);
-        File.WriteAllText(SettingsLocation.MarkerPath(machineFolder), DateTime.Now.ToString("O"));
-        Report($"Eingerichtet: {machine.Tunnels.Count} Verbindungen in {machineFolder}, Aufgabe „{BackgroundTaskXml.TaskName}“ angelegt, Ratio Console erlaubt");
+        result.Marker.Write(markerPath);
+        Report(result.Kept
+            ? $"Schon eingerichtet: {result.Settings.Tunnels.Count} Verbindungen in {machineFolder} bleiben, Aufgabe „{BackgroundTaskXml.TaskName}“ erneuert, Ratio Console erlaubt"
+            : $"Eingerichtet: {result.Settings.Tunnels.Count} Verbindungen in {machineFolder}, Aufgabe „{BackgroundTaskXml.TaskName}“ angelegt, Ratio Console erlaubt");
         StartUnlessRunning();
         return Success;
     }
@@ -70,7 +76,7 @@ internal static class BackgroundSetup
     private static int RemoveSteps()
     {
         var machineFolder = SettingsLocation.MachineFolder;
-        StopRunningBackground();
+        StopRunningRatioVpn();
         if (BackgroundTask.Exists())
         {
             var deleted = BackgroundTask.Delete();
@@ -82,26 +88,52 @@ internal static class BackgroundSetup
             Report("Aufgabe entfernt; Maschinen-Einstellungen gibt es keine");
             return Success;
         }
+        var markerPath = SettingsLocation.MarkerPath(machineFolder);
         var machineStore = new SettingsStore(machinePath);
-        var machine = machineStore.Load();
-        var user = SettingsTransfer.Copy(machine, new MachineDpapiProtector(), new DpapiProtector(), out var skipped);
-        new SettingsStore(SettingsLocation.User.SettingsPath).Save(user);
+        var user = BackgroundSettings.Remove(machineStore, new SettingsStore(SettingsLocation.User.SettingsPath),
+            BackgroundMarker.Read(markerPath), new MachineDpapiProtector(), new DpapiProtector(), out var skipped);
         ReportSkipped(skipped);
         // Maschinen-Schlüssel dürfen nicht liegen bleiben; das Protokoll bleibt für spätere Fragen.
-        File.Delete(SettingsLocation.MarkerPath(machineFolder));
+        File.Delete(markerPath);
         File.Delete(machinePath);
         File.Delete(machineStore.ExtrasPath);
-        Report($"Entfernt: {user.Tunnels.Count} Verbindungen zurück in {SettingsLocation.UserFolder}");
+        foreach (var backup in BackgroundSettings.Backups(machinePath)) File.Delete(backup);
+        Report($"Entfernt: {user.Tunnels.Count} Verbindungen zurück in {SettingsLocation.UserFolder}; Ratio Console "
+            + (user.ConsoleBridgeEnabled ? "bleibt erlaubt" : "nicht mehr erlaubt") + " wie vor der Einrichtung");
         if (IsRatioVpnRunning()) Report("Ratio VPN läuft noch mit den alten Einstellungen; nach einem Neustart nutzt es das Benutzerprofil");
         return Success;
     }
 
-    /// <summary>Ein laufender Hintergrund würde die Einstellungen beim nächsten Speichern überschreiben.</summary>
-    private static void StopRunningBackground()
+    /// <summary>
+    /// Ein laufendes Ratio VPN schreibt sonst weiter an den alten Ort: der Hintergrund beim nächsten Speichern, eine Oberfläche
+    /// bis zu ihrem Ende. Beenden wie der Installer; den Hintergrund startet das Einrichten danach selbst.
+    /// </summary>
+    private static void StopRunningRatioVpn()
     {
-        if (!BackgroundMode.RequestStop()) return;
-        if (!BackgroundMode.WaitUntilStopped(StopTimeout)) throw new IOException("Der laufende Hintergrund hat sich nicht beendet");
-        Report("Laufenden Hintergrund beendet");
+        if (!IsRatioVpnRunning()) return;
+        // Der Hintergrund hat ein eigenes Signal; die Oberfläche (auch eine ältere Version) beendet sich auf das allgemeine.
+        if (!BackgroundMode.RequestStop()) SignalExit();
+        if (!WaitUntilExited(StopTimeout))
+            throw new IOException("Ratio VPN hat sich nicht beendet. Bitte über das Symbol neben der Uhr → Beenden schließen und erneut versuchen.");
+        Report("Laufendes Ratio VPN beendet");
+    }
+
+    private static void SignalExit()
+    {
+        if (!EventWaitHandle.TryOpenExisting(App.ExitEventName, out var exit)) return;
+        using (exit) exit.Set();
+    }
+
+    /// <summary>Die Instanz-Sperre verschwindet erst mit dem Prozess, der sie hält.</summary>
+    private static bool WaitUntilExited(TimeSpan timeout)
+    {
+        var until = DateTime.UtcNow + timeout;
+        while (IsRatioVpnRunning())
+        {
+            if (DateTime.UtcNow >= until) return false;
+            Thread.Sleep(PollInterval);
+        }
+        return true;
     }
 
     /// <summary>Die Aufgabe läuft als SYSTEM: ihre Datei wird neu angelegt (nie eine vorhandene überschrieben) und gleich wieder gelöscht.</summary>
@@ -140,7 +172,7 @@ internal static class BackgroundSetup
         return true;
     }
 
-    private static void ReportSkipped(List<string> skipped)
+    private static void ReportSkipped(IEnumerable<string> skipped)
     {
         foreach (var entry in skipped) Report("Verbindung unverändert übernommen, Schlüssel nicht lesbar: " + entry);
     }

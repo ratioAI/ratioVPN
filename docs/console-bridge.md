@@ -96,7 +96,9 @@ Ratio Console läuft unter einem Standardkonto, Ratio VPN braucht Administratorr
 
 - `RatioVPN.exe --hintergrund-einrichten` (als Administrator) kopiert Verbindungen und Regeln des aufrufenden Benutzers nach `%ProgramData%\RatioVPN` (Zugriff nur SYSTEM und Administratoren, Schlüssel neu mit DPAPI im Maschinenbereich), schaltet „Ratio Console erlauben“ ein und legt die Aufgabe „Ratio VPN Hintergrund“ an: als SYSTEM beim Systemstart, ohne Zeitlimit, bei einem Fehler jede Minute neu (dreimal).
 - `RatioVPN.exe --hintergrund` ist das, was die Aufgabe startet.
-- `RatioVPN.exe --hintergrund-entfernen` löscht die Aufgabe und schreibt die Einstellungen ins Profil des aufrufenden Benutzers zurück.
+- Ein zweites `--hintergrund-einrichten` lässt die Einstellungen in `%ProgramData%\RatioVPN`, wie sie sind (dort hat seit der ersten Einrichtung alles gespeichert), schaltet nur „Ratio Console erlauben“ wieder ein und legt die Aufgabe neu an. Liegen dort Einstellungen ohne Markierung, sichert es sie als `settings.vorher-<Zeitpunkt>.json`, bevor es sie ersetzt.
+- Beide Befehle beenden vorher ein laufendes Ratio VPN (Hintergrund oder Oberfläche), damit nichts mehr an den alten Ort schreibt.
+- `RatioVPN.exe --hintergrund-entfernen` löscht die Aufgabe, schreibt die Einstellungen ins Profil des aufrufenden Benutzers zurück und stellt „Ratio Console erlauben“ so ein wie vor der Einrichtung. Einstellungen, Sicherungen und Markierung im Maschinenordner löscht es.
 - Beide Befehle schreiben ihr Ergebnis auf die Standardausgabe und ins Protokoll; Exit-Code 0 heißt erledigt, 1 fehlgeschlagen.
 - Startet jemand die Oberfläche, beendet sich der Hintergrund und die Oberfläche übernimmt samt Pipe; beim Schließen startet sie die Aufgabe wieder. Für einen Client heißt das: die Pipe ist kurz weg, dann wieder da.
 - Grenze: Als SYSTEM sieht Ratio VPN die Fenster der angemeldeten Benutzer nicht. Im Hintergrund gelten Programmregeln, Länderwahl, Automatik-Regeln ohne Fenstertitel, DNS und IP-Prüfung; Fenster-Regeln und Automatik-Regeln mit Fenstertitel greifen nicht.
