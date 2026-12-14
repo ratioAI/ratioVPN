@@ -28,7 +28,7 @@ public sealed class SystemActions
     public void TakeScreenshot() => Capture(_context.Settings.System.ScreenshotCommand, "Screenshot", Icons.Camera,
         InputSender.VK_LWIN, InputSender.VK_MENU, InputSender.VK_SNAPSHOT);
 
-    /// <summary>Die Game Bar speichert mit Win+Alt+G die letzten Sekunden, wenn Hintergrundaufnahme an ist.</summary>
+    /// <summary>Die Game Bar speichert mit Win+Alt+G die letzten Sekunden, wenn Hintergrundaufnahme an ist (schaltet das Setup ein).</summary>
     public void SaveClip() => Capture(_context.Settings.System.ClipCommand, "Clip", Icons.Record,
         InputSender.VK_LWIN, InputSender.VK_MENU, InputSender.VK_G);
 
@@ -64,9 +64,14 @@ public sealed class SystemActions
             ShowDemo(label);
             return;
         }
-        if (string.IsNullOrWhiteSpace(command)) InputSender.PressChord(chord);
-        else if (!RunCommand(command, label)) return;
-        _context.Navigator.ShowToast(label, glyph, ToastKind.Success);
+        if (!string.IsNullOrWhiteSpace(command))
+        {
+            if (RunCommand(command, label)) _context.Navigator.ShowToast(label, glyph, ToastKind.Success);
+            return;
+        }
+        InputSender.PressChord(chord);
+        // Ob die Game Bar etwas gespeichert hat, erfährt die Konsole nicht; ohne Hintergrundaufnahme speichert sie nichts.
+        _context.Navigator.ShowToast($"{label} angefordert", glyph);
     }
 
     /// <summary>Eigenes Kommando aus den Einstellungen (z. B. °rec), ohne Shell zerlegt und gestartet.</summary>
