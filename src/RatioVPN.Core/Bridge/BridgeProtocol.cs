@@ -79,7 +79,7 @@ public sealed record KillSwitchReply(bool KillSwitch) : BridgeReply;
 public sealed record BridgeEvent(string Event, string? Country = null, string? Tunnel = null, string? PublicIp = null, bool? On = null);
 
 /// <summary>
-/// Named-Pipe-Protokoll zwischen Ratio Console und Ratio VPN: JSON, eine Nachricht pro Zeile, UTF-8. Alles, was über die
+/// Named-Pipe-Protokoll zwischen Jarvis und Ratio VPN: JSON, eine Nachricht pro Zeile, UTF-8. Alles, was über die
 /// Pipe kommt, wird hier geprüft, bevor es eine Operation erreicht.
 /// </summary>
 public static class BridgeProtocol

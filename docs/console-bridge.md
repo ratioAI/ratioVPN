@@ -1,11 +1,11 @@
-# Anbindung von Ratio Console
+# Anbindung von Jarvis
 
-Ratio Console (die Konsolen-Oberfläche für einen eigenen Spiele-PC) steuert Ratio VPN über eine Named Pipe und leitet ihren Browser über einen lokalen SOCKS5-Proxy, der an ein Land gebunden ist. Diese Seite beschreibt das Protokoll so, dass sich ein Client danach bauen lässt.
+[Jarvis](https://github.com/ratioAI/Jarvis) (die Konsolen-Oberfläche für einen eigenen Spiele-PC) steuert Ratio VPN über eine Named Pipe und leitet seinen Browser über einen lokalen SOCKS5-Proxy, der an ein Land gebunden ist. Diese Seite beschreibt das Protokoll so, dass sich ein Client danach bauen lässt.
 
 ## Freigabe
 
 - Die Pipe läuft immer mit, solange Ratio VPN läuft (mit Oberfläche oder im Hintergrundmodus). Proxys öffnen sich nur auf Anfrage (`assign`).
-- Ohne **„Ratio Console erlauben“** (Einstellungen, standardmäßig aus) beantwortet Ratio VPN nur `hello`; jede andere Anfrage bekommt den Fehler `disabled`. Wird die Freigabe ausgeschaltet, schließen sich alle Proxys sofort.
+- Ohne **„Jarvis erlauben“** (Einstellungen, standardmäßig aus) beantwortet Ratio VPN nur `hello`; jede andere Anfrage bekommt den Fehler `disabled`. Wird die Freigabe ausgeschaltet, schließen sich alle Proxys sofort.
 - `RatioVPN.exe --hintergrund-einrichten` schaltet die Freigabe ein.
 - Die Pipe prüft nicht, welches Programm verbindet. Solange die Freigabe an ist, kann jedes Programm eines angemeldeten Benutzers alle Anfragen stellen (also auch den Kill-Switch ausschalten), und jedes Programm auf diesem PC kann einen geöffneten Proxy nutzen. Auf dem Konsolen-PC ist das gewollt.
 
@@ -31,7 +31,7 @@ Erfolg: `{"id":1,"ok":true, …}`. Fehler: `{"id":1,"ok":false,"error":"…"}`.
 | `connect` | `"country":"DE"` | nur `ok`. Ein Server des Landes wird verbunden; einer, der schon verbunden ist oder gerade verbindet, genügt. |
 | `assign` | `"country":"DE"` | `"port":51234,"tunnel":"ab12cd34","publicIp":"185.1.2.3"`. Öffnet den Proxy des Landes oder teilt einen offenen. Ohne bereiten Server sind `tunnel` und `publicIp` `null`; der Proxy läuft trotzdem und lehnt Verbindungen ab, bis ein Server bereit ist. |
 | `release` | `"port":51234` | nur `ok`. Gibt eine Anforderung dieser Verbindung frei; mit der letzten Freigabe schließt der Proxy. |
-| `killswitch` | `"on":true` | `"killSwitch":true`. Setzt den Kill-Switch von Ratio VPN (Ratio Console fragt vorher nach). |
+| `killswitch` | `"on":true` | `"killSwitch":true`. Setzt den Kill-Switch von Ratio VPN (Jarvis fragt vorher nach). |
 | `subscribe` | – | nur `ok`. Ab jetzt kommen Ereignisse über diese Verbindung. |
 
 Mehr Operationen gibt es nicht: kein Import, kein Löschen, keine Regeln.
@@ -61,7 +61,7 @@ Mehr Operationen gibt es nicht: kein Import, kein Löschen, keine Regeln.
 | `bad-request` | Kein JSON, kein Objekt, Schlüssel doppelt, zu tief verschachtelt (mehr als 4 Ebenen), `id` fehlt oder ist keine ganze Zahl ab 0, `op` ist kein Text, ein Feld fehlt oder hat den falschen Typ (`country` muss `^[A-Z]{2}$` sein, `port` 1–65535, `on` true/false). Auch `release` für einen Port, den diese Verbindung nicht angefordert hat. |
 | `unknown-op` | `op` ist unbekannt. |
 | `too-long` | Die Zeile hatte mehr als 64 KiB (65 536 Byte UTF-8 ohne Zeilenende); sie wurde verworfen. |
-| `disabled` | „Ratio Console erlauben“ ist aus (alles außer `hello`). |
+| `disabled` | „Jarvis erlauben“ ist aus (alles außer `hello`). |
 | `no-server` | Für das Land gibt es keine Verbindung (`connect`, `assign`). |
 | `failed` | Unerwarteter Fehler in Ratio VPN; Einzelheiten stehen im Protokoll. |
 
@@ -92,13 +92,13 @@ Ereignisse gibt es für jedes Land mit Verbindungen, auch ohne offenen Proxy.
 
 ## Hintergrundmodus
 
-Ratio Console läuft unter einem Standardkonto, Ratio VPN braucht Administratorrechte. Deshalb kann Ratio VPN ohne Fenster als SYSTEM laufen:
+Jarvis läuft unter einem Standardkonto, Ratio VPN braucht Administratorrechte. Deshalb kann Ratio VPN ohne Fenster als SYSTEM laufen:
 
-- `RatioVPN.exe --hintergrund-einrichten` (als Administrator) kopiert Verbindungen und Regeln des aufrufenden Benutzers nach `%ProgramData%\RatioVPN` (Zugriff nur SYSTEM und Administratoren, Schlüssel neu mit DPAPI im Maschinenbereich), schaltet „Ratio Console erlauben“ ein und legt die Aufgabe „Ratio VPN Hintergrund“ an: als SYSTEM beim Systemstart, ohne Zeitlimit. Lässt sich Ratio VPN nicht starten, versucht es die Aufgabenplanung jede Minute erneut (dreimal). Kommt danach die Paketumleitung nicht hoch (beim Systemstart sind Treiber und Filterdienst manchmal noch nicht bereit), versucht es der Hintergrund selbst jede Minute erneut, bis zu zehnmal, und endet dann mit Exit-Code 1.
+- `RatioVPN.exe --hintergrund-einrichten` (als Administrator) kopiert Verbindungen und Regeln des aufrufenden Benutzers nach `%ProgramData%\RatioVPN` (Zugriff nur SYSTEM und Administratoren, Schlüssel neu mit DPAPI im Maschinenbereich), schaltet „Jarvis erlauben“ ein und legt die Aufgabe „Ratio VPN Hintergrund“ an: als SYSTEM beim Systemstart, ohne Zeitlimit. Lässt sich Ratio VPN nicht starten, versucht es die Aufgabenplanung jede Minute erneut (dreimal). Kommt danach die Paketumleitung nicht hoch (beim Systemstart sind Treiber und Filterdienst manchmal noch nicht bereit), versucht es der Hintergrund selbst jede Minute erneut, bis zu zehnmal, und endet dann mit Exit-Code 1.
 - `RatioVPN.exe --hintergrund` ist das, was die Aufgabe startet.
-- Ein zweites `--hintergrund-einrichten` lässt die Einstellungen in `%ProgramData%\RatioVPN`, wie sie sind (dort hat seit der ersten Einrichtung alles gespeichert), schaltet nur „Ratio Console erlauben“ wieder ein und legt die Aufgabe neu an. Liegen dort Einstellungen ohne Markierung, sichert es sie als `settings.vorher-<Zeitpunkt>.json`, bevor es sie ersetzt.
+- Ein zweites `--hintergrund-einrichten` lässt die Einstellungen in `%ProgramData%\RatioVPN`, wie sie sind (dort hat seit der ersten Einrichtung alles gespeichert), schaltet nur „Jarvis erlauben“ wieder ein und legt die Aufgabe neu an. Liegen dort Einstellungen ohne Markierung, sichert es sie als `settings.vorher-<Zeitpunkt>.json`, bevor es sie ersetzt.
 - Beide Befehle beenden vorher ein laufendes Ratio VPN (Hintergrund oder Oberfläche), damit nichts mehr an den alten Ort schreibt.
-- `RatioVPN.exe --hintergrund-entfernen` löscht die Aufgabe, schreibt die Einstellungen ins Profil des aufrufenden Benutzers zurück und stellt „Ratio Console erlauben“ so ein wie vor der Einrichtung. Einstellungen, Sicherungen und Markierung im Maschinenordner löscht es.
+- `RatioVPN.exe --hintergrund-entfernen` löscht die Aufgabe, schreibt die Einstellungen ins Profil des aufrufenden Benutzers zurück und stellt „Jarvis erlauben“ so ein wie vor der Einrichtung. Einstellungen, Sicherungen und Markierung im Maschinenordner löscht es.
 - Beide Befehle schreiben ihr Ergebnis auf die Standardausgabe und ins Protokoll; Exit-Code 0 heißt erledigt, 1 fehlgeschlagen.
 - Hat jemand die Rechte des Ordners erweitert (etwa mit „Fortsetzen“ im Explorer), nutzt Ratio VPN ihn nicht mehr: Die Oberfläche arbeitet mit dem Benutzerprofil und zeigt einen Hinweis, der Hintergrund startet nicht und schreibt den Grund ins Protokoll. Ein erneutes `--hintergrund-einrichten` setzt die Rechte zurück.
 - Startet jemand die Oberfläche, beendet sich der Hintergrund und die Oberfläche übernimmt samt Pipe; beim Schließen, beim Abmelden und nach einem Absturz startet sie die Aufgabe wieder. Bricht jemand ein Update ab, startet der Installer sie. Für einen Client heißt das: die Pipe ist kurz weg, dann wieder da.

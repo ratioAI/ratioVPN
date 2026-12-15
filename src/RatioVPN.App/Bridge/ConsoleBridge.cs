@@ -6,8 +6,8 @@ using RatioVPN.Core.Bridge;
 namespace RatioVPN.App.Bridge;
 
 /// <summary>
-/// Anbindung von Ratio Console: Host auf Basis von VpnController und Takt, Protokoll und Pipe. Läuft, solange Ratio VPN läuft
-/// (Oberfläche oder Hintergrund); ohne „Ratio Console erlauben“ beantwortet sie nur hello.
+/// Anbindung von Jarvis: Host auf Basis von VpnController und Takt, Protokoll und Pipe. Läuft, solange Ratio VPN läuft
+/// (Oberfläche oder Hintergrund); ohne „Jarvis erlauben“ beantwortet sie nur hello.
 /// </summary>
 internal sealed class ConsoleBridge
 {
@@ -37,11 +37,11 @@ internal sealed class ConsoleBridge
     {
         try
         {
-            if (!StopAsync().Wait(StopTimeout)) _log("Ratio Console: Pipe und Proxys schließen dauert zu lange, Ratio VPN beendet sich trotzdem");
+            if (!StopAsync().Wait(StopTimeout)) _log("Jarvis: Pipe und Proxys schließen dauert zu lange, Ratio VPN beendet sich trotzdem");
         }
         catch (AggregateException ex)
         {
-            _log("Ratio Console: Schließen fehlgeschlagen: " + ex.InnerException?.Message);
+            _log("Jarvis: Schließen fehlgeschlagen: " + ex.InnerException?.Message);
         }
         _host.Dispose();
     }

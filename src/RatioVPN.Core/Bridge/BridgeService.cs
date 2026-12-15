@@ -4,7 +4,7 @@ using RatioVPN.Core.Update;
 namespace RatioVPN.Core.Bridge;
 
 /// <summary>
-/// Führt die Operationen von Ratio Console aus: Status, Verbinden, Proxys je Land (geteilt, mit Zähler je Sitzung),
+/// Führt die Operationen von Jarvis aus: Status, Verbinden, Proxys je Land (geteilt, mit Zähler je Sitzung),
 /// Kill-Switch und Ereignisse. Der Transport (Named Pipe) liegt in der App und reicht nur Zeilen herein.
 /// </summary>
 public sealed class BridgeService : IAsyncDisposable
@@ -133,7 +133,7 @@ public sealed class BridgeService : IAsyncDisposable
         catch (Exception ex)
         {
             // Fehler im Host oder beim Öffnen eines Proxys: protokollieren, die Konsole bekommt eine Fehlerantwort.
-            _log?.Invoke($"Ratio Console: {request.Op} fehlgeschlagen: {ex.GetType().Name}: {ex.Message}");
+            _log?.Invoke($"Jarvis: {request.Op} fehlgeschlagen: {ex.GetType().Name}: {ex.Message}");
             reply = new ErrorReply(BridgeErrors.Failed);
         }
         return reply with { Id = request.Id };
@@ -268,7 +268,7 @@ public sealed class BridgeService : IAsyncDisposable
         catch (Exception ex)
         {
             // Läuft im Thread-Pool ohne Aufrufer: ein Fehler im Host darf Ratio VPN nicht beenden.
-            _log?.Invoke($"Ratio Console: Ereignisse fehlgeschlagen: {ex.GetType().Name}: {ex.Message}");
+            _log?.Invoke($"Jarvis: Ereignisse fehlgeschlagen: {ex.GetType().Name}: {ex.Message}");
         }
     }
 
@@ -314,7 +314,7 @@ public sealed class BridgeService : IAsyncDisposable
         }
     }
 
-    /// <summary>„Ratio Console erlauben“ wurde ausgeschaltet: kein Proxy darf weiterlaufen.</summary>
+    /// <summary>„Jarvis erlauben“ wurde ausgeschaltet: kein Proxy darf weiterlaufen.</summary>
     private void StopAllProxies()
     {
         List<Socks5Server> stop;
@@ -331,7 +331,7 @@ public sealed class BridgeService : IAsyncDisposable
         catch (Exception ex)
         {
             // Läuft ohne Aufrufer: ein Fehler beim Schließen wird protokolliert statt verloren zu gehen.
-            _log?.Invoke($"Ratio Console: Proxy {server.Port} ließ sich nicht schließen: {ex.Message}");
+            _log?.Invoke($"Jarvis: Proxy {server.Port} ließ sich nicht schließen: {ex.Message}");
         }
     }
 }

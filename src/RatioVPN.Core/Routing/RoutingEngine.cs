@@ -198,7 +198,7 @@ public sealed class RoutingEngine : IDisposable
     public bool IsTunnelEnabled(string id) => !_disabled.ContainsKey(id);
 
     /// <summary>
-    /// Alle Pakete dieses lokalen Ports gehen durch den Tunnel (Proxy für Ratio Console). Die Regel hat Vorrang vor allen
+    /// Alle Pakete dieses lokalen Ports gehen durch den Tunnel (Proxy für Jarvis). Die Regel hat Vorrang vor allen
     /// anderen, gilt auch für Ratio VPN selbst und verwirft die Pakete, solange der Tunnel nicht läuft.
     /// </summary>
     public void SetLocalPortRule(byte protocol, ushort localPort, string tunnelId) => _localPortRules[(protocol, localPort)] = tunnelId;

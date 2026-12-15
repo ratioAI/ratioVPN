@@ -3,7 +3,7 @@ using System.Text;
 namespace RatioVPN.Core.Bridge;
 
 /// <summary>
-/// Eine Verbindung von Ratio Console über einen Datenstrom (in der App die Named Pipe): liest UTF-8-Zeilen, beantwortet sie
+/// Eine Verbindung von Jarvis über einen Datenstrom (in der App die Named Pipe): liest UTF-8-Zeilen, beantwortet sie
 /// der Reihe nach und beendet die Sitzung, wenn die Gegenseite geht. Zu lange Zeilen werden verworfen und mit Fehler
 /// beantwortet; die Verbindung bleibt offen.
 /// </summary>
@@ -27,7 +27,7 @@ public static class BridgeStream
         catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException)
         {
             // Gegenseite getrennt, Schreiben hing oder Ratio VPN beendet sich: die Sitzung endet hier.
-            log?.Invoke($"Ratio Console: Verbindung beendet ({ex.GetType().Name})");
+            log?.Invoke($"Jarvis: Verbindung beendet ({ex.GetType().Name})");
         }
         finally
         {

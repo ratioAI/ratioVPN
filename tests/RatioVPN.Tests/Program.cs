@@ -1688,7 +1688,7 @@ static Process StartSleeper()
 // ---------------------------------------------------------------- Ratio VPN 3.0
 V3Tests.Run((name, ok, detail) => Check(name, ok, detail));
 
-// ---------------------------------------------------------------- Anbindung von Ratio Console
+// ---------------------------------------------------------------- Anbindung von Jarvis
 BridgeTests.Run((name, ok, detail) => Check(name, ok, detail));
 
 // ---------------------------------------------------------------- End-to-End

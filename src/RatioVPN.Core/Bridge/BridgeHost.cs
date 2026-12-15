@@ -3,7 +3,7 @@ using RatioVPN.Core.WireGuard;
 namespace RatioVPN.Core.Bridge;
 
 /// <summary>
-/// Ratio VPN aus Sicht von Ratio Console: Verbindungen mit Land und öffentlicher IP, der aktuelle Server je Land (bleibt,
+/// Ratio VPN aus Sicht von Jarvis: Verbindungen mit Land und öffentlicher IP, der aktuelle Server je Land (bleibt,
 /// bis er ausfällt, dann der nächste bereite), Verbinden, Kill-Switch und Port-Regeln. Der Stand wird im Takt-Thread
 /// berechnet und als unveränderliches Abbild für die Threads von Pipe und Proxy bereitgehalten.
 /// </summary>
@@ -78,7 +78,7 @@ public sealed class BridgeHost : IBridgeHost, IDisposable
         catch (Exception ex)
         {
             // Läuft im Takt von Ratio VPN: ein Fehler hier darf Automatik und Oberfläche nicht stören.
-            _log?.Invoke($"Ratio Console: Stand nicht lesbar: {ex.GetType().Name}: {ex.Message}");
+            _log?.Invoke($"Jarvis: Stand nicht lesbar: {ex.GetType().Name}: {ex.Message}");
         }
     }
 

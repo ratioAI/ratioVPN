@@ -67,8 +67,8 @@ internal static class BackgroundSetup
         if (!created.Ok) return Fail("Aufgabe ließ sich nicht anlegen: " + created.Output);
         result.Marker.Write(markerPath);
         Report(result.Kept
-            ? $"Schon eingerichtet: {result.Settings.Tunnels.Count} Verbindungen in {machineFolder} bleiben, Aufgabe „{BackgroundTaskXml.TaskName}“ erneuert, Ratio Console erlaubt"
-            : $"Eingerichtet: {result.Settings.Tunnels.Count} Verbindungen in {machineFolder}, Aufgabe „{BackgroundTaskXml.TaskName}“ angelegt, Ratio Console erlaubt");
+            ? $"Schon eingerichtet: {result.Settings.Tunnels.Count} Verbindungen in {machineFolder} bleiben, Aufgabe „{BackgroundTaskXml.TaskName}“ erneuert, Jarvis erlaubt"
+            : $"Eingerichtet: {result.Settings.Tunnels.Count} Verbindungen in {machineFolder}, Aufgabe „{BackgroundTaskXml.TaskName}“ angelegt, Jarvis erlaubt");
         StartUnlessRunning();
         return Success;
     }
@@ -98,7 +98,7 @@ internal static class BackgroundSetup
         File.Delete(machinePath);
         File.Delete(machineStore.ExtrasPath);
         foreach (var backup in BackgroundSettings.Backups(machinePath)) File.Delete(backup);
-        Report($"Entfernt: {user.Tunnels.Count} Verbindungen zurück in {SettingsLocation.UserFolder}; Ratio Console "
+        Report($"Entfernt: {user.Tunnels.Count} Verbindungen zurück in {SettingsLocation.UserFolder}; Jarvis "
             + (user.ConsoleBridgeEnabled ? "bleibt erlaubt" : "nicht mehr erlaubt") + " wie vor der Einrichtung");
         if (IsRatioVpnRunning()) Report("Ratio VPN läuft noch mit den alten Einstellungen; nach einem Neustart nutzt es das Benutzerprofil");
         return Success;
@@ -153,7 +153,7 @@ internal static class BackgroundSetup
         }
     }
 
-    /// <summary>Sofort starten, damit Ratio Console ohne Neustart läuft; eine offene Oberfläche startet die Aufgabe beim Schließen.</summary>
+    /// <summary>Sofort starten, damit Jarvis ohne Neustart läuft; eine offene Oberfläche startet die Aufgabe beim Schließen.</summary>
     private static void StartUnlessRunning()
     {
         if (IsRatioVpnRunning())

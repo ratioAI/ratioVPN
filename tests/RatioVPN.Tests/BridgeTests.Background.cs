@@ -132,7 +132,7 @@ static partial class BridgeTests
             var store = new SettingsStore(Path.Combine(dir, "settings.json"));
             store.Save(machine);
             var loaded = store.Load();
-            Check("„Ratio Console erlauben“ wird gespeichert, ist sonst aus",
+            Check("„Jarvis erlauben“ wird gespeichert, ist sonst aus",
                 loaded.ConsoleBridgeEnabled && !new AppSettings().ConsoleBridgeEnabled
                 && machineProtector.Unprotect(loaded.Tunnels[0].ProtectedConfig) == "[Interface] de");
         }
@@ -160,7 +160,7 @@ static partial class BridgeTests
             userStore.Save(user);
 
             var first = BackgroundSettings.Install(userStore, machineStore, BackgroundMarker.Read(markerPath), userProtector, machineProtector, now);
-            Check("Erstes Einrichten übernimmt das Benutzerprofil, Ratio Console an, „vorher aus“ gemerkt",
+            Check("Erstes Einrichten übernimmt das Benutzerprofil, Jarvis an, „vorher aus“ gemerkt",
                 !first.Kept && first.BackupPath == null && first.Marker.ConsoleBridgeBefore == false
                 && machineStore.Load() is { ConsoleBridgeEnabled: true } m && machineProtector.Unprotect(m.Tunnels.Single().ProtectedConfig) == "[Interface] de");
             first.Marker.Write(markerPath);
@@ -178,7 +178,7 @@ static partial class BridgeTests
                 again.Kept && kept.Tunnels.Count == 2 && machineProtector.Unprotect(kept.Tunnels[1].ProtectedConfig) == "[Interface] nl"
                 && kept.Rules.Single().TunnelId == "nl" && again.BackupPath == null,
                 string.Join(", ", kept.Tunnels.Select(t => t.Name)));
-            Check("… schaltet Ratio Console wieder ein und behält die alte Markierung",
+            Check("… schaltet Jarvis wieder ein und behält die alte Markierung",
                 kept.ConsoleBridgeEnabled && again.Marker == first.Marker);
             Check("… das Benutzerprofil bleibt unberührt", userStore.Load().Tunnels.Count == 1);
 
@@ -186,7 +186,7 @@ static partial class BridgeTests
             var restored = userStore.Load();
             Check("Entfernen bringt den neuesten Stand ins Profil, Schlüssel fürs Konto",
                 skipped.Count == 0 && restored.Tunnels.Count == 2 && userProtector.Unprotect(restored.Tunnels[1].ProtectedConfig) == "[Interface] nl");
-            Check("… und stellt „Ratio Console erlauben“ wie vor der Einrichtung (aus)", !back.ConsoleBridgeEnabled && !restored.ConsoleBridgeEnabled);
+            Check("… und stellt „Jarvis erlauben“ wie vor der Einrichtung (aus)", !back.ConsoleBridgeEnabled && !restored.ConsoleBridgeEnabled);
 
             user.ConsoleBridgeEnabled = true;
             userStore.Save(user);
@@ -199,7 +199,7 @@ static partial class BridgeTests
                 string.Join(", ", backups));
             withBridge.Marker.Write(markerPath);
             var backOn = BackgroundSettings.Remove(machineStore, userStore, BackgroundMarker.Read(markerPath), machineProtector, userProtector, out _);
-            Check("War Ratio Console vorher erlaubt, bleibt es das nach dem Entfernen", withBridge.Marker.ConsoleBridgeBefore && backOn.ConsoleBridgeEnabled);
+            Check("War Jarvis vorher erlaubt, bleibt es das nach dem Entfernen", withBridge.Marker.ConsoleBridgeBefore && backOn.ConsoleBridgeEnabled);
 
             File.WriteAllText(markerPath, now.ToString("O"));
             var oldMarker = BackgroundMarker.Read(markerPath);

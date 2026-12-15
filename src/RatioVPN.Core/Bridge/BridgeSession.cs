@@ -1,7 +1,7 @@
 namespace RatioVPN.Core.Bridge;
 
 /// <summary>
-/// Eine Verbindung von Ratio Console über die Pipe: hält ihre Proxy-Freigaben und ob sie Ereignisse will. Zeilen gehen in
+/// Eine Verbindung von Jarvis über die Pipe: hält ihre Proxy-Freigaben und ob sie Ereignisse will. Zeilen gehen in
 /// der Reihenfolge hinaus, in der sie entstehen, damit sich Antworten und Ereignisse nicht überholen.
 /// </summary>
 public sealed class BridgeSession
@@ -47,7 +47,7 @@ public sealed class BridgeSession
         {
             // Die Gegenseite ist weg; weitere Zeilen wären vergeblich. Schließen muss der Pipe-Server die Sitzung.
             _isBroken = true;
-            _log?.Invoke($"Ratio Console: Senden fehlgeschlagen: {ex.Message}");
+            _log?.Invoke($"Jarvis: Senden fehlgeschlagen: {ex.Message}");
         }
     }
 }

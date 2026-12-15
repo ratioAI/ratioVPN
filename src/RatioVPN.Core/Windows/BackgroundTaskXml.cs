@@ -30,7 +30,7 @@ public static class BackgroundTaskXml
 
         var task = new XElement(ns + "Task", new XAttribute("version", SchemaVersion),
             new XElement(ns + "RegistrationInfo",
-                new XElement(ns + "Description", "Ratio VPN ohne Fenster für Ratio Console")),
+                new XElement(ns + "Description", "Ratio VPN ohne Fenster für Jarvis")),
             new XElement(ns + "Triggers",
                 new XElement(ns + "BootTrigger", Flag("Enabled", true))),
             new XElement(ns + "Principals",

@@ -71,7 +71,7 @@ public sealed class AppSettings
     public SuggestionSettings Suggestions { get; set; } = new();
     public bool StartMinimized { get; set; }
     public bool MinimizeToTray { get; set; } = true;
-    /// <summary>„Ratio Console erlauben“: Befehle über die Pipe und lokaler Proxy für Ratio Console. Aus, bis es jemand einschaltet.</summary>
+    /// <summary>„Jarvis erlauben“: Befehle über die Pipe und lokaler Proxy für Jarvis. Aus, bis es jemand einschaltet.</summary>
     public bool ConsoleBridgeEnabled { get; set; }
 }
 

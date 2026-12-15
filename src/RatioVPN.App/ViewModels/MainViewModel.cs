@@ -324,7 +324,7 @@ public sealed partial class MainViewModel : ObservableObject
         set { Controller.Settings.MinimizeToTray = value; Controller.SaveSettings(); Raise(); }
     }
 
-    /// <summary>„Ratio Console erlauben“: Befehle über die Pipe und lokaler Proxy für Ratio Console.</summary>
+    /// <summary>„Jarvis erlauben“: Befehle über die Pipe und lokaler Proxy für Jarvis.</summary>
     public bool ConsoleBridgeEnabled
     {
         get => Controller.Settings.ConsoleBridgeEnabled;
@@ -744,7 +744,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     // ---------------- Laufende Aktualisierung ----------------
 
-    /// <summary>Den Kill-Switch kann auch Ratio Console umschalten: der Schalter in den Einstellungen soll das zeigen.</summary>
+    /// <summary>Den Kill-Switch kann auch Jarvis umschalten: der Schalter in den Einstellungen soll das zeigen.</summary>
     private void OnControllerChanged()
     {
         RefreshFast();

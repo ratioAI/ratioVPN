@@ -49,7 +49,7 @@ sealed class BrokenWriteStream : Stream
 
 static partial class BridgeTests
 {
-    /// <summary>Verbindung über TCP auf 127.0.0.1 statt der Named Pipe: Ratio VPN liest, der Test schreibt wie Ratio Console.</summary>
+    /// <summary>Verbindung über TCP auf 127.0.0.1 statt der Named Pipe: Ratio VPN liest, der Test schreibt wie Jarvis.</summary>
     sealed class StreamClient : IAsyncDisposable
     {
         private readonly TcpListener _listener;
@@ -163,7 +163,7 @@ static partial class BridgeTests
         var serve = BridgeStream.ServeAsync(broken, service, l => { lock (log) log.Add(l); }, CancellationToken.None);
         bool ended = await Task.WhenAny(serve, Task.Delay(3000)) == serve;
         Check("Schreiben scheitert: Strom wird geschlossen, die Sitzung endet", ended && broken.IsClosed);
-        lock (log) Check("Ende der Verbindung wird protokolliert", log.Any(l => l.StartsWith("Ratio Console: Verbindung beendet")), string.Join(" | ", log));
+        lock (log) Check("Ende der Verbindung wird protokolliert", log.Any(l => l.StartsWith("Jarvis: Verbindung beendet")), string.Join(" | ", log));
 
         using var stop = new CancellationTokenSource();
         var waiting = new BrokenWriteStream("");

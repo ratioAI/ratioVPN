@@ -8,14 +8,14 @@ public static class BackgroundSettings
 {
     private const string BackupInfix = ".vorher-";
 
-    /// <param name="Kept">Schon eingerichtet: die Maschinen-Einstellungen blieben, nur „Ratio Console erlauben“ ist jetzt an.</param>
+    /// <param name="Kept">Schon eingerichtet: die Maschinen-Einstellungen blieben, nur „Jarvis erlauben“ ist jetzt an.</param>
     /// <param name="Marker">Was nach dem Anlegen der Aufgabe in die Markierungsdatei gehört.</param>
     /// <param name="BackupPath">Wohin ersetzte Maschinen-Einstellungen gesichert wurden, sonst null.</param>
     public sealed record InstallResult(AppSettings Settings, bool Kept, BackgroundMarker Marker, IReadOnlyList<string> Skipped, string? BackupPath);
 
     /// <summary>
     /// Beim ersten Einrichten die Einstellungen des Benutzers übernehmen (Schlüssel neu für die Maschine). Bei einer Wiederholung
-    /// bleiben die Maschinen-Einstellungen, denn nur dort steht, was seitdem geändert wurde. Schaltet Ratio Console ein und speichert.
+    /// bleiben die Maschinen-Einstellungen, denn nur dort steht, was seitdem geändert wurde. Schaltet Jarvis ein und speichert.
     /// </summary>
     /// <param name="marker">Markierung im abgesicherten Maschinenordner, null beim ersten Einrichten.</param>
     public static InstallResult Install(SettingsStore user, SettingsStore machine, BackgroundMarker? marker,
@@ -36,7 +36,7 @@ public static class BackgroundSettings
         return new InstallResult(copy, Kept: false, marker ?? new BackgroundMarker(now, source.ConsoleBridgeEnabled), skipped, backup);
     }
 
-    /// <summary>Entfernen: Einstellungen zurück ins Benutzerprofil, „Ratio Console erlauben“ wie vor der Einrichtung.</summary>
+    /// <summary>Entfernen: Einstellungen zurück ins Benutzerprofil, „Jarvis erlauben“ wie vor der Einrichtung.</summary>
     public static AppSettings Remove(SettingsStore machine, SettingsStore user, BackgroundMarker? marker,
         ISecretProtector machineProtector, ISecretProtector userProtector, out List<string> skipped)
     {

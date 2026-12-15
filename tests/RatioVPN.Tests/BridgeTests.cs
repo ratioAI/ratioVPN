@@ -5,7 +5,7 @@ using RatioVPN.Core.Routing;
 using RatioVPN.Core.Settings;
 using RatioVPN.Core.WireGuard;
 
-/// <summary>Tests für die Anbindung von Ratio Console (Port-Regeln, SOCKS5-Proxy, DNS durch den Tunnel, Protokoll, Host, Pipe, Takt, Hintergrundmodus).</summary>
+/// <summary>Tests für die Anbindung von Jarvis (Port-Regeln, SOCKS5-Proxy, DNS durch den Tunnel, Protokoll, Host, Pipe, Takt, Hintergrundmodus).</summary>
 static partial class BridgeTests
 {
     public static void Run(Checker check)

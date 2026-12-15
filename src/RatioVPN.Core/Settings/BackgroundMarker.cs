@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace RatioVPN.Core.Settings;
 
 /// <summary>
-/// Inhalt der Markierungsdatei im Maschinenordner: seit wann der Hintergrundmodus eingerichtet ist und wie „Ratio Console
+/// Inhalt der Markierungsdatei im Maschinenordner: seit wann der Hintergrundmodus eingerichtet ist und wie „Jarvis
 /// erlauben“ davor stand, damit das Entfernen den alten Stand zurückbringt.
 /// </summary>
 public sealed record BackgroundMarker(DateTime Since, bool ConsoleBridgeBefore)

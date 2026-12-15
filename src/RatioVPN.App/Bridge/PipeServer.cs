@@ -11,7 +11,7 @@ using RatioVPN.Core.Bridge;
 namespace RatioVPN.App.Bridge;
 
 /// <summary>
-/// Named Pipe „ratiovpn-control“ für Ratio Console mit bis zu vier Verbindungen gleichzeitig. Öffnen dürfen sie SYSTEM,
+/// Named Pipe „ratiovpn-control“ für Jarvis mit bis zu vier Verbindungen gleichzeitig. Öffnen dürfen sie SYSTEM,
 /// Administratoren und angemeldete Benutzer; über das Netzwerk niemand. Was über die Pipe kommt, prüft der BridgeService.
 /// </summary>
 internal sealed class PipeServer : IAsyncDisposable
@@ -45,7 +45,7 @@ internal sealed class PipeServer : IAsyncDisposable
         _stop.Dispose();
     }
 
-    /// <summary>Ein Platz für eine Verbindung: Pipe anlegen, auf Ratio Console warten, bedienen, von vorn.</summary>
+    /// <summary>Ein Platz für eine Verbindung: Pipe anlegen, auf Jarvis warten, bedienen, von vorn.</summary>
     private async Task RunSlotAsync(CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)
@@ -61,7 +61,7 @@ internal sealed class PipeServer : IAsyncDisposable
             catch (Exception ex)
             {
                 // Name belegt, alle Instanzen vergeben oder Pipe-Fehler: nicht aufgeben, nur den ersten Fehler in Folge protokollieren.
-                if (Interlocked.Increment(ref _failuresInRow) == 1) _log($"Ratio Console: Pipe nicht verfügbar: {ex.GetType().Name}: {ex.Message}");
+                if (Interlocked.Increment(ref _failuresInRow) == 1) _log($"Jarvis: Pipe nicht verfügbar: {ex.GetType().Name}: {ex.Message}");
                 if (!await DelayAsync(ct).ConfigureAwait(false)) return;
             }
         }

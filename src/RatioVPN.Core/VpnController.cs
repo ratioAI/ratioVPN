@@ -221,7 +221,7 @@ public sealed class VpnController : IDisposable
         RaiseChanged();
     }
 
-    /// <summary>„Ratio Console erlauben“ ein- oder ausschalten; ausgeschaltet schließt die Anbindung ihre Proxys.</summary>
+    /// <summary>„Jarvis erlauben“ ein- oder ausschalten; ausgeschaltet schließt die Anbindung ihre Proxys.</summary>
     public void SetConsoleBridgeEnabled(bool enabled)
     {
         Settings.ConsoleBridgeEnabled = enabled;
@@ -414,7 +414,7 @@ public sealed class VpnController : IDisposable
         UpdateCapture();
     }
 
-    // ---------------- Port-Regeln (Proxy für Ratio Console) ----------------
+    // ---------------- Port-Regeln (Proxy für Jarvis) ----------------
 
     /// <summary>
     /// Leitet einen lokalen Port durch den Tunnel. false, wenn die Paketumleitung nicht mit vollem Filter läuft: dann

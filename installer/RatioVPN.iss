@@ -108,7 +108,7 @@ end;
 var
   Installed: Boolean;
 
-{ Hintergrund für Ratio Console wieder starten (gibt es die Aufgabe nicht, scheitert der Aufruf folgenlos). }
+{ Hintergrund für Jarvis wieder starten (gibt es die Aufgabe nicht, scheitert der Aufruf folgenlos). }
 procedure StartBackground;
 var
   rc: Integer;

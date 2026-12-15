@@ -8,7 +8,7 @@ using RatioVPN.Core.Net;
 namespace RatioVPN.Core.Bridge;
 
 /// <summary>
-/// SOCKS5-Proxy auf 127.0.0.1 für ein Land (Browser von Ratio Console). Jede Verbindung nimmt den aktuellen Server des
+/// SOCKS5-Proxy auf 127.0.0.1 für ein Land (Browser von Jarvis). Jede Verbindung nimmt den aktuellen Server des
 /// Landes, löst Namen über dessen DNS auf und bekommt vor dem Verbinden eine Port-Regel auf diesen Tunnel.
 /// </summary>
 public sealed class Socks5Server : IAsyncDisposable

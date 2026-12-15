@@ -249,7 +249,7 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// Der Hintergrund (Ratio Console) beendet sich, die Oberfläche übernimmt samt Pipe. Er hat das Signal schon angenommen und
+    /// Der Hintergrund (Jarvis) beendet sich, die Oberfläche übernimmt samt Pipe. Er hat das Signal schon angenommen und
     /// startet nicht von selbst neu: Gibt die Oberfläche zu früh auf, liefe danach keiner von beiden.
     /// </summary>
     private bool TakeOverFromBackground(Mutex mutex)
@@ -397,7 +397,7 @@ public partial class App : Application
 
     /// <summary>
     /// Endet die Oberfläche ohne „Beenden“ (Abmelden, etwa zurück ins Konto „Konsole“), muss der Hintergrund trotzdem wieder
-    /// übernehmen, sonst bliebe Ratio Console bis zum Neustart ohne VPN. Beim Herunterfahren übernimmt der nächste Systemstart.
+    /// übernehmen, sonst bliebe Jarvis bis zum Neustart ohne VPN. Beim Herunterfahren übernimmt der nächste Systemstart.
     /// </summary>
     private bool HandsBackOnExit() => _controller != null && !_exiting && !_systemShuttingDown && FindSettings().IsMachine;
 

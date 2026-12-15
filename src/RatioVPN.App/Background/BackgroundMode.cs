@@ -145,7 +145,7 @@ internal sealed class BackgroundMode
         _bridge = new ConsoleBridge(controller, _loop, _log);
         _bridge.Start();
         _loop.Start();
-        _log($"Hintergrund gestartet: {controller.Tunnels.Count} Verbindungen, Ratio Console {(controller.Settings.ConsoleBridgeEnabled ? "erlaubt" : "nicht erlaubt")}");
+        _log($"Hintergrund gestartet: {controller.Tunnels.Count} Verbindungen, Jarvis {(controller.Settings.ConsoleBridgeEnabled ? "erlaubt" : "nicht erlaubt")}");
     }
 
     /// <summary>Takt, Pipe und Paketumleitung schließen, Paketumleitung zuletzt.</summary>
