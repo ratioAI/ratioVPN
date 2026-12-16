@@ -568,7 +568,8 @@ static class V3Tests
 
         var versions = new[] { "src/RatioVPN.App/RatioVPN.App.csproj", "src/RatioVPN.Core/RatioVPN.Core.csproj" }
             .Select(f => Regex.Match(File.ReadAllText(Path.Combine(root, f)), @"<Version>([^<]+)</Version>").Groups[1].Value).ToList();
-        Check("Version 3.0.0 in App und Core", versions.All(v => v == "3.0.0"), string.Join(",", versions));
+        Check("App und Core tragen dieselbe gültige Version", versions.Distinct().Count() == 1 && SemVer.TryParse(versions[0], out _),
+            string.Join(",", versions));
         Check("Lizenztexte liegen bei (MIT und WinDivert LGPL v3)", File.Exists(Path.Combine(root, "LICENSE"))
             && File.Exists(Path.Combine(root, "lib/WinDivert/LICENSE.txt"))
             && File.ReadAllText(Path.Combine(root, "lib/WinDivert/LICENSE.txt")).Contains("GNU LESSER GENERAL PUBLIC LICENSE"));

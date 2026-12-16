@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text.Json;
 using RatioVPN.Core.Bridge;
+using RatioVPN.Core.Update;
 
 /// <summary>Host für die Protokolltests: Verbindungen, Länderzuteilung und Kill-Switch lassen sich von außen setzen.</summary>
 sealed class FakeBridgeHost : IBridgeHost
@@ -123,7 +124,9 @@ static partial class BridgeTests
 
         await service.HandleLineAsync(pipe.Session, "{\"id\":1,\"op\":\"hello\"}");
         var line = pipe.Next();
-        Check("hello: Version, App-Version, freigegeben", line == "{\"id\":1,\"ok\":true,\"version\":1,\"app\":\"3.0.0\",\"enabled\":true}", line);
+        // Die App-Version kommt aus der Assembly; so bleibt der Test bei jedem Release gültig.
+        var app = SemVer.Of(typeof(BridgeService).Assembly).ToString();
+        Check("hello: Version, App-Version, freigegeben", line == $"{{\"id\":1,\"ok\":true,\"version\":1,\"app\":\"{app}\",\"enabled\":true}}", line);
 
         var r = await AskAsync(service, pipe, "{\"id\":2,\"op\":");
         Check("Kaputtes JSON → bad-request ohne ID", Error(r) == "bad-request" && IdIs(r, null) && r.GetProperty("ok").GetBoolean() == false);
