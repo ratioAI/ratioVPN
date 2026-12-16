@@ -50,7 +50,7 @@ oder vor dem Release beheben.
 | 3.6 | Verbindung wieder verbinden | Seite lädt, IP von Verbindung 2 | |
 | 3.7 | Fenster schließen (X) | App läuft im Infobereich weiter, Symbol mit Statuspunkt | |
 | 3.8 | Automatik: Regel „Aus laufendem Programm …“ für ein Programm anlegen, Programm neu starten | Programm bekommt automatisch eine freie Verbindung, Ereignis im Cockpit | |
-| 3.9 | Seite Länder-Tipps, eine Länderauswahl und die Verbindungen ansehen | Flaggen statt Ländercodes, Ländername beim Darüberfahren; Erklärungen öffnen sich erst über das Info-Symbol | |
+| 3.9 | Seite Länder-Tipps und die Karten unter Verbindungen ansehen | Flaggen als Bild, Ländername beim Darüberfahren; Erklärungen öffnen sich erst über das Info-Symbol. Die Auswahllisten für Länder zeigen weiterhin Ländercodes vor dem Namen | |
 
 ## 4 · Einstellungen, Sprache, Über, Diagnose
 
@@ -80,8 +80,8 @@ Nutzer gehen: vom veröffentlichten 3.0.0 auf die neue Version.
 | 5.6 | Netzwerk der VM trennen → „Jetzt suchen“ | „GitHub ist gerade nicht erreichbar“ nur in der Statuszeile; keine rote Hinweisleiste, kein Pop-up | |
 | 5.7 | App offline starten und 1 Minute warten | Keine Meldung zur Update-Prüfung | |
 
-Manipulationsprobe (vor 3.0.0 erledigt; nur wiederholen, wenn sich `src/RatioVPN.Core/Update` geändert hat, was für 3.1
-nicht der Fall ist):
+Manipulationsprobe (vor 3.0.0 erledigt; nur wiederholen, wenn sich Signatur- oder Prüfsummenprüfung geändert haben. Für 3.1
+hat sich in `src/RatioVPN.Core/Update` nur das Lesen der Hinweise aus dem Changelog geändert):
 
 | # | Schritt | Erwartet | ✔/✘ |
 |---|---|---|---|
@@ -96,7 +96,7 @@ nicht der Fall ist):
 | 6.2 | Aufgabenplanung → „Ratio VPN“ | Zeigt auf `C:\Program Files\Ratio VPN\RatioVPN.exe` | |
 | 6.3 | Deinstallieren, während Ratio VPN läuft | App wird beendet, Frage „Auch deine Einstellungen … löschen?“ (Standard: Nein) | |
 | 6.4 | „Nein“ wählen | `%APPDATA%\RatioVPN` bleibt; Programmordner ist weg | |
-| 6.5 | Aufgabenplanung und `sc query WinDivert` | Aufgaben „Ratio VPN“ und „Ratio VPN Hintergrund“ fehlen; Dienst WinDivert existiert nicht mehr | |
+| 6.5 | Aufgabenplanung und `sc query WinDivert` | Aufgabe „Ratio VPN“ fehlt; Dienst WinDivert existiert nicht mehr | |
 | 6.6 | Erneut installieren und deinstallieren, diesmal „Ja“ | `%APPDATA%\RatioVPN` ist gelöscht | |
 | 6.7 | Internet ohne Ratio VPN | Funktioniert normal (nichts bleibt blockiert) | |
 
@@ -110,21 +110,32 @@ nicht der Fall ist):
 
 ## 8 · Jarvis-Anbindung und Hintergrundmodus (neu in 3.1)
 
-Ein Standardkonto (ohne Adminrechte) in der VM anlegen. Für 8.6 bis 8.8 hilft Jarvis auf demselben PC
-([ratioAI/Jarvis](https://github.com/ratioAI/Jarvis), Release `v0.1.0`); ohne Jarvis geht 8.6 auch mit
-`curl --socks5-hostname 127.0.0.1:<Port> https://api.ipify.org`, den Port nennt das Protokoll.
+Vorbereitung: 3.1 neu installieren (nach Abschnitt 6 ist es deinstalliert) und zwei WireGuard-Dateien aus
+**verschiedenen Ländern** importieren wie in 2.2. Ein Standardkonto ohne Adminrechte anlegen. Am einfachsten prüft
+Jarvis auf demselben PC die Anbindung ([ratioAI/Jarvis](https://github.com/ratioAI/Jarvis), Release `v0.1.0`). Ohne
+Jarvis geht es mit diesem Pipe-Client in PowerShell; das Fenster offen lassen, denn mit der Verbindung schließt auch der
+Proxy:
+
+```
+$p = [IO.Pipes.NamedPipeClientStream]::new('.', 'ratiovpn-control', 'InOut'); $p.Connect(3000)
+$w = [IO.StreamWriter]::new($p); $w.AutoFlush = $true; $r = [IO.StreamReader]::new($p)
+$w.WriteLine('{"id":1,"op":"status"}'); $r.ReadLine()
+$w.WriteLine('{"id":2,"op":"assign","country":"DE"}'); $r.ReadLine()   # Ländercode einer importierten Verbindung
+curl.exe --socks5-hostname 127.0.0.1:<port aus der Antwort> https://api.ipify.org
+```
 
 | # | Schritt | Erwartet | ✔/✘ |
 |---|---|---|---|
 | 8.1 | Einstellungen nach Installation oder Update | „Jarvis erlauben“ ist **aus**; ohne den Schalter beantwortet die Pipe nur `hello`, es öffnet sich kein Port (`netstat -ano` zeigt nichts Neues auf 127.0.0.1) | |
 | 8.2 | Als Administrator `RatioVPN.exe --hintergrund-einrichten` | Meldung „Eingerichtet“; Aufgabe „Ratio VPN Hintergrund“ (SYSTEM, beim Systemstart); `%ProgramData%\RatioVPN` nur für SYSTEM und Administratoren lesbar; „Jarvis erlauben“ ist an | |
-| 8.3 | Neustart, am Standardkonto anmelden, ohne Ratio VPN zu öffnen | `RatioVPN.exe` läuft als SYSTEM ohne Fenster; die Verbindungen aus 2.2 sind verbunden | |
-| 8.4 | Am Standardkonto die Pipe öffnen (Jarvis starten oder ein Pipe-Client) | Verbindung zu `ratiovpn-control` klappt ohne Adminrechte, `status` liefert die Verbindungen | |
-| 8.5 | Als Administrator die Oberfläche öffnen, dann schließen | Die Oberfläche übernimmt (Hintergrund beendet sich), nach dem Schließen läuft der Hintergrund wieder | |
-| 8.6 | Proxy über Jarvis oder `curl` nutzen, dann ipleak.net im Jarvis-Browser | IP und DNS-Server des VPN-Landes, nicht die eigenen | |
-| 8.7 | Die Verbindung des Landes in Ratio VPN trennen | Über den Proxy geht nichts mehr hinaus; Jarvis sperrt den Browser in unter 2 Sekunden | |
+| 8.3 | Neustart, am Standardkonto anmelden, ohne Ratio VPN zu öffnen | `RatioVPN.exe` läuft als SYSTEM ohne Fenster; die importierten Verbindungen sind verbunden | |
+| 8.4 | Am Standardkonto die Pipe öffnen (Jarvis oder der Pipe-Client oben) | Verbindung zu `ratiovpn-control` klappt ohne Adminrechte, `status` liefert die Verbindungen | |
+| 8.5 | Als Administrator die Oberfläche öffnen, dann über das Infobereich-Symbol → Beenden | Die Oberfläche übernimmt (Hintergrund beendet sich), nach dem Beenden läuft der Hintergrund wieder. Das X allein versteckt nur in den Infobereich | |
+| 8.6 | Proxy über Jarvis oder den Pipe-Client mit `curl` nutzen; mit Jarvis zusätzlich ipleak.net im Browser | IP des VPN-Landes; bei ipleak.net auch nur DNS-Server des VPN, nicht die eigenen | |
+| 8.7 | Oberfläche öffnen (sie übernimmt die Pipe, Jarvis verbindet sich neu, der Pipe-Client muss sich neu verbinden und `assign` neu senden), dann **alle** Verbindungen dieses Landes trennen | Über den Proxy geht nichts mehr hinaus; Jarvis sperrt den Browser in unter 2 Sekunden | |
 | 8.8 | „Jarvis erlauben“ ausschalten | Offene Proxys schließen sich, die Pipe beantwortet nur noch `hello` | |
 | 8.9 | Als Administrator `RatioVPN.exe --hintergrund-entfernen` | Aufgabe weg, Verbindungen und Regeln wieder im Benutzerprofil, „Jarvis erlauben“ wie vor 8.2 | |
+| 8.10 | Hintergrund wieder einrichten (wie 8.2), dann deinstallieren und „Ja“ wählen | Der Hintergrund beendet sich, Aufgabe „Ratio VPN Hintergrund“ fehlt, die Frage nennt auch `%ProgramData%\RatioVPN`; beide Einstellungsordner sind gelöscht | |
 
 ## Ergebnis
 

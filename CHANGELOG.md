@@ -5,14 +5,14 @@ Die Zeilen nach „EN:“ sind die englische Kurzfassung; beide erscheinen in de
 
 ## [3.1.0] – 2026-12-16
 
-- Kompaktere Oberfläche: Länder mit Flaggen, Länder-Tipps als eine Liste je Kategorie, Erklärungen hinter einem Info-Symbol.
+- Kompaktere Oberfläche: Länder-Tipps als eine Liste je Kategorie mit Flaggen, Flaggen auch bei den Verbindungen, Erklärungen hinter einem Info-Symbol.
 - Anbindung für Jarvis, die Konsolen-Oberfläche: Steuerung über eine Named Pipe und ein lokaler Proxy je Land. Wirkt nur mit dem neuen Schalter „Jarvis erlauben“, standardmäßig aus.
-- Hintergrundmodus für den Konsolen-PC: Ratio VPN läuft als SYSTEM ohne Fenster (`--hintergrund-einrichten`, rückgängig mit `--hintergrund-entfernen`).
+- Hintergrundmodus für den Konsolen-PC: Ratio VPN läuft als SYSTEM ohne Fenster und schaltet „Jarvis erlauben“ ein. Einrichten mit --hintergrund-einrichten, rückgängig mit --hintergrund-entfernen.
 - Der Deinstaller entfernt auch die Aufgabe „Ratio VPN Hintergrund“.
 
-EN: More compact UI: countries with flags, country tips as one list per category, explanations behind an info icon.
+EN: More compact UI: country tips as one list per category with flags, flags on the connections too, explanations behind an info icon.
 EN: Bridge for Jarvis, the console UI: control over a named pipe and a local proxy per country. Only active with the new switch “Allow Jarvis”, off by default.
-EN: Background mode for the console PC: Ratio VPN runs as SYSTEM without a window (`--hintergrund-einrichten`, undo with `--hintergrund-entfernen`).
+EN: Background mode for the console PC: Ratio VPN runs as SYSTEM without a window and turns on “Allow Jarvis”. Set up with --hintergrund-einrichten, undo with --hintergrund-entfernen.
 EN: The uninstaller also removes the “Ratio VPN Hintergrund” task.
 
 ### Details
@@ -20,9 +20,9 @@ EN: The uninstaller also removes the “Ratio VPN Hintergrund” task.
 - Pipe `ratiovpn-control`: Status, Verbinden, ein Proxy je Land, Kill-Switch und Ereignisse; Protokoll in `docs/console-bridge.md`.
 - Der SOCKS5-Proxy auf 127.0.0.1 löst Namen über den DNS-Server des Tunnels auf und schickt jede Verbindung über eine Port-Regel durch den Tunnel. Ohne verbundenen Tunnel geht nichts hinaus; fällt der Server aus, wechselt der Proxy innerhalb des Landes.
 - Solange „Jarvis erlauben“ an ist, kann jedes Programm eines angemeldeten Benutzers über die Pipe Verbindungen und Kill-Switch steuern, und jedes Programm auf dem PC kann einen geöffneten Proxy nutzen.
-- Im Hintergrundmodus liegen die Einstellungen in `%ProgramData%\RatioVPN` (Aufgabe beim Systemstart). Die Oberfläche übernimmt beim Öffnen und gibt beim Schließen und Abmelden zurück; nach einem Update startet der Hintergrund wieder, auch wenn es abgebrochen wird.
+- Im Hintergrundmodus liegen die Einstellungen in `%ProgramData%\RatioVPN` (Aufgabe beim Systemstart). Die Oberfläche übernimmt beim Öffnen und gibt beim Beenden (Infobereich → Beenden) und Abmelden zurück; nach einem Update startet der Hintergrund wieder, auch wenn es abgebrochen wird.
 - Im Hintergrundmodus greifen Fenster-Regeln und Automatik-Regeln mit Fenstertitel nicht: SYSTEM sieht die Fenster der angemeldeten Benutzer nicht. Blockaden der Automatik für solche Regeln bleiben dort, bis das Programm endet.
-- Automatik, Länderwahl, DNS-Wahl und IP-Prüfung laufen jetzt in einem eigenen Takt ohne Fenster, den Oberfläche und Hintergrund gemeinsam nutzen.
+- Im Hintergrundmodus laufen Automatik, Länderwahl, DNS-Wahl und IP-Prüfung wie mit Oberfläche.
 - Flaggen aus flag-icons (MIT); der Lizenztext öffnet sich mit den anderen unter Einstellungen → Über → Lizenzen.
 
 ## [3.0.0] – 2026-12-11
