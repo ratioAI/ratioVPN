@@ -28,7 +28,7 @@ Ratio VPN ist **kostenlos und Open Source (MIT)**: alle Funktionen für alle, oh
 
 **Updates:** Ratio VPN fragt beim Start und alle 24 Stunden bei GitHub nach einer neuen Version (abschaltbar). Geladen und installiert wird erst nach deinem Klick. Die Update-Beschreibung ist signiert, der Installer wird gegen seine Prüfsumme geprüft.
 
-**Deinstallieren:** über *Apps & Features*. Dabei werden Autostart und der WinDivert-Dienst entfernt, und du wirst gefragt, ob deine Einstellungen gelöscht werden sollen.
+**Deinstallieren:** über *Apps & Features*. Dabei werden Autostart, die Aufgabe „Ratio VPN Hintergrund“ und der WinDivert-Dienst entfernt, und du wirst gefragt, ob deine Einstellungen gelöscht werden sollen.
 
 ## Bevor du installierst: zwei ehrliche Hinweise
 
@@ -59,6 +59,19 @@ Ratio VPN ist **kostenlos und Open Source (MIT)**: alle Funktionen für alle, oh
   - Grenze: Chrome und Edge lösen Namen meist selbst auf, ebenso jeder Browser mit „Sicheres DNS“ (DoH). Diese Aufrufe sieht Windows nicht, also gibt es dafür keine Vorschläge. Firefox ohne DoH, Steam, Spotify und die meisten anderen Programme sind sichtbar.
 
 Was sich mit 3.0 geändert hat, steht im [CHANGELOG](CHANGELOG.md).
+
+## Jarvis
+
+[Jarvis](https://github.com/ratioAI/Jarvis) ist eine Konsolen-Oberfläche für einen eigenen Spiele-PC. Sein Browser geht nur über Ratio VPN ins Netz:
+
+- **Was Ratio VPN dafür tut:** Jarvis steuert Ratio VPN über eine Named Pipe (`ratiovpn-control`). Er fragt Verbindungen und Status ab, verbindet einen Server eines Landes, schaltet den Kill-Switch und öffnet einen lokalen SOCKS5-Proxy auf `127.0.0.1`, der an ein Land gebunden ist. Der Proxy löst Namen über den DNS-Server des Tunnels auf und schickt jede Verbindung durch den Tunnel. Ist der Tunnel weg, geht nichts hinaus, auch ohne Kill-Switch. Fällt der Server aus, wechselt der Proxy auf einen anderen Server desselben Landes.
+- **Einschalten:** Einstellungen → *Jarvis erlauben*. Ohne diesen Schalter beantwortet Ratio VPN nur die Begrüßung (`hello`) von Jarvis. Über die Pipe gehen nur Status, Verbinden, Proxy und Kill-Switch, nie Verbindungen importieren, löschen oder Regeln ändern. Die Pipe prüft nicht, welches Programm fragt: Das kann jedes Programm eines angemeldeten Benutzers.
+- **Hintergrundmodus:** Auf dem Konsolen-PC ist „Konsole“ ein Standardkonto, Ratio VPN braucht aber Administratorrechte. `RatioVPN.exe --hintergrund-einrichten` (als Administrator, macht das Setup-Skript von Jarvis) kopiert deine Verbindungen und Regeln nach `%ProgramData%\RatioVPN` (nur SYSTEM und Administratoren, Schlüssel mit DPAPI im Maschinenbereich), schaltet *Jarvis erlauben* ein und legt die Aufgabe „Ratio VPN Hintergrund“ an. Ab dann startet Ratio VPN beim Systemstart als SYSTEM ohne Fenster. Ein offenes Ratio VPN beendet der Befehl vorher. Läuft er ein weiteres Mal, bleiben die Einstellungen in `%ProgramData%\RatioVPN`, denn dort steht alles, was du seitdem geändert hast. Öffnest du Ratio VPN, beendet sich der Hintergrund, die Oberfläche übernimmt mit denselben Einstellungen, und beim Schließen oder Abmelden startet sie den Hintergrund wieder. `--hintergrund-entfernen` löscht die Aufgabe, holt die Einstellungen in dein Profil zurück und stellt *Jarvis erlauben* wieder so wie vor der Einrichtung; der Deinstaller entfernt die Aufgabe ebenfalls. Protokoll des Hintergrunds: `%ProgramData%\RatioVPN\fehler.log`, nur für Administratoren lesbar. Öffne es aus einem Terminal als Administrator (`notepad %ProgramData%\RatioVPN\fehler.log`), nicht im Explorer: Dessen „Fortsetzen“ gibt deinem Konto dauerhaft Zugriff auf den Ordner, und dann nutzt Ratio VPN ihn nicht mehr. Die Oberfläche zeigt dann einen Hinweis; `--hintergrund-einrichten` noch einmal auszuführen behebt es.
+- **Grenzen:**
+  - Im Hintergrund sieht Ratio VPN die Fenster der angemeldeten Benutzer nicht. Dort gelten Programmregeln, Länderwahl, Automatik-Regeln ohne Fenstertitel, DNS und IP-Prüfung. Fenster-Regeln und Automatik-Regeln mit Fenstertitel greifen nur, solange die Oberfläche läuft. Hat die Automatik ein Programm einer solchen Regel blockiert, bleibt es im Hintergrund blockiert, bis es endet.
+  - Solange *Jarvis erlauben* an ist, kann jedes Programm eines angemeldeten Benutzers über die Pipe Verbindungen und Kill-Switch steuern und Proxys öffnen, und jedes Programm auf diesem PC kann einen geöffneten Proxy nutzen. Auf dem Konsolen-PC ist das gewollt; auf einem gemeinsam genutzten PC lässt du den Schalter aus.
+  - Der Proxy nimmt nur Server, deren Land in dieser Sitzung bestätigt ist. Nach dem Start dauert das einige Sekunden.
+- Das Protokoll der Pipe steht in [docs/console-bridge.md](docs/console-bridge.md).
 
 ## So funktioniert es
 
@@ -112,7 +125,7 @@ Danach liegt alles in `publish-3.0\`: `RatioVPN.exe`, `WinDivert.dll`, `WinDiver
 6. **Automatik**: Regeln für Programme, die automatisch eine Verbindung bekommen sollen (z. B. jedes Minecraft-Fenster eine eigene).
 7. **Cockpit** und **Statistik** zeigen, was gerade läuft und wie zuverlässig die Verbindungen sind.
 
-Einstellungen: Kill-Switch, DNS durch das VPN, Autostart mit Windows (über die Aufgabenplanung, ohne UAC), Weiterlaufen im Infobereich, Hinweise bei wichtigen Ereignissen, Updates, Sprache, Diagnose-Export.
+Einstellungen: Kill-Switch, DNS durch das VPN, Jarvis erlauben, Autostart mit Windows (über die Aufgabenplanung, ohne UAC), Weiterlaufen im Infobereich, Hinweise bei wichtigen Ereignissen, Updates, Sprache, Diagnose-Export.
 
 ## Wichtig zu wissen
 
@@ -153,10 +166,11 @@ src/RatioVPN.Core/      Plattformunabhängiger Kern
   Crypto/               BLAKE2s, X25519, ChaCha20-Poly1305, XChaCha20 (ohne Fremdbibliotheken)
   WireGuard/            .conf-Parser, Noise-IKpsk2-Handshake, Tunnel (Timer, Rekey, Replay-Schutz)
   Net/                  IP/TCP/UDP: Prüfsummen, MSS-Clamping, Segmentierung großer Pakete
-  Routing/              RoutingEngine: Programm → Tunnel, NAT hin und zurück, Kill-Switch
+  Routing/              RoutingEngine: Programm → Tunnel, NAT hin und zurück, Kill-Switch, Port-Regeln
+  Bridge/               Anbindung von Jarvis: Pipe-Protokoll, SOCKS5-Proxy, DNS durch den Tunnel
   Windows/              WinDivert-Anbindung, Port→Prozess-Zuordnung
   VpnController.cs      Verbindet alles, speichert Einstellungen
-src/RatioVPN.App/       WPF-Oberfläche, Infobereich-Symbol, DPAPI, Autostart
+src/RatioVPN.App/       WPF-Oberfläche, Infobereich-Symbol, DPAPI, Autostart, Pipe, Hintergrundmodus
   Update/               Update-Prüfung über GitHub Releases, signiertes latest.json
   L10n/                 Texte Deutsch/Englisch
 tests/RatioVPN.Tests/   Testläufer (Krypto-Vektoren, Pakete, Updates, End-to-End gegen echten WireGuard-Server)
@@ -178,6 +192,7 @@ Ratio VPN is a free, open-source (MIT) split-tunneling VPN client for Windows 10
 - **Install:** download `RatioVPN-Setup-<version>.exe` from [Releases](https://github.com/ratioAI/ratioVPN/releases/latest). The UI is available in English and German.
 - **Know before you install:** DNS lookups made through the Windows system resolver do **not** go through the tunnel (enable DNS over HTTPS in your browser), and some antivirus products flag the WinDivert driver that Ratio VPN uses for packet redirection.
 - **Updates:** the app asks GitHub for a newer release at startup and every 24 hours (can be turned off). Nothing is downloaded or installed without your click; the update description is signed and the installer is checked against its hash.
+- **Jarvis:** with *Allow Jarvis* turned on, the [Jarvis](https://github.com/ratioAI/Jarvis) console UI controls Ratio VPN over a named pipe and routes its browser through a local SOCKS5 proxy bound to a country. `--hintergrund-einrichten` runs Ratio VPN as SYSTEM without a window at startup; window and title rules only apply while the UI is open. While the switch is on, any program of a signed-in user can control connections and the kill switch over the pipe, and any program on the PC can use an open proxy.
 
 ---
 WireGuard® ist eine eingetragene Marke von Jason A. Donenfeld; Ratio VPN ist ein unabhängiges Projekt und nicht mit dem WireGuard-Projekt verbunden. WinDivert © basil00, LGPL v3.

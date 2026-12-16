@@ -22,6 +22,14 @@ static partial class DnsTests
         return b.ToArray();
     }
 
+    /// <summary>Antwort ohne Einträge auf eine Anfrage: gleiche ID und Frage, Antwort-Bit gesetzt.</summary>
+    public static byte[] DnsReplyTo(byte[] query)
+    {
+        var reply = (byte[])query.Clone();
+        reply[2] |= 0x80;
+        return reply;
+    }
+
     public static void Names(CheckFn Check)
     {
         Console.WriteLine("DNS-Namen:");

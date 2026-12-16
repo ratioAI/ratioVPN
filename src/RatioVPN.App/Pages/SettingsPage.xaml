@@ -68,6 +68,21 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE7FC;" FontSize="18" Margin="0,0,14,0" Foreground="{StaticResource AccentHover}"/>
+                    <StackPanel Grid.Column="1" Margin="0,0,16,0" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="{l:T settings.consoleBridge}" Style="{StaticResource H2}" VerticalAlignment="Center"/>
+                        <local:InfoTip Text="{l:T settings.consoleBridgeText}"/>
+                    </StackPanel>
+                    <CheckBox Grid.Column="2" Style="{StaticResource Switch}" IsChecked="{Binding ConsoleBridgeEnabled}" VerticalAlignment="Center"/>
+                </Grid>
+            </Border>
+            <Border Style="{StaticResource Card}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE7E8;" FontSize="18" Margin="0,0,14,0" Foreground="{StaticResource AccentHover}"/>
                     <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
                         <TextBlock Text="{l:T settings.autostart}" Style="{StaticResource H2}"/>

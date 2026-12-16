@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using RatioVPN.Core.Net;
 using RatioVPN.Core.WireGuard;
@@ -67,11 +68,15 @@ public sealed class RoutingEngine : IDisposable
     /// <summary>NAT-Schlüssel ohne String-Hashing (Tunnel wird per Referenz verglichen).</summary>
     private readonly record struct NatKey(WgTunnel Tunnel, byte Protocol, ushort Port);
 
+    /// <summary>Eine DNS-Nachricht beginnt mit ihrer 16-Bit-ID.</summary>
+    private const int DnsIdLength = 2;
+
     private readonly IProcessLookup _lookup;
     private readonly IPacketInjector _injector;
     private readonly ConcurrentDictionary<string, WgTunnel> _tunnels = new();
     private readonly ConcurrentDictionary<string, bool> _disabled = new();
     private readonly ConcurrentDictionary<(byte, ushort, int), PortEntry> _ports = new();
+    private readonly ConcurrentDictionary<(byte Protocol, ushort Port), string> _localPortRules = new();
     private readonly ConcurrentDictionary<NatKey, NatEntry> _nat = new();
     private readonly ConcurrentDictionary<int, PidTraffic> _traffic = new();
     private readonly ConcurrentDictionary<int, (string? Path, long? Started, long Time)> _exeCache = new();
@@ -192,6 +197,24 @@ public sealed class RoutingEngine : IDisposable
 
     public bool IsTunnelEnabled(string id) => !_disabled.ContainsKey(id);
 
+    /// <summary>
+    /// Alle Pakete dieses lokalen Ports gehen durch den Tunnel (Proxy für Jarvis). Die Regel hat Vorrang vor allen
+    /// anderen, gilt auch für Ratio VPN selbst und verwirft die Pakete, solange der Tunnel nicht läuft.
+    /// </summary>
+    public void SetLocalPortRule(byte protocol, ushort localPort, string tunnelId) => _localPortRules[(protocol, localPort)] = tunnelId;
+
+    /// <summary>
+    /// Entfernt die Regel samt den NAT-Einträgen des Ports in allen Tunneln. Späte Pakete aus dem Tunnel kämen sonst an
+    /// einem geschlossenen Port an, und Windows antwortete mit RST oder ICMP direkt mit der echten IP.
+    /// </summary>
+    public void RemoveLocalPortRule(byte protocol, ushort localPort)
+    {
+        _localPortRules.TryRemove((protocol, localPort), out _);
+        foreach (var tunnel in _tunnels.Values) _nat.TryRemove(new NatKey(tunnel, protocol, localPort), out _);
+    }
+
+    public int LocalPortRuleCount => _localPortRules.Count;
+
     public static string NormalizePath(string p) => p.Replace('/', '\\').Trim().ToLowerInvariant();
 
     // ---------------- Ausgehend ----------------
@@ -215,6 +238,13 @@ public sealed class RoutingEngine : IDisposable
     private OutboundVerdict Decide(Span<byte> packet, uint ifIdx, uint subIfIdx, ref bool rewritten)
     {
         if (!IpPacket.TryParse(packet, out var info) || !info.HasPorts) return OutboundVerdict.Pass;
+
+        if (_localPortRules.TryGetValue((info.Protocol, info.SrcPort), out var portTunnel))
+        {
+            // Auch bei einem internen Fehler darf ein Paket dieses Ports nie direkt hinaus.
+            rewritten = true;
+            return RouteLocalPort(packet, info, portTunnel, ifIdx, subIfIdx, ref rewritten);
+        }
 
         if (info.DstPort == 53 && (_dnsRoute != null || _dnsServers.Count > 0))
         {
@@ -263,6 +293,21 @@ public sealed class RoutingEngine : IDisposable
 
         var traffic = port!.Traffic ??= _traffic.GetOrAdd(port.Pid, _ => new PidTraffic());
         return SendThroughTunnel(packet, info, tunnel, ifIdx, subIfIdx, traffic, 0, ref rewritten);
+    }
+
+    /// <summary>
+    /// Paket eines Ports mit Port-Regel: durch den Tunnel oder verwerfen, unabhängig vom Kill-Switch. Es gibt keine
+    /// Ausnahme fürs Heimnetz, denn der DNS-Server des Tunnels liegt oft in einem privaten Bereich (z. B. 10.2.0.1).
+    /// </summary>
+    private OutboundVerdict RouteLocalPort(Span<byte> packet, in PacketInfo info, string tunnelId, uint ifIdx, uint subIfIdx, ref bool rewritten)
+    {
+        if (info.Version != 4 || info.IsFragment || !_tunnels.TryGetValue(tunnelId, out var tunnel) || !tunnel.IsRunning
+            || !IsTunnelEnabled(tunnelId) || !tunnel.Config.AllowedIps.ContainsV4(info.DstV4))
+        {
+            Interlocked.Increment(ref _dropped);
+            return OutboundVerdict.Drop;
+        }
+        return SendThroughTunnel(packet, info, tunnel, ifIdx, subIfIdx, null, 0, ref rewritten);
     }
 
     /// <summary>NAT-Eintrag anlegen, Absender auf die Tunneladresse setzen und das Paket (ggf. segmentiert) senden.</summary>
@@ -362,6 +407,7 @@ public sealed class RoutingEngine : IDisposable
             IfIdx = ifIdx,
             SubIfIdx = subIfIdx,
             SentAt = Ticks(),
+            QueryId = BinaryPrimitives.ReadUInt16BigEndian(payload),
         };
         if (!_dns.TryAdd(tunnel, p => _nat.ContainsKey(new NatKey(tunnel, IpProto.Udp, p)), entry, out var port))
             return OutboundVerdict.Pass;
@@ -444,14 +490,7 @@ public sealed class RoutingEngine : IDisposable
         if (!IpPacket.TryParse(span, out var info) || info.Version != 4 || !info.HasPorts) return;
         if (info.Protocol != IpProto.Tcp && info.Protocol != IpProto.Udp) return;
         if (info.DstV4 != t.AddressV4Raw) return;
-        if (info.Protocol == IpProto.Udp && info.SrcPort == 53 && _dns.TryTakeReply(t, info.DstPort, info.SrcV4, Ticks(), out var pending))
-        {
-            int start = info.IpHeaderLength + 8;
-            if (info.TotalLength < start) return;
-            var reply = IpPacket.BuildUdpReply(pending.Request, span[start..info.TotalLength]);
-            _injector.InjectInbound(reply, reply.Length, pending.IfIdx, pending.SubIfIdx);
-            return;
-        }
+        if (info.Protocol == IpProto.Udp && info.SrcPort == 53 && TryInjectDnsReply(t, span, info)) return;
         if (!_nat.TryGetValue(new NatKey(t, info.Protocol, info.DstPort), out var nat)) return;
 
         long now = Environment.TickCount64;
@@ -463,6 +502,22 @@ public sealed class RoutingEngine : IDisposable
         if (nat.OrigDstV4 != 0) IpPacket.SetSrcV4(pkt, nat.OrigDstV4);
         IpPacket.FixChecksumsV4(pkt);
         _injector.InjectInbound(buf, info.TotalLength, nat.IfIdx, nat.SubIfIdx);
+    }
+
+    /// <summary>
+    /// Antwort auf eine weitergeleitete DNS-Anfrage an deren Absender zurückgeben. false, wenn keine offene Anfrage mit
+    /// derselben ID passt: dann geht das Paket den normalen Weg über das NAT.
+    /// </summary>
+    private bool TryInjectDnsReply(WgTunnel t, ReadOnlySpan<byte> packet, in PacketInfo info)
+    {
+        int start = info.IpHeaderLength + 8;
+        if (info.TotalLength < start + DnsIdLength) return false;
+        var payload = packet[start..info.TotalLength];
+        ushort id = BinaryPrimitives.ReadUInt16BigEndian(payload);
+        if (!_dns.TryTakeReply(t, info.DstPort, info.SrcV4, id, Ticks(), out var pending)) return false;
+        var reply = IpPacket.BuildUdpReply(pending.Request, payload);
+        _injector.InjectInbound(reply, reply.Length, pending.IfIdx, pending.SubIfIdx);
+        return true;
     }
 
     // ---------------- Aufräumen ----------------

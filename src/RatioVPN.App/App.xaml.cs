@@ -5,6 +5,8 @@ using System.Linq;
 using System.Threading;
 using System.Windows;
 using System.Windows.Threading;
+using RatioVPN.App.Background;
+using RatioVPN.App.Bridge;
 using RatioVPN.Core;
 using RatioVPN.Core.Settings;
 using RatioVPN.Core.Windows;
@@ -14,9 +16,14 @@ namespace RatioVPN.App;
 
 public partial class App : Application
 {
-    private const string MutexName = "Global\\RatioVPN_SingleInstance";
+    internal const string MutexName = "Global\\RatioVPN_SingleInstance";
     private const string ShowEventName = "Global\\RatioVPN_Show";
-    private const string ExitEventName = "Global\\RatioVPN_Exit";
+    internal const string ExitEventName = "Global\\RatioVPN_Exit";
+    private const string LogFileName = "fehler.log";
+    /// <summary>So lange wartet eine neue Instanz, bis eine laufende alte Version sich beendet hat.</summary>
+    private static readonly TimeSpan TakeOverTimeout = TimeSpan.FromSeconds(15);
+    /// <summary>So lange wartet die Oberfläche auf den Hintergrund, der das Signal zum Beenden schon angenommen hat.</summary>
+    private static readonly TimeSpan BackgroundStopTimeout = TimeSpan.FromMinutes(1);
     private EventWaitHandle? _exitEvent;
 
     private Mutex? _mutex;
@@ -26,20 +33,25 @@ public partial class App : Application
     private RatioVPN.Core.Windows.DnsQueryWatcher? _dnsWatcher;
     private MainWindow? _window;
     private bool _exiting;
+    private bool _systemShuttingDown;
     private RatioVPN.Core.Update.HttpUpdateTransport? _updateHttp;
+    private ConsoleBridge? _bridge;
+    private BackgroundMode? _background;
 
-    public static string LogPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RatioVPN", "fehler.log");
+    /// <summary>Protokoll im Benutzerprofil; im Hintergrundmodus im Maschinenordner.</summary>
+    public static string LogPath { get; private set; } = Path.Combine(SettingsLocation.UserFolder, LogFileName);
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         DispatcherUnhandledException += OnUnhandled;
-        AppDomain.CurrentDomain.UnhandledException += (_, ex) => Crash("Hintergrund", ex.ExceptionObject?.ToString() ?? "unbekannt");
+        AppDomain.CurrentDomain.UnhandledException += OnCrash;
+        if (RunBackgroundSetup(e.Args)) return;
 
+        var settings = FindSettings();
         // Sprache vor dem ersten Text festlegen: Einstellung, sonst Windows-Sprache
         string? languageSetting = null;
-        try { languageSetting = new SettingsStore().Load().Ui.Language; } catch { }
+        try { languageSetting = new SettingsStore(settings.SettingsPath).Load().Ui.Language; } catch { }
         L.Language = L.Pick(languageSetting, System.Globalization.CultureInfo.CurrentUICulture.Name);
 
         // Vom Installer aufgerufen: nur den Autostart setzen oder entfernen, dann beenden (keine zweite Instanz)
@@ -52,9 +64,19 @@ public partial class App : Application
             return;
         }
 
+        if (e.Args.Contains(BackgroundTaskXml.Argument, StringComparer.OrdinalIgnoreCase))
+        {
+            RunInBackground(settings);
+            return;
+        }
+
         // Nur eine Instanz: eine zweite holt das bestehende Fenster nach vorn.
         _mutex = new Mutex(true, MutexName, out bool first);
-        if (!first)
+        if (!first && BackgroundMode.RequestStop())
+        {
+            if (!TakeOverFromBackground(_mutex)) return;
+        }
+        else if (!first)
         {
             if (!OtherInstanceIsOlderBuild())
             {
@@ -64,10 +86,7 @@ public partial class App : Application
             }
             // Eine andere (ältere) Version läuft noch, z. B. im Infobereich: beenden und übernehmen.
             try { EventWaitHandle.OpenExisting(ExitEventName).Set(); } catch { }
-            bool got;
-            try { got = _mutex.WaitOne(15000); }
-            catch (AbandonedMutexException) { got = true; }
-            if (!got)
+            if (!WaitForMutex(_mutex, TakeOverTimeout))
             {
                 MessageBox.Show(L.T("app.oldRunning"),
                     "Ratio VPN", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -78,7 +97,7 @@ public partial class App : Application
         _exitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ExitEventName);
         new Thread(() =>
         {
-            if (_exitEvent.WaitOne() && !_exiting) Dispatcher.Invoke(ExitApp);
+            if (_exitEvent.WaitOne() && !_exiting) Dispatcher.Invoke(() => Quit(restartBackground: false));
         }) { IsBackground = true }.Start();
         _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
         new Thread(() =>
@@ -98,7 +117,8 @@ public partial class App : Application
         }
 
         var capture = banner == null ? new DivertService() : null;
-        _controller = new VpnController(new SettingsStore(), new DpapiProtector(), new WindowsProcessLookup(), capture);
+        ISecretProtector protector = settings.IsMachine ? new MachineDpapiProtector() : new DpapiProtector();
+        _controller = new VpnController(new SettingsStore(settings.SettingsPath), protector, new WindowsProcessLookup(), capture);
         try
         {
             var problems = _controller.Start();
@@ -114,6 +134,8 @@ public partial class App : Application
             banner = L.T("app.divertLoad");
             Log(ex.ToString());
         }
+        var untrusted = UntrustedMachineFolderNotice(settings);
+        if (untrusted != null) banner = banner == null ? untrusted : untrusted + "\n" + banner;
 
         // Nach dem Umstieg auf eine neue Version: Autostart auf diese exe umstellen (im Hintergrund, blockiert den Start nicht).
         var self = Environment.ProcessPath;
@@ -156,6 +178,8 @@ public partial class App : Application
         vm.AutoPilot.SeedFailures(stats.RecentFailures(TimeSpan.FromHours(24))
             .Where(f => idByName.ContainsKey(f.TunnelName))
             .Select(f => (idByName[f.TunnelName], f.Time)));
+        _bridge = new ConsoleBridge(_controller, vm.Loop, Log);
+        _bridge.Start();
         _window = new MainWindow(vm);
         _window.Closing += (_, args) =>
         {
@@ -206,12 +230,35 @@ public partial class App : Application
                 MessageBox.Show(L.T("update.startFailed", ex.Message), "Ratio VPN", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
-            ExitApp();
+            // Den Hintergrund startet der Installer nach dem Austausch der Dateien selbst, auch wenn er abgebrochen wird.
+            Quit(restartBackground: false);
         };
         vm.RefreshFast();
 
         bool minimized = e.Args.Any(a => a.Equals("--minimized", StringComparison.OrdinalIgnoreCase)) || _controller.Settings.StartMinimized;
         if (!minimized || banner != null) _window.Show();
+    }
+
+    /// <summary>Einrichtung des Hintergrundmodus (Setup-Skript der Konsole): erledigen und beenden, keine zweite Instanz.</summary>
+    private bool RunBackgroundSetup(string[] args)
+    {
+        if (args.Contains(BackgroundSetup.InstallArgument, StringComparer.OrdinalIgnoreCase)) ExitWith(BackgroundSetup.Install());
+        else if (args.Contains(BackgroundSetup.RemoveArgument, StringComparer.OrdinalIgnoreCase)) ExitWith(BackgroundSetup.Remove());
+        else return false;
+        return true;
+    }
+
+    /// <summary>
+    /// Der Hintergrund (Jarvis) beendet sich, die Oberfläche übernimmt samt Pipe. Er hat das Signal schon angenommen und
+    /// startet nicht von selbst neu: Gibt die Oberfläche zu früh auf, liefe danach keiner von beiden.
+    /// </summary>
+    private bool TakeOverFromBackground(Mutex mutex)
+    {
+        if (WaitForMutex(mutex, BackgroundStopTimeout)) return true;
+        Log($"Hintergrund hat sich nach {BackgroundStopTimeout.TotalSeconds:0} s nicht beendet");
+        MessageBox.Show(L.T("app.backgroundRunning"), "Ratio VPN", MessageBoxButton.OK, MessageBoxImage.Warning);
+        Shutdown();
+        return false;
     }
 
     /// <summary>Läuft gerade eine andere RatioVPN.exe (anderer Pfad oder anderer Build)?</summary>
@@ -247,11 +294,15 @@ public partial class App : Application
         _window.Topmost = false;
     }
 
-    public void ExitApp()
+    /// <summary>Beenden durch den Nutzer: ist der Hintergrundmodus eingerichtet, übernimmt er danach wieder.</summary>
+    public void ExitApp() => Quit(restartBackground: true);
+
+    private void Quit(bool restartBackground)
     {
         if (_exiting) return;
         _exiting = true;
         try { _window?.ViewModel.Stop(); } catch { }
+        _bridge?.Stop();
         try { _controller?.Dispose(); } catch (Exception ex) { Log(ex.ToString()); }
         _dnsWatcher?.Dispose();
         _tray?.Dispose();
@@ -259,16 +310,102 @@ public partial class App : Application
         _showEvent?.Set();
         _window?.Close();
         try { _mutex?.ReleaseMutex(); } catch { }
+        if (restartBackground && FindSettings().IsMachine) StartBackgroundTask();
         Shutdown();
+    }
+
+    /// <summary>Nach dem Freigeben der Instanz-Sperre, sonst wartet der Hintergrund erst auf sie.</summary>
+    private static void StartBackgroundTask()
+    {
+        var started = BackgroundTask.Start();
+        if (!started.Ok) Log("Hintergrund starten: " + started.Output);
+    }
+
+    /// <summary>Sonst arbeitet die Oberfläche still mit dem alten Stand im Benutzerprofil, und niemand erfährt, warum der Hintergrund fehlt.</summary>
+    private static string? UntrustedMachineFolderNotice(SettingsLocation settings)
+    {
+        if (!settings.MachineFolderUntrusted) return null;
+        Log($"Maschinen-Einstellungen nicht genutzt: {SettingsLocation.MachineFolder} ist nicht mehr nur für SYSTEM und Administratoren zugänglich");
+        return L.T("app.machineUntrusted", SettingsLocation.MachineFolder);
+    }
+
+    /// <summary>Maschinen-Einstellungen, solange der Hintergrundmodus eingerichtet ist, sonst die des Benutzers.</summary>
+    private static SettingsLocation FindSettings() =>
+        SettingsLocation.Select(SettingsLocation.UserFolder, SettingsLocation.MachineFolder, MachineFolder.IsTrusted);
+
+    /// <summary>Wartet auf die Instanz-Sperre; eine abgestürzte Instanz hinterlässt sie verlassen, dann gehört sie uns.</summary>
+    internal static bool WaitForMutex(Mutex mutex, TimeSpan timeout)
+    {
+        try
+        {
+            return mutex.WaitOne(timeout);
+        }
+        catch (AbandonedMutexException)
+        {
+            return true;
+        }
+    }
+
+    /// <summary>„--hintergrund“: ohne Fenster und Infobereich, Protokoll im Maschinenordner (nur wenn er abgesichert ist).</summary>
+    private void RunInBackground(SettingsLocation settings)
+    {
+        if (settings.IsMachine) LogPath = Path.Combine(settings.Folder, LogFileName);
+        _background = new BackgroundMode(Dispatcher, Log);
+        _background.ExitRequested += exitCode =>
+        {
+            _background.Stop();
+            ExitWith(exitCode);
+        };
+        try
+        {
+            if (_background.Start(settings)) return;
+        }
+        catch (Exception ex)
+        {
+            // Ohne Fenster bliebe sonst ein Prozess stehen, der nichts tut; Exit-Code 1 steht im Verlauf der Aufgabenplanung.
+            Log("Hintergrund startet nicht: " + ex);
+        }
+        _background.Stop();
+        ExitWith(1);
+    }
+
+    private void ExitWith(int exitCode)
+    {
+        Environment.ExitCode = exitCode;
+        Shutdown(exitCode);
+    }
+
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        base.OnSessionEnding(e);
+        _systemShuttingDown = e.ReasonSessionEnding == ReasonSessionEnding.Shutdown;
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
+        bool handBack = HandsBackOnExit();
+        // Die Pipe zuerst schließen, damit der Hintergrund sie gleich übernehmen kann.
+        if (handBack) _bridge?.Stop();
         // Sicherheitsnetz: Paketumleitung immer beenden, sonst wäre Verkehr blockiert.
         try { _controller?.Dispose(); } catch { }
+        _background?.Stop();
         _tray?.Dispose();
         try { _mutex?.ReleaseMutex(); } catch { }
+        if (handBack) StartBackgroundTask();
         base.OnExit(e);
+    }
+
+    /// <summary>
+    /// Endet die Oberfläche ohne „Beenden“ (Abmelden, etwa zurück ins Konto „Konsole“), muss der Hintergrund trotzdem wieder
+    /// übernehmen, sonst bliebe Jarvis bis zum Neustart ohne VPN. Beim Herunterfahren übernimmt der nächste Systemstart.
+    /// </summary>
+    private bool HandsBackOnExit() => _controller != null && !_exiting && !_systemShuttingDown && FindSettings().IsMachine;
+
+    /// <summary>Stürzt die Oberfläche ab, übernimmt der Hintergrund; die Instanz-Sperre wird mit dem Prozess frei.</summary>
+    private void OnCrash(object sender, UnhandledExceptionEventArgs e)
+    {
+        Crash("Hintergrund", e.ExceptionObject?.ToString() ?? "unbekannt");
+        if (_controller != null && !_exiting && FindSettings().IsMachine) StartBackgroundTask();
     }
 
     /// <summary>Absturz festhalten: absturz.log mit Version und Windows-Version, zusätzlich im normalen Protokoll.</summary>
@@ -281,6 +418,13 @@ public partial class App : Application
 
     private void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
+        if (_background != null)
+        {
+            // Als SYSTEM ohne Fenster sieht niemand eine Meldung: festhalten und weiterlaufen.
+            Crash("Hintergrundmodus", e.Exception.ToString());
+            e.Handled = true;
+            return;
+        }
         Crash("Oberfläche", e.Exception.ToString());
         MessageBox.Show(L.T("app.unexpected", e.Exception.Message, LogPath), "Ratio VPN", MessageBoxButton.OK, MessageBoxImage.Error);
         e.Handled = true;

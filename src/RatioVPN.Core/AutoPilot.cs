@@ -116,6 +116,12 @@ public sealed class AutoPilot
     /// <summary>Stand nach dem letzten Schritt.</summary>
     public IReadOnlyList<ManagedInstance> Instances => _instances;
 
+    /// <summary>
+    /// Der Scan liefert Fenster. Im Hintergrundmodus (SYSTEM) sieht er keine: ob ein Prozess noch zu einer Regel mit Fenstertitel
+    /// passt, ist dann unklar, und ihre Blockaden bleiben bis zum Ende des Prozesses.
+    /// </summary>
+    public bool SeesWindows { get; set; } = true;
+
     private AutoPilotSettings S => _c.Settings.AutoPilot;
     private IReadOnlyList<AutoRuleEntry> Rules => _c.Settings.AutoRules ?? (IReadOnlyList<AutoRuleEntry>)Array.Empty<AutoRuleEntry>();
     private TimeSpan FailAfter => TimeSpan.FromSeconds(Math.Clamp(S.FailAfterSeconds, 10, 300));
@@ -130,10 +136,12 @@ public sealed class AutoPilot
     /// <summary>Erste aktive Regel, die zu diesem Prozess/Fenster passt (title = null → nur Prozessregeln).</summary>
     public AutoRuleEntry? RuleFor(int pid, string exePath, string? title) => RuleIndexFor(exePath, title) is int i ? Rules[i] : null;
 
+    /// <summary>Programmdatei klein geschrieben; Windows-Pfade auch unter Linux (CI) zerlegen, Path.GetFileName kennt dort nur '/'.</summary>
+    private static string ExeName(string exePath) => exePath[(exePath.LastIndexOfAny(new[] { '\\', '/' }) + 1)..].Trim().ToLowerInvariant();
+
     private int? RuleIndexFor(string exePath, string? title)
     {
-        // Windows-Pfade auch unter Linux (CI) zerlegen: Path.GetFileName kennt dort nur '/' als Trenner.
-        var exe = exePath[(exePath.LastIndexOfAny(new[] { '\\', '/' }) + 1)..].Trim().ToLowerInvariant();
+        var exe = ExeName(exePath);
         var rules = Rules;
         for (int i = 0; i < rules.Count; i++)
         {
@@ -234,7 +242,9 @@ public sealed class AutoPilot
     }
 
     /// <summary>Vergabestufe: 0 = keine Ausfälle, 1 = ein bis zwei, 2 = drei oder mehr (letzte 24 h).</summary>
-    private int ReliabilityTier(string tunnelId) => FailuresLast24h(tunnelId) switch { 0 => 0, <= 2 => 1, _ => 2 };
+    private int ReliabilityTier(string tunnelId) => ReliabilityTierOf(FailuresLast24h(tunnelId));
+
+    internal static int ReliabilityTierOf(int failuresLast24h) => failuresLast24h switch { 0 => 0, <= 2 => 1, _ => 2 };
 
     private void AddFailure(string tunnelId, DateTime time)
     {
@@ -267,8 +277,9 @@ public sealed class AutoPilot
 
         var uncertain = new HashSet<int>();
         var instances = FindInstances(snapshot, uncertain);
+        if (!SeesWindows) AddTitleRuleWindows(uncertain);
         var managedPids = instances.Select(i => i.Pid).ToHashSet();
-        // Fenster, deren Titel nicht geprüft werden konnte (Zeitlimit), behalten ihre Blockade – im Zweifel keine echte IP.
+        // Fenster, deren Titel nicht geprüft werden konnte (Zeitlimit, keine Fenster), behalten ihre Blockade – im Zweifel keine echte IP.
         ReleaseAutoBlocks(managedPids.Concat(uncertain).ToHashSet());
 
         // Belegt sind Verbindungen aus Programm-Regeln und aus Regeln nicht verwalteter Prozesse.
@@ -464,6 +475,18 @@ public sealed class AutoPilot
         foreach (var w in snapshot.Windows) Consider(w.Pid, w.ExePath, w.Title);
         foreach (var p in snapshot.Processes) Consider(p.Pid, p.ExePath, null);
         return best.Values.OrderBy(i => i.Pid).ToList();
+    }
+
+    /// <summary>Automatik-Fensterregeln, deren Programmdatei zu einer aktiven Regel mit Fenstertitel passt.</summary>
+    private void AddTitleRuleWindows(HashSet<int> uncertain)
+    {
+        var titleRules = Rules.Where(r => r.Enabled && !string.IsNullOrWhiteSpace(r.TitlePattern)).ToList();
+        if (titleRules.Count == 0) return;
+        foreach (var w in _c.Settings.WindowRules.Where(w => w.Auto))
+        {
+            var exe = ExeName(w.ExePath);
+            if (titleRules.Any(r => r.ExeList().Count == 0 || r.ExeList().Contains(exe))) uncertain.Add(w.Pid);
+        }
     }
 
     private List<Unit> BuildUnits(List<Inst> instances)

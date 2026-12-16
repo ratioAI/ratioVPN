@@ -21,6 +21,8 @@ internal sealed class DnsForwarder
         public required uint IfIdx;
         public required uint SubIfIdx;
         public required long SentAt;
+        /// <summary>ID der DNS-Anfrage; nur eine Antwort mit derselben ID gehört zu ihr.</summary>
+        public required ushort QueryId;
         public bool Counted;
     }
 
@@ -45,11 +47,14 @@ internal sealed class DnsForwarder
         return false;
     }
 
-    /// <summary>Antwort zu einer offenen Anfrage: Eintrag entnehmen und Zähler des Tunnels zurücksetzen.</summary>
-    public bool TryTakeReply(WgTunnel tunnel, ushort port, uint fromAddr, long now, out Pending entry)
+    /// <summary>
+    /// Antwort zu einer offenen Anfrage (gleicher Server, gleiche ID): Eintrag entnehmen und Zähler des Tunnels zurücksetzen.
+    /// Bei fremder ID bleibt die Anfrage offen, denn der Port kann zugleich einem Socket mit Port-Regel gehören.
+    /// </summary>
+    public bool TryTakeReply(WgTunnel tunnel, ushort port, uint fromAddr, ushort replyId, long now, out Pending entry)
     {
-        if (_pending.TryGetValue((tunnel, port), out entry!) && entry.Server == fromAddr && now - entry.SentAt <= ExpireAfterMs
-            && _pending.TryRemove((tunnel, port), out entry!))
+        if (_pending.TryGetValue((tunnel, port), out entry!) && entry.Server == fromAddr && entry.QueryId == replyId
+            && now - entry.SentAt <= ExpireAfterMs && _pending.TryRemove((tunnel, port), out entry!))
         {
             _streak[tunnel.Id] = 0;
             return true;
