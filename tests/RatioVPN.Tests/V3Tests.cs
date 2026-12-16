@@ -313,10 +313,15 @@ static class V3Tests
         Check("Hinweise aus dem Changelog: Abschnitt der Version, Deutsch und Englisch getrennt", n.De == "- Installer\n- Updates" && n.En == "Installer and updates\nEnglish UI", n.De + "|" + n.En);
         Check("Beta nutzt den Abschnitt der fertigen Version; unbekannte Version ergibt leere Hinweise",
             ChangelogNotes.Extract(log, SemVer.Parse("3.0.0-beta.2")).En == "Installer and updates\nEnglish UI" && ChangelogNotes.Extract(log, SemVer.Parse("9.9.9")) == ("", ""));
+        var withDetails = ChangelogNotes.Extract("## [1.0.0]\n### Neu\n- Neu\n\nEN: New\n\n### Details\n- Intern\n", SemVer.Parse("1.0.0"));
+        Check("Hinweise enden vor „### Details“, andere Unterüberschriften zählen weiter", withDetails == ("- Neu", "New"), withDetails.De + "|" + withDetails.En);
         Check("Lange Hinweise werden gekürzt", ChangelogNotes.Extract("## [1.0.0]\n- " + new string('x', 2000), SemVer.Parse("1.0.0")).De.Length == 700);
         var realLog = File.ReadAllText(Path.Combine(RepoRoot(), "CHANGELOG.md"));
         var real = ChangelogNotes.Extract(realLog, SemVer.Of(typeof(SemVer).Assembly));
         Check("CHANGELOG.md hat für die aktuelle Version deutsche und englische Hinweise", real.De.Length > 20 && real.En.Length > 20, real.De + "|" + real.En);
+        // Die App zeigt die Hinweise als Klartext; gekürzt oder mit Markdown-Zeichen sähen sie kaputt aus.
+        Check("Hinweise der aktuellen Version passen ungekürzt und ohne Backticks in die App",
+            !real.De.EndsWith('…') && !real.En.EndsWith('…') && !real.De.Contains('`') && !real.En.Contains('`'), real.De + "|" + real.En);
         var bad = Path.Combine(dir, "Ratio VPN Setup.exe");
         File.WriteAllBytes(bad, new byte[10]);
         Check("Installer-Name mit Leerzeichen: Abbruch", Fails<FormatException>(() => ReleaseBuilder.Write(bad, SemVer.Parse("3.0.0"), "", "", default, priv, pub)));
