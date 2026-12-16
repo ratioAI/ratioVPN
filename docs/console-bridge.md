@@ -26,7 +26,7 @@ Erfolg: `{"id":1,"ok":true, …}`. Fehler: `{"id":1,"ok":false,"error":"…"}`.
 
 | `op` | Felder der Anfrage | Antwort bei Erfolg |
 |---|---|---|
-| `hello` | – | `"version":1,"app":"3.0.0","enabled":true` (`enabled` = Freigabe an) |
+| `hello` | – | `"version":1,"app":"3.1.0","enabled":true` (`enabled` = Freigabe an) |
 | `status` | – | `"killSwitch":true,"connections":[…],"proxies":[…]` (siehe unten) |
 | `connect` | `"country":"DE"` | nur `ok`. Ein Server des Landes wird verbunden; einer, der schon verbunden ist oder gerade verbindet, genügt. |
 | `assign` | `"country":"DE"` | `"port":51234,"tunnel":"ab12cd34","publicIp":"185.1.2.3"`. Öffnet den Proxy des Landes oder teilt einen offenen. Ohne bereiten Server sind `tunnel` und `publicIp` `null`; der Proxy läuft trotzdem und lehnt Verbindungen ab, bis ein Server bereit ist. |

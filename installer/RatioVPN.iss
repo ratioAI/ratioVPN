@@ -1,9 +1,9 @@
 ﻿; Installer für Ratio VPN (Inno Setup 6).
-; Bauen:  iscc /DAppVersion=3.0.0 /DSourceDir=..\publish installer\RatioVPN.iss
+; Bauen:  iscc /DAppVersion=3.1.0 /DSourceDir=..\publish installer\RatioVPN.iss
 ; SourceDir = Ausgabe von "dotnet publish" (self-contained, win-x64). Ergebnis: dist\RatioVPN-Setup-<Version>.exe
 
 #ifndef AppVersion
-  #define AppVersion "3.0.0"
+  #define AppVersion "3.1.0"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\publish"
