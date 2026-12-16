@@ -58,7 +58,7 @@ Ratio VPN ist **kostenlos und Open Source (MIT)**: alle Funktionen für alle, oh
   - Privatsphäre: Ratio VPN liest dafür die DNS-Ereignisse von Windows und vergleicht die Namen nur im Speicher mit den Tipps. Nichts davon wird gespeichert, protokolliert oder gesendet; gemerkt werden nur weggeklickte Tipps.
   - Grenze: Chrome und Edge lösen Namen meist selbst auf, ebenso jeder Browser mit „Sicheres DNS“ (DoH). Diese Aufrufe sieht Windows nicht, also gibt es dafür keine Vorschläge. Firefox ohne DoH, Steam, Spotify und die meisten anderen Programme sind sichtbar.
 
-Was sich mit 3.0 geändert hat, steht im [CHANGELOG](CHANGELOG.md).
+Was sich mit jeder Version geändert hat, steht im [CHANGELOG](CHANGELOG.md).
 
 ## Jarvis
 

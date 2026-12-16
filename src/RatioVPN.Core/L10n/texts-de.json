@@ -11,7 +11,7 @@
   "app.divertMissing": "WinDivert.dll / WinDivert64.sys fehlen neben RatioVPN.exe – Programme können nicht umgeleitet werden.",
   "app.machineUntrusted": "Der Hintergrundmodus ist eingerichtet, aber {0} ist nicht mehr nur für SYSTEM und Administratoren zugänglich (etwa nach „Fortsetzen“ im Explorer). Ratio VPN nutzt deshalb die Einstellungen aus deinem Profil, und der Hintergrund für Jarvis startet nicht. Abhilfe: RatioVPN.exe --hintergrund-einrichten erneut als Administrator ausführen; die Einstellungen dort bleiben erhalten.",
   "app.oldRunning": "Eine ältere Ratio-VPN-Version läuft noch und ließ sich nicht beenden.\nBitte über das Symbol neben der Uhr → Beenden schließen und erneut starten.",
-  "app.tagline": "Split-Tunneling · 3.0",
+  "app.tagline": "Split-Tunneling · 3.1",
   "app.unexpected": "Unerwarteter Fehler:\n{0}\n\nDetails: {1}",
   "auto.country": "Land",
   "auto.countryTip": "Nur Server aus diesem Land vergeben. Ist keiner frei, wird blockiert – nie ein anderes Land.",

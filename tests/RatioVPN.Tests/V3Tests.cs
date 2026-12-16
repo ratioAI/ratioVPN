@@ -313,10 +313,15 @@ static class V3Tests
         Check("Hinweise aus dem Changelog: Abschnitt der Version, Deutsch und Englisch getrennt", n.De == "- Installer\n- Updates" && n.En == "Installer and updates\nEnglish UI", n.De + "|" + n.En);
         Check("Beta nutzt den Abschnitt der fertigen Version; unbekannte Version ergibt leere Hinweise",
             ChangelogNotes.Extract(log, SemVer.Parse("3.0.0-beta.2")).En == "Installer and updates\nEnglish UI" && ChangelogNotes.Extract(log, SemVer.Parse("9.9.9")) == ("", ""));
+        var withDetails = ChangelogNotes.Extract("## [1.0.0]\n### Neu\n- Neu\n\nEN: New\n\n### Details\n- Intern\n", SemVer.Parse("1.0.0"));
+        Check("Hinweise enden vor „### Details“, andere Unterüberschriften zählen weiter", withDetails == ("- Neu", "New"), withDetails.De + "|" + withDetails.En);
         Check("Lange Hinweise werden gekürzt", ChangelogNotes.Extract("## [1.0.0]\n- " + new string('x', 2000), SemVer.Parse("1.0.0")).De.Length == 700);
         var realLog = File.ReadAllText(Path.Combine(RepoRoot(), "CHANGELOG.md"));
         var real = ChangelogNotes.Extract(realLog, SemVer.Of(typeof(SemVer).Assembly));
         Check("CHANGELOG.md hat für die aktuelle Version deutsche und englische Hinweise", real.De.Length > 20 && real.En.Length > 20, real.De + "|" + real.En);
+        // Die App zeigt die Hinweise als Klartext; gekürzt oder mit Markdown-Zeichen sähen sie kaputt aus.
+        Check("Hinweise der aktuellen Version passen ungekürzt und ohne Backticks in die App",
+            !real.De.EndsWith('…') && !real.En.EndsWith('…') && !real.De.Contains('`') && !real.En.Contains('`'), real.De + "|" + real.En);
         var bad = Path.Combine(dir, "Ratio VPN Setup.exe");
         File.WriteAllBytes(bad, new byte[10]);
         Check("Installer-Name mit Leerzeichen: Abbruch", Fails<FormatException>(() => ReleaseBuilder.Write(bad, SemVer.Parse("3.0.0"), "", "", default, priv, pub)));
@@ -568,7 +573,8 @@ static class V3Tests
 
         var versions = new[] { "src/RatioVPN.App/RatioVPN.App.csproj", "src/RatioVPN.Core/RatioVPN.Core.csproj" }
             .Select(f => Regex.Match(File.ReadAllText(Path.Combine(root, f)), @"<Version>([^<]+)</Version>").Groups[1].Value).ToList();
-        Check("Version 3.0.0 in App und Core", versions.All(v => v == "3.0.0"), string.Join(",", versions));
+        Check("App und Core tragen dieselbe gültige Version", versions.Distinct().Count() == 1 && SemVer.TryParse(versions[0], out _),
+            string.Join(",", versions));
         Check("Lizenztexte liegen bei (MIT und WinDivert LGPL v3)", File.Exists(Path.Combine(root, "LICENSE"))
             && File.Exists(Path.Combine(root, "lib/WinDivert/LICENSE.txt"))
             && File.ReadAllText(Path.Combine(root, "lib/WinDivert/LICENSE.txt")).Contains("GNU LESSER GENERAL PUBLIC LICENSE"));
