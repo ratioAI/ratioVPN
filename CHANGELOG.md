@@ -3,17 +3,19 @@
 Alle nennenswerten Änderungen an Ratio VPN. Versionen folgen [SemVer](https://semver.org/lang/de/).
 Die Zeilen nach „EN:“ sind die englische Kurzfassung; beide erscheinen in der App als Update-Hinweis.
 
-## [3.1.0] – 2026-12-16
+## [3.1.0] – 2026-12-21
 
 - Kompaktere Oberfläche: Länder-Tipps als eine Liste je Kategorie mit Flaggen, Flaggen auch bei den Verbindungen, Erklärungen hinter einem Info-Symbol.
 - Anbindung für Jarvis, die Konsolen-Oberfläche: Steuerung über eine Named Pipe und ein lokaler Proxy je Land. Wirkt nur mit dem neuen Schalter „Jarvis erlauben“, standardmäßig aus.
 - Hintergrundmodus für den Konsolen-PC: Ratio VPN läuft als SYSTEM ohne Fenster und schaltet „Jarvis erlauben“ ein. Einrichten mit --hintergrund-einrichten, rückgängig mit --hintergrund-entfernen.
 - Der Deinstaller entfernt auch die Aufgabe „Ratio VPN Hintergrund“.
+- Behoben: Fehlerfenster von Windows, wenn eine Schrift fehlte; jetzt ein Hinweis zum Neustart.
 
 EN: More compact UI: country tips as one list per category with flags, flags on the connections too, explanations behind an info icon.
 EN: Bridge for Jarvis, the console UI: control over a named pipe and a local proxy per country. Only active with the new switch “Allow Jarvis”, off by default.
 EN: Background mode for the console PC: Ratio VPN runs as SYSTEM without a window and turns on “Allow Jarvis”. Set up with --hintergrund-einrichten, undo with --hintergrund-entfernen.
 EN: The uninstaller also removes the “Ratio VPN Hintergrund” task.
+EN: Fixed: Windows error dialog when a font went missing; now a hint to restart the app.
 
 ### Details
 
@@ -23,6 +25,7 @@ EN: The uninstaller also removes the “Ratio VPN Hintergrund” task.
 - Im Hintergrundmodus liegen die Einstellungen in `%ProgramData%\RatioVPN` (Aufgabe beim Systemstart). Die Oberfläche übernimmt beim Öffnen und gibt beim Beenden (Infobereich → Beenden) und Abmelden zurück; nach einem Update startet der Hintergrund wieder, auch wenn es abgebrochen wird.
 - Im Hintergrundmodus greifen Fenster-Regeln und Automatik-Regeln mit Fenstertitel nicht: SYSTEM sieht die Fenster der angemeldeten Benutzer nicht. Blockaden der Automatik für solche Regeln bleiben dort, bis das Programm endet.
 - Im Hintergrundmodus laufen Automatik, Länderwahl, DNS-Wahl und IP-Prüfung wie mit Oberfläche.
+- Hat Windows eine Schrift entfernt oder ausgetauscht, während Ratio VPN lief, ließ sich das Fenster über das Symbol neben der Uhr nicht öffnen. Ratio VPN meldet das jetzt selbst und rät zum Neustart der App; die Verbindung läuft weiter.
 - Flaggen aus flag-icons (MIT); der Lizenztext öffnet sich mit den anderen unter Einstellungen → Über → Lizenzen.
 
 ## [3.0.0] – 2026-12-11
