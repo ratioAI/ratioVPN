@@ -9,6 +9,21 @@ public static class CrashReport
         $"===== {time:yyyy-MM-dd HH:mm:ss} · Ratio VPN {version} · {windows} · {source} ====={Environment.NewLine}"
         + DiagnosticsExport.Redact(details.TrimEnd()) + Environment.NewLine + Environment.NewLine;
 
+    /// <summary>
+    /// Windows hat eine Schriftdatei entfernt oder ersetzt, während Ratio VPN lief. WPF liest die Liste der Schriften nur
+    /// beim Start ein und findet die Datei danach nicht mehr; erst ein Neustart der App hilft.
+    /// </summary>
+    public static bool IsFontFileMissing(Exception error)
+    {
+        bool isFileMissing = false, isInFontCode = false;
+        for (Exception? e = error; e != null; e = e.InnerException)
+        {
+            isFileMissing |= e is FileNotFoundException;
+            isInFontCode |= e.StackTrace?.Contains("MS.Internal.Text.TextInterface", StringComparison.Ordinal) == true;
+        }
+        return isFileMissing && isInFontCode;
+    }
+
     /// <summary>Hängt den Eintrag an (Fehler beim Schreiben werden geschluckt – nie ein zweiter Absturz).</summary>
     public static void Append(string directory, string version, string windows, string source, string details)
     {

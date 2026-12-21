@@ -8,6 +8,7 @@ using System.Windows.Threading;
 using RatioVPN.App.Background;
 using RatioVPN.App.Bridge;
 using RatioVPN.Core;
+using RatioVPN.Core.Diagnostics;
 using RatioVPN.Core.Settings;
 using RatioVPN.Core.Windows;
 using RatioVPN.Core.L10n;
@@ -46,6 +47,8 @@ public partial class App : Application
         base.OnStartup(e);
         DispatcherUnhandledException += OnUnhandled;
         AppDomain.CurrentDomain.UnhandledException += OnCrash;
+        // Klicks im Infobereich-Menü laufen über WinForms; ohne diese Zeile zeigt WinForms bei einem Fehler sein eigenes Dialogfenster.
+        System.Windows.Forms.Application.ThreadException += (_, args) => ReportUiError(args.Exception);
         if (RunBackgroundSetup(e.Args)) return;
 
         var settings = FindSettings();
@@ -418,16 +421,24 @@ public partial class App : Application
 
     private void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
+        ReportUiError(e.Exception);
+        e.Handled = true;
+    }
+
+    /// <summary>Fehler im UI-Thread festhalten und weiterlaufen; die Verbindung hängt nicht am Fenster.</summary>
+    private void ReportUiError(Exception error)
+    {
         if (_background != null)
         {
-            // Als SYSTEM ohne Fenster sieht niemand eine Meldung: festhalten und weiterlaufen.
-            Crash("Hintergrundmodus", e.Exception.ToString());
-            e.Handled = true;
+            // Als SYSTEM ohne Fenster sieht niemand eine Meldung.
+            Crash("Hintergrundmodus", error.ToString());
             return;
         }
-        Crash("Oberfläche", e.Exception.ToString());
-        MessageBox.Show(L.T("app.unexpected", e.Exception.Message, LogPath), "Ratio VPN", MessageBoxButton.OK, MessageBoxImage.Error);
-        e.Handled = true;
+        Crash("Oberfläche", error.ToString());
+        var text = CrashReport.IsFontFileMissing(error)
+            ? L.T("app.fontMissing", LogPath)
+            : L.T("app.unexpected", error.Message, LogPath);
+        MessageBox.Show(text, "Ratio VPN", MessageBoxButton.OK, MessageBoxImage.Error);
     }
 
     /// <summary>Ersetzt das Protokoll (z. B. im Vorschau-Werkzeug: nie in die echte fehler.log schreiben).</summary>

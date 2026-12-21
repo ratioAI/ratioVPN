@@ -9,6 +9,7 @@
   "app.backgroundRunning": "Der Hintergrund von Ratio VPN (für Jarvis) hat sich nach einer Minute noch nicht beendet.\nBitte den PC neu starten.",
   "app.divertLoad": "WinDivert.dll konnte nicht geladen werden.",
   "app.divertMissing": "WinDivert.dll / WinDivert64.sys fehlen neben RatioVPN.exe – Programme können nicht umgeleitet werden.",
+  "app.fontMissing": "Das Fenster lässt sich nicht anzeigen: Windows hat eine Schrift entfernt oder ausgetauscht, während Ratio VPN lief. Die Verbindung läuft weiter.\nBitte über das Symbol neben der Uhr → Beenden schließen und Ratio VPN neu starten.\n\nDetails: {0}",
   "app.machineUntrusted": "Der Hintergrundmodus ist eingerichtet, aber {0} ist nicht mehr nur für SYSTEM und Administratoren zugänglich (etwa nach „Fortsetzen“ im Explorer). Ratio VPN nutzt deshalb die Einstellungen aus deinem Profil, und der Hintergrund für Jarvis startet nicht. Abhilfe: RatioVPN.exe --hintergrund-einrichten erneut als Administrator ausführen; die Einstellungen dort bleiben erhalten.",
   "app.oldRunning": "Eine ältere Ratio-VPN-Version läuft noch und ließ sich nicht beenden.\nBitte über das Symbol neben der Uhr → Beenden schließen und erneut starten.",
   "app.tagline": "Split-Tunneling · 3.1",

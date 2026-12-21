@@ -454,6 +454,21 @@ static class V3Tests
             && crash.Contains("NullReferenceException") && crash.Contains("zweiter") && !crash.Contains("geheim_Token"));
         CrashReport.Append(Path.Combine(tmp, "diagnose.zip", "geht-nicht"), "3", "w", "q", "d");
         Check("Absturzprotokoll wirft nie selbst", true);
+
+        // Stapel wie im echten Absturz vom 21.12.2026 (Fenster aus dem Infobereich geöffnet)
+        var fontStack = "   at MS.Internal.Text.TextInterface.FontList.get_Item(UInt32 A_0)\n   at System.Windows.Controls.TextBlock.MeasureOverride(Size constraint)";
+        var fontFailure = new InvalidOperationException("außen", new StackedException(new FileNotFoundException("Unable to find the specified file."), fontStack));
+        Check("Fehlende Schriftdatei beim Zeichnen wird erkannt, auch als innere Ausnahme", CrashReport.IsFontFileMissing(fontFailure));
+        Check("Andere fehlende Datei gilt nicht als Schriftfehler",
+            !CrashReport.IsFontFileMissing(new StackedException(new FileNotFoundException("x"), "   at RatioVPN.Core.Settings.SettingsStore.Load()")));
+        Check("Anderer Fehler im Schriftcode gilt nicht als fehlende Schrift",
+            !CrashReport.IsFontFileMissing(new StackedException(new NullReferenceException(), fontStack)));
+    }
+
+    /// <summary>Ausnahme mit vorgegebenem Stapel, so wie WPF ihn beim Zeichnen liefert.</summary>
+    sealed class StackedException(Exception inner, string stack) : Exception(inner.Message, inner)
+    {
+        public override string StackTrace => stack;
     }
 
     // ------------------------------------------------------------ Einstellungen
