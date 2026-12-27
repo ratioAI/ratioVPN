@@ -543,6 +543,12 @@ static class V3Tests
         var iss = File.ReadAllText(Path.Combine(root, "installer/RatioVPN.iss"));
         var kofiRun = iss.Split('\n').Where(l => l.Contains("{#SupportUrl}")).ToList();
         Check("Installer: genau ein Kästchen auf der letzten Seite, standardmäßig aus", kofiRun.Count == 1 && kofiRun[0].Contains("postinstall") && kofiRun[0].Contains("unchecked") && kofiRun[0].Contains("shellexec"), string.Join("|", kofiRun));
+        var driverLines = iss.Split('\n').Where(l => l.StartsWith("Source: \"{#SourceDir}\\WinDivert64.sys\"")).ToList();
+        Check("Installer: gleicher WinDivert-Treiber bleibt liegen, ein gesperrter wird beim Neustart ersetzt", driverLines.Count == 1
+            && driverLines[0].Contains("replacesameversion") && driverLines[0].Contains("restartreplace") && !driverLines[0].Contains("ignoreversion")
+            && iss.Contains("Excludes: \"\\WinDivert64.sys\""), string.Join("|", driverLines));
+        Check("Installer: hält vor dem Kopieren erst die App, dann den Treiber an",
+            Regex.IsMatch(iss, @"function PrepareToInstall.*\s*begin\s*StopApp;\s*StopDriver;"));
         var readme = File.ReadAllText(Path.Combine(root, "README.md"));
         int badges = Regex.Matches(readme, @"\]\(https://ko-fi\.com/").Count;
         Check("README: genau ein Abzeichen (oder der Platzhalter, solange der Link fehlt)",

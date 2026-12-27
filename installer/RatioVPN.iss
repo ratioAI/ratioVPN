@@ -57,7 +57,9 @@ german.RemoveData=Auch deine Einstellungen und importierten Verbindungen lösche
 Name: "autostart"; Description: "{cm:Autostart}"; Flags: unchecked
 
 [Files]
-Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#SourceDir}\*"; Excludes: "\WinDivert64.sys"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Ein geladener Treiber sperrt seine Datei: gleicher Inhalt bleibt liegen, sonst notfalls Austausch beim Neustart.
+Source: "{#SourceDir}\WinDivert64.sys"; DestDir: "{app}"; Flags: replacesameversion restartreplace
 
 [Icons]
 Name: "{group}\Ratio VPN"; Filename: "{app}\RatioVPN.exe"
@@ -99,9 +101,30 @@ begin
   Sleep(500);
 end;
 
+const
+  ERROR_SERVICE_DOES_NOT_EXIST = 1060;
+  ERROR_SERVICE_NOT_ACTIVE = 1062;
+
+{ WinDivert bleibt nach dem Ende der App geladen. Nur den Treiber aus unserem Ordner anhalten, nicht den eines anderen Programms. }
+procedure StopDriver;
+var
+  driverPath: String;
+  i, rc: Integer;
+begin
+  if not RegQueryStringValue(HKLM, 'SYSTEM\CurrentControlSet\Services\WinDivert', 'ImagePath', driverPath) then Exit;
+  if Pos(Lowercase(ExpandConstant('{app}\')), Lowercase(driverPath)) = 0 then Exit;
+  for i := 1 to 25 do
+  begin
+    if not Exec(ExpandConstant('{sys}\sc.exe'), 'stop WinDivert', '', SW_HIDE, ewWaitUntilTerminated, rc) then Exit;
+    if (rc = ERROR_SERVICE_DOES_NOT_EXIST) or (rc = ERROR_SERVICE_NOT_ACTIVE) then Exit;
+    Sleep(200);
+  end;
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   StopApp;
+  StopDriver;
   Result := '';
 end;
 

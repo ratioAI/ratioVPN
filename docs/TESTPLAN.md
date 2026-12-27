@@ -76,6 +76,7 @@ Nutzer gehen: vom veröffentlichten 3.0.0 auf die neue Version.
 | 5.2 | Infobereich-Menü | Eintrag „Update verfügbar: 3.1.0-beta.1“ | |
 | 5.3 | „Update laden und installieren“ → Ja | Fortschritt in Prozent, Installer startet, App beendet sich | |
 | 5.4 | Installer durchlaufen | Danach läuft 3.1.0-beta.1; Verbindungen, Regeln und Einstellungen sind erhalten, „Jarvis erlauben“ ist aus | |
+| 5.4a | Wie 5.3 und 5.4, aber vorher eine Verbindung mit Regel aktiv (`sc query WinDivert` zeigt `RUNNING`) | Keine Meldung „Fehler beim Ersetzen einer vorhandenen Datei“, kein Neustart nötig; danach fängt die neue Version wieder Pakete ab | |
 | 5.5 | „Beta-Updates“ aus → „Jetzt suchen“ (solange es kein fertiges 3.1.0 gibt) | „… ist aktuell“ – keine Fehlermeldung | |
 | 5.6 | Netzwerk der VM trennen → „Jetzt suchen“ | „GitHub ist gerade nicht erreichbar“ nur in der Statuszeile; keine rote Hinweisleiste, kein Pop-up | |
 | 5.7 | App offline starten und 1 Minute warten | Keine Meldung zur Update-Prüfung | |
